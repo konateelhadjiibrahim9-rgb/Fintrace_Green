@@ -1,0 +1,135 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const { initializeFirebase } = require('./config/firebase');
+const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
+const { apiLimiter } = require('./middleware/rateLimiter');
+const logger = require('./utils/logger');
+const cache = require('./utils/cache');
+
+// Routes
+const authRoutes = require('./routes/auth.routes');
+const adminRoutes = require('./routes/admin.routes');
+const usersRoutes = require('./routes/users.routes');
+const transactionsRoutes = require('./routes/transactions.routes');
+const subscriptionsRoutes = require('./routes/subscriptions.routes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
+const analyticsTestRoutes = require('./routes/analyticsRoutesTest');
+const esgRoutes = require('./routes/esgRoutes');
+const countersRoutes = require('./routes/counters.routes');
+const trackingRoutes = require('./routes/tracking.routes');
+const accountsRoutes = require('./routes/accounts.routes');
+const performanceRoutes = require('./routes/performance.routes');
+const reportsRoutes = require('./routes/reports.routes');
+const verificationRoutes = require('./routes/verification.routes');
+const mobileMoneyVerificationRoutes = require('./routes/mobileMoneyVerification.routes');
+const uniquenessRoutes = require('./routes/uniqueness.routes');
+const sessionRoutes = require('./routes/session.routes');
+const completeVerificationRoutes = require('./routes/complete-verification.routes');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Initialize Firebase Admin SDK
+initializeFirebase();
+
+// Security middleware
+app.use(helmet());
+// CORS Configuration - Allow all origins in development
+const corsOptions = {
+  origin: function (origin, callback) {
+    // Allow requests with no origin (mobile apps, curl, etc.)
+    if (!origin) return callback(null, true);
+    
+    const allowedOrigins = process.env.CORS_ORIGIN?.split(',') || [
+      'http://localhost:5173',
+      'http://localhost:5174',
+      'http://localhost:3000',
+      'https://fintrace-admin.onrender.com',
+      'https://fintracegreen-e803a.web.app',
+      'https://fintracegreen-e803a.firebaseapp.com',
+    ];
+    
+    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV === 'development') {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  preflightContinue: false,
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+
+// Handle preflight requests explicitly
+app.options('*', cors(corsOptions));
+
+// Body parsing
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Logging
+app.use(morgan('combined', {
+  stream: { write: (message) => logger.http(message.trim()) },
+}));
+
+// Rate limiting
+app.use('/api/', apiLimiter);
+
+// Health check - Route principale pour Render
+app.get('/', (req, res) => {
+  res.redirect('/api/health');
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'FinTrace API',
+    version: '1.0.0',
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development',
+  });
+});
+
+// API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/users', usersRoutes);
+app.use('/api/transactions', transactionsRoutes);
+app.use('/api/subscriptions', subscriptionsRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/analytics-test', analyticsTestRoutes);
+app.use('/api/esg', esgRoutes);
+app.use('/api/counters', countersRoutes);
+app.use('/api/tracking', trackingRoutes);
+app.use('/api/accounts', accountsRoutes);
+app.use('/api/performance', performanceRoutes);
+app.use('/api/reports', reportsRoutes);
+app.use('/api/verification', verificationRoutes);
+app.use('/api/verification', completeVerificationRoutes);
+app.use('/api/mobile-money-verification', mobileMoneyVerificationRoutes);
+app.use('/api/uniqueness', uniquenessRoutes);
+app.use('/api/sessions', sessionRoutes);
+
+// Error handling
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+// Start server
+app.listen(PORT, () => {
+  // Vider le cache au démarrage pour éviter les données obsolètes
+  cache.clear();
+  logger.info('🧹 Cache vidé au démarrage');
+
+  logger.info(`🚀 FinTrace API running on port ${PORT}`);
+  logger.info(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
+  logger.info(`🔗 Health check: http://localhost:${PORT}/api/health`);
+});
+
+module.exports = app;

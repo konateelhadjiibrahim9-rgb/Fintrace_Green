@@ -1,0 +1,162 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ========================================
+    // USERS - Données utilisateur
+    // ========================================
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Transactions - sous-collection de l'utilisateur
+      match /transactions/{transactionId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Budgets - sous-collection de l'utilisateur  
+      match /budgets/{budgetId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Accounts - sous-collection de l'utilisateur
+      match /accounts/{accountId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Invoices - sous-collection de l'utilisateur
+      match /invoices/{invoiceId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Savings Goals - sous-collection de l'utilisateur
+      match /savings_goals/{savingId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Recurring Transactions - sous-collection de l'utilisateur
+      match /recurring_transactions/{recurringId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Bills - sous-collection de l'utilisateur
+      match /bills/{billId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Utilities - sous-collection de l'utilisateur
+      match /utilities/{utilityId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Mobile Money Accounts - sous-collection de l'utilisateur
+      match /mobileMoneyAccounts/{accountId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Mobile Money Transactions - sous-collection de l'utilisateur
+      match /mobileMoneyTransactions/{transactionId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    
+    // Subscriptions - Collection globale
+    match /subscriptions/{subscriptionId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if false; // Ne pas autoriser la suppression
+    }
+    
+    // Partners - Collection globale (lecture publique pour utilisateurs authentifiés)
+    match /partners/{partnerId} {
+      allow read: if request.auth != null;
+      allow write: if false; // Seuls les admins peuvent modifier (via console)
+    }
+    
+    // Partner Redemptions - Collection globale
+    match /partnerRedemptions/{redemptionId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update, delete: if false; // Pas de modification après création
+    }
+    
+    // Payment Methods - Collection globale
+    match /paymentMethods/{paymentMethodId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Payment Transactions - Collection globale
+    match /paymentTransactions/{transactionId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if false; // Pas de suppression des transactions
+    }
+
+    // Transactions - Collection globale (pour calcul ESG)
+    match /transactions/{transactionId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // AI Insights - Collection globale
+    match /aiInsights/{insightId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Financial Predictions - Collection globale
+    match /financialPredictions/{predictionId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if false;
+    }
+    
+    // ========================================
+    // ADMINS - Comptes administrateurs
+    // Accessible uniquement via Firebase Admin SDK (backend)
+    // ========================================
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+    
+    // ========================================
+    // ADMIN AUDIT LOGS - Journal d'audit
+    // Accessible uniquement via Firebase Admin SDK (backend)
+    // ========================================
+    match /admin_audit_logs/{logId} {
+      allow read, write: if false;
+    }
+    
+    // ========================================
+    // ACTIVITY LOGS - Journaux d'activité
+    // ========================================
+    match /activity_logs/{logId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null;
+    }
+    
+    // ========================================
+    // HEALTH CHECK - Vérification système (backend only)
+    // ========================================
+    match /_health_check/{docId} {
+      allow read, write: if false;
+    }
+    
+    // ========================================
+    // DEFAULT - Tout refuser par défaut
+    // ========================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

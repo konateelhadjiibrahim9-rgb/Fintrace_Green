@@ -1,0 +1,52 @@
+========================================
+CHECKLIST PUBLICATION RAPIDE - 30 MIN
+FinTrace Green
+========================================
+
+□ ETAPE 1 : DEPLOIEMENT FIREBASE (5 min)
+   → https://console.firebase.google.com/project/fintracegreen-e803a/hosting
+   → Upload : web/index.html, web/privacy.html, web/favicon.png
+   → Verifier : https://fintracegreen-e803a.web.app/privacy
+
+□ ETAPE 2 : COMPTE PLAY CONSOLE (10 min)  
+   → https://play.google.com/console
+   → Payer 25$ avec carte bancaire
+   → Creer application "FinTrace Green"
+
+□ ETAPE 3 : FICHE PRODUIT (10 min)
+   → Titre : FinTrace Green - Gestion Financiere
+   → Description : Gerez vos finances personnelles et Mobile Money
+   → Icône : android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png (512x512)
+   → Captures : minimum 2 images de l'app (1080x1920)
+   → Categorie : Finance
+
+□ ETAPE 4 : POLITIQUE CONFIDENTIALITE (2 min)
+   → URL : https://fintracegreen-e803a.web.app/privacy
+   → Coller dans section "Politique de confidentialite"
+
+□ ETAPE 5 : UPLOAD AAB (3 min)
+   → Fichier : build\app\outputs\bundle\release\app-release.aab
+   → Taille : 51.1 MB
+   → Version : 1.0.0
+   → Notes : Version initiale de FinTrace Green
+
+□ ETAPE 6 : SOUMISSION
+   → Cliquer "Passer en revue"
+   → Cliquer "Demarrer le deploiement"
+   → Attendre email confirmation (1-3 jours)
+
+========================================
+LIENS DIRECTS
+========================================
+Firebase Console : https://console.firebase.google.com/project/fintracegreen-e803a
+Play Console     : https://play.google.com/console
+Privacy Policy   : https://fintracegreen-e803a.web.app/privacy (apres deploiement)
+AAB Build        : build\app\outputs\bundle\release\app-release.aab
+
+========================================
+EN CAS DE PROBLEME
+========================================
+Email support : support@fintrace.ci
+Guide complet : PUBLICATION_IMMEDIATE_PLAYSTORE.md
+Recrutement beta : BETA_TESTERS_RECRUITMENT.md
+

@@ -1,0 +1,23 @@
+{
+  "tests": [
+    {
+      "name": "API Backend - Health Check",
+      "status": "passed"
+    },
+    {
+      "name": "API Backend - Endpoint Transactions",
+      "status": "passed"
+    },
+    {
+      "name": "API Backend - Endpoint Stats",
+      "status": "passed"
+    },
+    {
+      "name": "Cohérence données - Stats vs Liste",
+      "status": "passed"
+    }
+  ],
+  "passed": 4,
+  "failed": 0,
+  "errors": []
+}

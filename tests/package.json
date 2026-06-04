@@ -1,0 +1,17 @@
+{
+  "name": "fintrace-tests",
+  "version": "1.0.0",
+  "description": "Tests E2E et API pour FinTrace Green",
+  "type": "module",
+  "scripts": {
+    "test": "powershell -ExecutionPolicy Bypass -File run-all-tests.ps1",
+    "test:api": "node api/balance-validation.test.js",
+    "test:e2e": "node e2e/puppeteer-test.js",
+    "test:integration": "dart integration/flutter-api-test.dart",
+    "test:headless": "powershell -ExecutionPolicy Bypass -File run-all-tests.ps1 -Headless"
+  },
+  "devDependencies": {
+    "puppeteer": "^21.6.1"
+  },
+  "dependencies": {}
+}

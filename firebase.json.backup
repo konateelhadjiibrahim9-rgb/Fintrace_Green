@@ -1,0 +1,28 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "appfintrace-4dcdc",
+          "appId": "1:951044028109:android:b6580e9586524040e0db84",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "appfintrace-4dcdc",
+          "configurations": {
+            "android": "1:951044028109:android:b6580e9586524040e0db84",
+            "ios": "1:951044028109:ios:f66a5f2a10b9153ae0db84",
+            "macos": "1:951044028109:ios:f66a5f2a10b9153ae0db84",
+            "web": "1:951044028109:web:3cc5be1c056da242e0db84",
+            "windows": "1:951044028109:web:9a1e77c50f475614e0db84"
+          }
+        }
+      }
+    }
+  }
+}

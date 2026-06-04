@@ -1,0 +1,27 @@
+{
+  "autoCalculation": {
+    "enabled": true,
+    "interval": 5,
+    "staleThreshold": 5,
+    "cacheEnabled": true
+  },
+  "reset": {
+    "allowedRoles": [
+      "super_admin",
+      "admin"
+    ],
+    "requireConfirmation": true,
+    "logResets": true
+  },
+  "calculation": {
+    "includeAdmins": false,
+    "realTimeUpdates": true,
+    "batchProcessing": true
+  },
+  "endpoints": {
+    "dashboard": "/api/analytics/dashboard",
+    "status": "/api/counters/status",
+    "recalculate": "/api/counters/recalculate",
+    "reset": "/api/counters/reset"
+  }
+}

@@ -1,0 +1,154 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fin_trace/data/repositories/firebase_budget_repository.dart';
+import 'package:fin_trace/data/models/budget_model.dart';
+import 'package:fin_trace/core/utils/app_logger.dart';
+import 'package:fin_trace/presentation/providers/transaction_provider.dart';
+import 'package:fin_trace/presentation/providers/unified_transaction_provider.dart';
+import 'package:fin_trace/data/models/transaction_model.dart';
+
+// Repository provider
+final budgetRepositoryProvider = Provider((ref) {
+  return FirebaseBudgetRepository();
+});
+
+// Budget refresh trigger (global refresh like transactions)
+final budgetRefreshProvider =
+    StateNotifierProvider<_BudgetRefreshNotifier, int>((ref) {
+      return _BudgetRefreshNotifier();
+    });
+
+class _BudgetRefreshNotifier extends StateNotifier<int> {
+  _BudgetRefreshNotifier() : super(0);
+
+  void refresh() => state = state + 1;
+}
+
+// Budgets list provider
+final budgetsProvider = FutureProvider.family<List<BudgetModel>, String>((
+  ref,
+  userId,
+) async {
+  ref.watch(budgetRefreshProvider);
+  final repo = ref.watch(budgetRepositoryProvider);
+  return repo.getBudgetsByUserId(userId);
+});
+
+// Budget with expense progress
+class BudgetWithProgress {
+  final BudgetModel budget;
+  final double currentExpense;
+  final double percentage;
+  final bool isOverBudget;
+
+  BudgetWithProgress({
+    required this.budget,
+    required this.currentExpense,
+    required this.percentage,
+    required this.isOverBudget,
+  });
+}
+
+// Budgets with progress provider
+final budgetsWithProgressProvider =
+    FutureProvider.family<List<BudgetWithProgress>, String>((
+      ref,
+      userId,
+    ) async {
+      ref.watch(budgetRefreshProvider);
+      // Rafraîchir aussi quand les transactions changent
+      ref.watch(transactionRefreshProvider);
+
+      final budgetsAsync = await ref.watch(budgetsProvider(userId).future);
+      final unifiedService = ref.read(unifiedTransactionServiceProvider);
+
+      // Récupérer toutes les transactions unifiées (bancaires + Mobile Money)
+      final allUnifiedTransactions = await unifiedService.getAllTransactions(
+        userId,
+      );
+
+      // Regrouper les dépenses par catégorie
+      final Map<String, double> expensesByCategory = {};
+      for (final unifiedTx in allUnifiedTransactions) {
+        if (unifiedTx.type == TransactionType.expense) {
+          final category = unifiedTx.categoryName ?? 'Dépense';
+          AppLogger.info(
+            '📊 Dépense trouvée (${unifiedTx.accountType == AccountType.mobileMoney ? "MM" : "Banque"}): $category = ${unifiedTx.amount}',
+          );
+          expensesByCategory[category] =
+              (expensesByCategory[category] ?? 0) + unifiedTx.amount;
+        }
+      }
+      AppLogger.info(
+        '📊 Dépenses par catégorie (unifiées): $expensesByCategory',
+      );
+
+      // Calculer les budgets avec leur progression
+      List<BudgetWithProgress> budgetsWithProgress = [];
+      for (final budget in budgetsAsync) {
+        final categoryExpense = expensesByCategory[budget.category] ?? 0;
+        final percentage = ((categoryExpense / budget.limitAmount * 100).clamp(
+          0,
+          100,
+        )).toDouble();
+        final isOverBudget = categoryExpense > budget.limitAmount;
+
+        budgetsWithProgress.add(
+          BudgetWithProgress(
+            budget: budget,
+            currentExpense: categoryExpense,
+            percentage: percentage,
+            isOverBudget: isOverBudget,
+          ),
+        );
+      }
+
+      return budgetsWithProgress;
+    });
+
+// Budget creation provider
+final budgetCreationProvider =
+    StateNotifierProvider<_BudgetCreationNotifier, AsyncValue<void>>((ref) {
+      return _BudgetCreationNotifier(ref);
+    });
+
+class _BudgetCreationNotifier extends StateNotifier<AsyncValue<void>> {
+  final Ref ref;
+
+  _BudgetCreationNotifier(this.ref) : super(const AsyncValue.data(null));
+
+  Future<void> createBudget(BudgetModel budget) async {
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(budgetRepositoryProvider);
+      await repo.createBudget(budget);
+      ref.read(budgetRefreshProvider.notifier).refresh();
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<void> updateBudget(BudgetModel budget) async {
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(budgetRepositoryProvider);
+      await repo.updateBudget(budget);
+      ref.read(budgetRefreshProvider.notifier).refresh();
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<void> deleteBudget(String userId, String budgetId) async {
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(budgetRepositoryProvider);
+      await repo.deleteBudget(userId, budgetId);
+      ref.read(budgetRefreshProvider.notifier).refresh();
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+}

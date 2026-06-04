@@ -1,0 +1,66 @@
+# Render Configuration for FinTrace
+# Deploys backend API and admin panel to free tier
+# 
+# IMPORTANT: Configure these environment variables in Render Dashboard:
+# - FIREBASE_CLIENT_EMAIL (from serviceAccountKey.json)
+# - FIREBASE_PRIVATE_KEY (from serviceAccountKey.json, with \n preserved)
+# - JWT_SECRET (generate with: openssl rand -base64 32)
+# - ADMIN_PASSWORD (secure password for admin access)
+
+services:
+  # Backend API Service
+  - type: web
+    name: fintrace-backend
+    runtime: node
+    plan: free
+    region: frankfurt  # Closest to Côte d'Ivoire for low latency
+    buildCommand: cd backend && npm ci --production
+    startCommand: cd backend && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: FIREBASE_PROJECT_ID
+        value: fintracegreen-e803a
+      # Required: Set in Render Dashboard
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        value: admin@fintrace.ci
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGIN
+        value: "*"  # Update with specific domains in production
+    healthCheckPath: /api/health
+    autoDeploy: true
+
+  # Admin Panel Static Site
+  - type: static
+    name: fintrace-admin
+    plan: free
+    buildCommand: |
+      cd admin-panel && 
+      npm ci --production && 
+      npm run build &&
+      echo "VITE_API_URL=https://fintrace-backend.onrender.com/api" > .env.production
+    staticPublishPath: ./admin-panel/dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://fintrace-backend.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    autoDeploy: true

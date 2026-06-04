@@ -1,0 +1,62 @@
+FinTrace Green est votre compagnon de gestion financière personnelle, conçu spécialement pour le marché ivoirien et africain. Suivez vos revenus, dépenses, et transactions Mobile Money en toute simplicité.
+
+FONCTIONNALITÉS PRINCIPALES :
+
+📊 TABLEAU DE BORD INTUITIF
+• Vue d'ensemble de votre situation financière en un coup d'œil
+• Solde total, revenus et dépenses du mois
+• Graphiques et visualisations claires
+
+💳 GESTION DES TRANSACTIONS
+• Enregistrement rapide des dépenses et revenus
+• Catégorisation automatique et personnalisée
+• Historique complet avec recherche et filtres
+• Pièces jointes (photos de reçus)
+
+📱 MOBILE MONEY INTÉGRÉ
+• Support Orange Money, MTN Mobile Money, Wave, etc.
+• Synchronisation des transactions automatique
+• Relevés de compte Mobile Money en temps réel
+• Transferts entre comptes bancaires et Mobile Money
+
+🤖 ANALYSES INTELLIGENTES
+• Analyses IA de vos habitudes de dépenses
+• Prédictions et tendances financières
+• Recommandations personnalisées pour économiser
+• Rapports mensuels détaillés
+
+💰 GESTION DE BUDGET
+• Création de budgets par catégorie
+• Alertes de dépassement de budget
+• Objectifs d'épargne personnalisés
+• Suivi de progression
+
+👤 MULTI-UTILISATEURS
+• Création de plusieurs profils familiaux
+• Gestion séparée des finances personnelles
+• Mode sombre pour une utilisation confortable
+• Sécurité et confidentialité des données
+
+🌍 SPÉCIALEMENT CONÇU POUR L'AFRIQUE
+• Devise en Franc CFA (XOF) par défaut
+• Intégration des opérateurs Mobile Money locaux
+• Langue française
+• Adapté aux habitudes financières africaines
+
+SÉCURITÉ ET CONFIDENTIALITÉ :
+• Authentification sécurisée Firebase
+• Données chiffrées et stockées localement
+• Sauvegarde cloud optionnelle
+• Respect de la vie privée (RGPD)
+
+FinTrace Green vous aide à :
+✓ Maîtriser votre budget mensuel
+✓ Économiser pour vos projets
+✓ Comprendre vos habitudes de dépenses
+✓ Gérer vos comptes Mobile Money efficacement
+✓ Prendre de meilleures décisions financières
+
+Téléchargez FinTrace Green dès maintenant et prenez le contrôle de votre avenir financier !
+
+Contact : support@fintrace.ci
+Site web : https://fintracegreen-e803a.web.app

@@ -1,0 +1,347 @@
+{
+  "tests": [],
+  "passed": 6,
+  "failed": 0,
+  "data": {
+    "transactions": [
+      {
+        "id": "JEd6psJcfUEiowH6HtnN",
+        "userId": "NHKePI9l2VX0uBS1RTSjDAPr2r13",
+        "accountType": "mobileMoney",
+        "title": "maladie ",
+        "description": "maladie ",
+        "amount": 15000,
+        "type": "payment",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776935766,
+          "_nanoseconds": 594250000
+        },
+        "provider": "wave",
+        "createdAt": {
+          "_seconds": 1776935788,
+          "_nanoseconds": 526274000
+        },
+        "externalId": "1776935788522",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776935766,
+          "_nanoseconds": 594250000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "FiWSr4bLEtVNBF4M3qbB",
+        "imported": false,
+        "counterparty": null,
+        "currency": "FCFA",
+        "status": "completed"
+      },
+      {
+        "id": "PIXnPY8D3IglCyybS5Rd",
+        "userId": "NHKePI9l2VX0uBS1RTSjDAPr2r13",
+        "accountType": "mobileMoney",
+        "title": "cool ",
+        "description": "cool ",
+        "amount": 40000,
+        "type": "deposit",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776935688,
+          "_nanoseconds": 945991000
+        },
+        "provider": "wave",
+        "createdAt": {
+          "_seconds": 1776935708,
+          "_nanoseconds": 832802000
+        },
+        "externalId": "1776935708825",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776935688,
+          "_nanoseconds": 945991000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "FiWSr4bLEtVNBF4M3qbB",
+        "imported": false,
+        "counterparty": null,
+        "currency": "FCFA",
+        "status": "completed"
+      },
+      {
+        "id": "0J5MIdvFGF6wvnzwy8gB",
+        "userId": "NHKePI9l2VX0uBS1RTSjDAPr2r13",
+        "accountType": "mobileMoney",
+        "title": "canal ",
+        "description": "canal ",
+        "amount": 3000,
+        "type": "payment",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776934199,
+          "_nanoseconds": 110145000
+        },
+        "provider": "wave",
+        "createdAt": {
+          "_seconds": 1776934221,
+          "_nanoseconds": 713197000
+        },
+        "externalId": "1776934221712",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776934199,
+          "_nanoseconds": 110145000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "FiWSr4bLEtVNBF4M3qbB",
+        "imported": false,
+        "counterparty": null,
+        "currency": "FCFA",
+        "status": "completed"
+      },
+      {
+        "id": "MS89kmnrLwmd6wDTUOPi",
+        "userId": "NHKePI9l2VX0uBS1RTSjDAPr2r13",
+        "accountType": "mobileMoney",
+        "title": "Solde initial",
+        "description": "Solde initial",
+        "amount": 7000,
+        "type": "deposit",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776934167,
+          "_nanoseconds": 3282000
+        },
+        "provider": "wave",
+        "createdAt": {
+          "_seconds": 1776934167,
+          "_nanoseconds": 6985000
+        },
+        "externalId": "INITIAL_FiWSr4bLEtVNBF4M3qbB",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776934167,
+          "_nanoseconds": 3282000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "FiWSr4bLEtVNBF4M3qbB",
+        "imported": false,
+        "counterparty": "Création du compte",
+        "currency": "XOF",
+        "status": "completed"
+      },
+      {
+        "id": "RdK0xTlvGQHgnIaxkFBB",
+        "userId": "70kXBbT4kiUBcdasTFYaaH6g5CW2",
+        "accountType": "mobileMoney",
+        "title": "Solde initial",
+        "description": "Solde initial",
+        "amount": 12000,
+        "type": "deposit",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776877499,
+          "_nanoseconds": 396455000
+        },
+        "provider": "orange",
+        "createdAt": {
+          "_seconds": 1776877499,
+          "_nanoseconds": 397516000
+        },
+        "externalId": "INITIAL_GbvtrCVGDA6ZPuV2ecUK",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776877499,
+          "_nanoseconds": 396455000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "GbvtrCVGDA6ZPuV2ecUK",
+        "imported": false,
+        "counterparty": "Création du compte",
+        "currency": "XOF",
+        "status": "completed"
+      },
+      {
+        "id": "DWVFSmQQnOtc3XVSdDAs",
+        "userId": "70kXBbT4kiUBcdasTFYaaH6g5CW2",
+        "accountType": "mobileMoney",
+        "title": "Solde initial",
+        "description": "Solde initial",
+        "amount": 7000,
+        "type": "deposit",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776875352,
+          "_nanoseconds": 842600000
+        },
+        "provider": "mtn",
+        "createdAt": {
+          "_seconds": 1776875352,
+          "_nanoseconds": 845075000
+        },
+        "externalId": "INITIAL_s9kbMSPUvuStspd4rCP1",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776875352,
+          "_nanoseconds": 842600000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "s9kbMSPUvuStspd4rCP1",
+        "imported": false,
+        "counterparty": "Création du compte",
+        "currency": "XOF",
+        "status": "completed"
+      },
+      {
+        "id": "NGJ8C38xY79qGZCEGQex",
+        "userId": "70kXBbT4kiUBcdasTFYaaH6g5CW2",
+        "accountType": "mobileMoney",
+        "title": "Solde initial",
+        "description": "Solde initial",
+        "amount": 15000,
+        "type": "deposit",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776871498,
+          "_nanoseconds": 159156000
+        },
+        "provider": "moov",
+        "createdAt": {
+          "_seconds": 1776871498,
+          "_nanoseconds": 161803000
+        },
+        "externalId": "INITIAL_aLsMdaBg6x9MbTstMnDn",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776871498,
+          "_nanoseconds": 159156000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "aLsMdaBg6x9MbTstMnDn",
+        "imported": false,
+        "counterparty": "Création du compte",
+        "currency": "XOF",
+        "status": "completed"
+      },
+      {
+        "id": "bJwOCHYZquSby7ck1fMX",
+        "userId": "4DaIFBgSAmWI96KPJYNlbIWYbeI3",
+        "accountType": "mobileMoney",
+        "title": "fhghj",
+        "description": "fhghj",
+        "amount": 7000,
+        "type": "payment",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776870943,
+          "_nanoseconds": 594568000
+        },
+        "provider": "orange",
+        "createdAt": {
+          "_seconds": 1776870961,
+          "_nanoseconds": 105808000
+        },
+        "externalId": "1776870961102",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776870943,
+          "_nanoseconds": 594568000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "lP7Pp6qdNxJ0IP3TmdVQ",
+        "imported": false,
+        "counterparty": null,
+        "currency": "FCFA",
+        "status": "completed"
+      },
+      {
+        "id": "68XPJqykOZOHcbNdPF0L",
+        "userId": "4DaIFBgSAmWI96KPJYNlbIWYbeI3",
+        "accountType": "mobileMoney",
+        "title": "Solde initial",
+        "description": "Solde initial",
+        "amount": 12000,
+        "type": "deposit",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776870713,
+          "_nanoseconds": 186663000
+        },
+        "provider": "orange",
+        "createdAt": {
+          "_seconds": 1776870713,
+          "_nanoseconds": 189067000
+        },
+        "externalId": "INITIAL_lP7Pp6qdNxJ0IP3TmdVQ",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776870713,
+          "_nanoseconds": 186663000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "lP7Pp6qdNxJ0IP3TmdVQ",
+        "imported": false,
+        "counterparty": "Création du compte",
+        "currency": "XOF",
+        "status": "completed"
+      },
+      {
+        "id": "PKY0gMnjRXo0ucKMtbsY",
+        "userId": "8Ljzm1gFclhRgd0IwWJux5wdh8f1",
+        "accountType": "mobileMoney",
+        "title": "Solde initial",
+        "description": "Solde initial",
+        "amount": 7000,
+        "type": "deposit",
+        "category": "Mobile Money",
+        "date": {
+          "_seconds": 1776870566,
+          "_nanoseconds": 314160000
+        },
+        "provider": "wave",
+        "createdAt": {
+          "_seconds": 1776870566,
+          "_nanoseconds": 322884000
+        },
+        "externalId": "INITIAL_9BM9cazH21iuiprsWz5m",
+        "rawData": null,
+        "transactionDate": {
+          "_seconds": 1776870566,
+          "_nanoseconds": 314160000
+        },
+        "importedTransactionId": null,
+        "mobileMoneyAccountId": "9BM9cazH21iuiprsWz5m",
+        "imported": false,
+        "counterparty": "Création du compte",
+        "currency": "XOF",
+        "status": "completed"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 100,
+      "total": 10,
+      "totalPages": 1
+    },
+    "stats": {
+      "totalTransactions": 10,
+      "totalIncome": 0,
+      "totalExpense": 125000,
+      "totalTransfers": 0,
+      "netFlow": -125000,
+      "categoryBreakdown": {
+        "Mobile Money": 125000
+      },
+      "dailyVolume": {
+        "2026-04-22": {
+          "income": 0,
+          "expense": 60000,
+          "count": 6
+        },
+        "2026-04-23": {
+          "income": 0,
+          "expense": 65000,
+          "count": 4
+        }
+      }
+    }
+  }
+}

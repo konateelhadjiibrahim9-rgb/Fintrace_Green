@@ -1,0 +1,29 @@
+{
+  "name": "fintrace_green",
+  "version": "1.0.0",
+  "description": "**Application mobile de gestion financière personnelle et écologique pour la Côte d'Ivoire**",
+  "main": "test_verification_api.js",
+  "directories": {
+    "doc": "docs",
+    "lib": "lib",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fintracegreen-application/Fintrace_Green.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/fintracegreen-application/Fintrace_Green/issues"
+  },
+  "homepage": "https://github.com/fintracegreen-application/Fintrace_Green#readme",
+  "dependencies": {
+    "axios": "^1.16.0"
+  }
+}

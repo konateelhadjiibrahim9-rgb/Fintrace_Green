@@ -1,0 +1,23 @@
+Version 1.0.0 (Lancement Initial)
+
+🎉 Première version de FinTrace Green sur le Google Play Store !
+
+NOUVELLES FONCTIONNALITÉS :
+• Tableau de bord financier complet avec visualisations
+• Gestion des transactions (revenus et dépenses)
+• Support Mobile Money (Orange Money, MTN, Wave)
+• Analyses IA des habitudes de dépenses
+• Gestion de budget avec alertes
+• Objectifs d'épargne personnalisés
+• Multi-profil familial
+• Mode sombre disponible
+• Synchronisation cloud sécurisée
+• Export des données financières
+
+AMÉLIORATIONS À VENIR :
+• Notifications push pour les transactions
+• Intégration bancaire directe
+• Plus de catégories personnalisables
+• Rapports PDF mensuels
+
+Merci d'utiliser FinTrace Green !

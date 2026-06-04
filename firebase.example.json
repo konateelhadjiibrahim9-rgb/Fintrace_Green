@@ -1,0 +1,94 @@
+{
+  "firestore": {
+    "rules": [
+      {
+        "match": "/databases/{database}/documents",
+        "rules": {
+          "users": {
+            "allow": {
+              "read": "request.auth != null && request.auth.uid == resource.id",
+              "write": "request.auth != null && request.auth.uid == resource.id"
+            }
+          },
+          "transactions": {
+            "allow": {
+              "read": "request.auth != null && resource.data.userId == request.auth.uid",
+              "write": "request.auth != null && request.auth.uid == resource.data.userId"
+            }
+          },
+          "carbon_footprints": {
+            "allow": {
+              "read": "request.auth != null && resource.data.userId == request.auth.uid",
+              "write": "request.auth != null && resource.data.userId == request.auth.uid"
+            }
+          },
+          "esg_scores": {
+            "allow": {
+              "read": "request.auth != null && resource.data.userId == request.auth.uid",
+              "write": "request.auth != null && resource.data.userId == request.auth.uid"
+            }
+          },
+          "eco_goals": {
+            "allow": {
+              "read": "request.auth != null && resource.data.userId == request.auth.uid",
+              "write": "request.auth != null && resource.data.userId == request.auth.uid"
+            }
+          },
+          "mobile_money_accounts": {
+            "allow": {
+              "read": "request.auth != null && resource.data.userId == request.auth.uid",
+              "write": "request.auth != null && resource.data.userId == request.auth.uid"
+            }
+          },
+          "esg_recommendations": {
+            "allow": {
+              "read": "request.auth != null && resource.data.userId == request.auth.uid",
+              "write": "request.auth != null && resource.auth.token.admin == true"
+            }
+          },
+          "analytics": {
+            "allow": {
+              "read": "request.auth != null && request.auth.token.admin == true",
+              "write": "request.auth != null && request.auth.token.admin == true"
+            }
+          },
+          "admin": {
+            "allow": {
+              "read": "request.auth != null && request.auth.token.admin == true",
+              "write": "request.auth != null && request.auth.token.admin == true"
+            }
+          },
+          "system": {
+            "allow": {
+              "read": "request.auth != null && request.auth.token.admin == true",
+              "write": "request.auth != null && request.auth.token.admin == true"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "storage": {
+    "rules": [
+      {
+        "match": "/b/{bucket}/o",
+        "rules": {
+          "user_uploads": {
+            "match": "/{userId}/{allPaths=**}",
+            "allow": {
+              "read": "request.auth != null && request.auth.uid == userId",
+              "write": "request.auth != null && request.auth.uid == userId"
+            }
+          },
+          "public": {
+            "match": "/{allPaths=**}",
+            "allow": {
+              "read": true,
+              "write": "request.auth != null && request.auth.token.admin == true"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+# Render configuration for backend only
+services:
+  - type: web
+    name: fintrace-backend
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install --production
+    startCommand: npm start
+    rootDir: backend
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: FIREBASE_PROJECT_ID
+        value: fintracegreen-e803a
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        value: admin@fintrace.ci
+      - key: ADMIN_PASSWORD
+        sync: false
+    healthCheckPath: /api/health

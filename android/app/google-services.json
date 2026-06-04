@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "977433710599",
+    "project_id": "fintracegreen-e803a",
+    "storage_bucket": "fintracegreen-e803a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:977433710599:android:689816066905745c43daa2",
+        "android_client_info": {
+          "package_name": "ci.fintrace.green"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "977433710599-dq5led6jgb1grfr8l3ibfq80abfc2135.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCIqkFOwS0OJwBZosuJyoY77XN2of_Ozsk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "977433710599-dq5led6jgb1grfr8l3ibfq80abfc2135.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

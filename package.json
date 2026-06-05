@@ -13,16 +13,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fintracegreen-application/Fintrace_Green.git"
+    "url": "git+https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/fintracegreen-application/Fintrace_Green/issues"
+    "url": "https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green/issues"
   },
-  "homepage": "https://github.com/fintracegreen-application/Fintrace_Green#readme",
+  "homepage": "https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green#readme",
   "dependencies": {
     "axios": "^1.16.0"
   }

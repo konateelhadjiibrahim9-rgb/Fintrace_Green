@@ -11,7 +11,7 @@ class AppInfo {
       'et Mobile Money, et analyser vos dépenses en temps réel.';
 
   // Contact application
-  static const String supportEmail = 'fintracegreen@gmail.com';
+  static const String supportEmail = 'konateelhadjiibrahim9@gmail.com';
   static const String supportPhone = '0160399390';
   static const String website = 'https://fintracegreen.com';
 

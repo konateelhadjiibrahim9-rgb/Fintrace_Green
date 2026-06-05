@@ -1,0 +1,10 @@
+Transport
+Alimentation
+Énergie
+Shopping
+Logement
+Santé
+Éducation
+Divertissement
+Voyage
+Autres

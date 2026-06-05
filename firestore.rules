@@ -4,6 +4,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
     
     // ========================================
+    // HELPER FUNCTIONS
+    // ========================================
+    
+    // Fonction pour vérifier si l'utilisateur est Premium
+    function isPremiumUser(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.isPremium == true;
+    }
+    
+    // ========================================
     // USERS - Données utilisateur
     // ========================================
     match /users/{userId} {
@@ -145,19 +154,33 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
     }
     
-    // AI Insights - Collection globale
+    // AI Insights - Collection globale (Premium)
     match /aiInsights/{insightId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow read: if request.auth != null 
+        && request.auth.uid == resource.data.userId 
+        && isPremiumUser(request.auth.uid);
+      allow create: if request.auth != null 
+        && request.auth.uid == request.resource.data.userId 
+        && isPremiumUser(request.auth.uid);
+      allow update: if request.auth != null 
+        && request.auth.uid == resource.data.userId 
+        && isPremiumUser(request.auth.uid);
+      allow delete: if request.auth != null 
+        && request.auth.uid == resource.data.userId 
+        && isPremiumUser(request.auth.uid);
     }
     
-    // Financial Predictions - Collection globale
+    // Financial Predictions - Collection globale (Premium)
     match /financialPredictions/{predictionId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow read: if request.auth != null 
+        && request.auth.uid == resource.data.userId 
+        && isPremiumUser(request.auth.uid);
+      allow create: if request.auth != null 
+        && request.auth.uid == request.resource.data.userId 
+        && isPremiumUser(request.auth.uid);
+      allow update: if request.auth != null 
+        && request.auth.uid == resource.data.userId 
+        && isPremiumUser(request.auth.uid);
       allow delete: if false;
     }
     

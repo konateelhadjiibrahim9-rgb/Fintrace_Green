@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
+import '../core/theme/theme_config.dart';
 
 /// Widget ESG Dynamique avec jauge animée
 /// Affiche le score ESG en temps réel avec une visualisation circulaire
@@ -69,10 +70,10 @@ class _EsgGaugeWidgetState extends State<EsgGaugeWidget>
   Color _getScoreColor(double score) {
     if (widget.color != null) return widget.color!;
     
-    if (score >= 70) return const Color(0xFF4CAF50); // Vert
-    if (score >= 50) return const Color(0xFF8BC34A); // Vert clair
-    if (score >= 30) return const Color(0xFFFFC107); // Orange
-    return const Color(0xFFF44336); // Rouge
+    if (score >= 70) return ThemeConfig.emeraldGreen;
+    if (score >= 50) return ThemeConfig.emeraldLight;
+    if (score >= 30) return ThemeConfig.warning;
+    return ThemeConfig.error;
   }
 
   String _getScoreLabel(double score) {
@@ -116,7 +117,7 @@ class _EsgGaugeWidgetState extends State<EsgGaugeWidget>
                     _getScoreLabel(currentScore),
                     style: TextStyle(
                       fontSize: widget.size * 0.1,
-                      color: Colors.grey[600],
+                      color: ThemeConfig.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -125,7 +126,7 @@ class _EsgGaugeWidgetState extends State<EsgGaugeWidget>
                     widget.label,
                     style: TextStyle(
                       fontSize: widget.size * 0.08,
-                      color: Colors.grey[500],
+                      color: ThemeConfig.textHint,
                     ),
                   ),
                 ],
@@ -156,7 +157,7 @@ class _EsgGaugePainter extends CustomPainter {
 
     // Fond de la jauge (gris)
     final backgroundPaint = Paint()
-      ..color = Colors.grey[300]!
+      ..color = ThemeConfig.divider
       ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -236,9 +237,9 @@ class _EsgGaugeWithFiltersState extends State<EsgGaugeWithFilters> {
       children: [
         // Filtres temporels
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.grey[100],
+            color: ThemeConfig.lightGray,
             borderRadius: BorderRadius.circular(30),
           ),
           child: Row(
@@ -246,25 +247,25 @@ class _EsgGaugeWithFiltersState extends State<EsgGaugeWithFilters> {
             children: _scoresByPeriod.keys.map((filter) {
               final isSelected = filter == _selectedFilter;
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: InkWell(
                   onTap: () => _onFilterChanged(filter),
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                      horizontal: 20,
+                      vertical: 10,
                     ),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF4CAF50)
+                          ? ThemeConfig.emeraldGreen
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       filter,
                       style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.grey[700],
+                        color: isSelected ? Colors.white : ThemeConfig.textSecondary,
                         fontWeight: isSelected
                             ? FontWeight.bold
                             : FontWeight.normal,
@@ -276,7 +277,7 @@ class _EsgGaugeWithFiltersState extends State<EsgGaugeWithFilters> {
             }).toList(),
           ),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 40),
         // Jauge ESG
         EsgGaugeWidget(
           score: _currentScore,

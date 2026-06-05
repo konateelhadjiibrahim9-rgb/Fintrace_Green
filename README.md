@@ -19,10 +19,15 @@ FinTrace Green centralise tous vos comptes financiers tout en mesurant et rédui
 
 ### 🌱 **Impact Écologique**
 - � Calcul Empreinte Carbone par transaction
+- 🤖 **Recommandations IA** (TensorFlow Lite) pour conseils écologiques personnalisés
+- 📊 **Score ESG** calculé automatiquement par transaction
+- 🎯 **Bilan Carbone** avec historique et tendances
 - 🎯 Score ESG Personnel
 - 🌍 Tableau de Bord Écologique
 - 🎯 Objectifs "Épargne Verte"
+- 🔔 **Alertes Push** en temps réel (budget, paiements, conseils ESG)
 - 🔔 Alertes Consommation Durable
+- 📈 **Export Rapports PDF** (relevé mensuel, bilan ESG, rapport complet)
 - 📈 Rapports Finance + Écologie
 - 💚 Alternatives Éco-responsables
 

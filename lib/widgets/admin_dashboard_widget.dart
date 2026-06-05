@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data/services/demo_seeder_service.dart';
 
 /// Dashboard Admin simplifié pour la démo
 /// Permet de voir les notifications push envoyées et les paiements en attente
@@ -93,6 +94,13 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
         title: const Text('Dashboard Admin'),
         backgroundColor: Colors.green,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.play_circle_outline),
+            onPressed: _seedDemoData,
+            tooltip: 'Mode Démo',
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
@@ -112,6 +120,46 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
         ],
       ),
     );
+  }
+
+  Future<void> _seedDemoData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mode Démo'),
+        content: const Text('Voulez-vous générer 10 transactions de démonstration ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Générer'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final seeder = DemoSeederService();
+      final success = await seeder.seedDemoTransactions();
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              success ? '✅ Transactions démo générées avec succès' : '❌ Erreur génération démo',
+            ),
+            backgroundColor: success ? Colors.green : Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildPushNotificationsTab() {

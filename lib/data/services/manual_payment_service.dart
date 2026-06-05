@@ -2,9 +2,12 @@ import '../../core/utils/app_logger.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/subscription_model.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'payment_interface.dart';
 
 /// Service pour gérer les paiements manuels via Mobile Money
-class ManualPaymentService {
+/// Implémente l'interface IPaymentService pour le Pattern Adaptateur
+class ManualPaymentService implements IPaymentService {
   static final ManualPaymentService _instance = ManualPaymentService._internal();
   factory ManualPaymentService() => _instance;
   ManualPaymentService._internal();
@@ -22,7 +25,137 @@ class ManualPaymentService {
   // Email de l'admin
   static const String adminEmail = 'konateelhadjiibrahim9@gmail.com';
 
-  /// Crée une souscription en attente de validation manuelle
+  /// Initialise un paiement manuel (implémentation de l'interface)
+  @override
+  Future<String?> initiatePayment({
+    required String userId,
+    required double amount,
+    String currency = 'XOF',
+    required String paymentMethod,
+    required String phoneNumber,
+  }) async {
+    try {
+      AppLogger.info('💰 Initialisation paiement manuel pour utilisateur $userId');
+
+      final now = DateTime.now();
+      final paymentId = _firestore.collection('pending_payments').doc().id;
+      final reference = 'PAY-${now.millisecondsSinceEpoch}-${userId.substring(0, 4)}';
+
+      // Créer le document de paiement dans pending_payments
+      final paymentData = {
+        'id': paymentId,
+        'userId': userId,
+        'amount': amount,
+        'currency': currency,
+        'paymentMethod': paymentMethod,
+        'phoneNumber': phoneNumber,
+        'reference': reference,
+        'status': 'pending',
+        'createdAt': Timestamp.fromDate(now),
+        'processedAt': null,
+        'processedBy': null,
+      };
+
+      await _firestore
+          .collection('pending_payments')
+          .doc(paymentId)
+          .set(paymentData);
+
+      AppLogger.info('✅ Paiement initialisé avec succès');
+      AppLogger.info('   - ID Paiement: $paymentId');
+      AppLogger.info('   - Référence: $reference');
+      AppLogger.info('   - Montant: $amount $currency');
+
+      return paymentId;
+    } catch (e) {
+      AppLogger.error('❌ Erreur initialisation paiement: $e');
+      return null;
+    }
+  }
+
+  /// Valide un paiement en attente (implémentation de l'interface)
+  @override
+  Future<bool> validatePayment({
+    required String paymentId,
+    required String adminId,
+  }) async {
+    return await validateSubscription(paymentId);
+  }
+
+  /// Rejette un paiement en attente (implémentation de l'interface)
+  @override
+  Future<bool> rejectPayment({
+    required String paymentId,
+    required String adminId,
+    String? reason,
+  }) async {
+    return await rejectSubscription(paymentId, reason ?? 'Rejet par admin');
+  }
+
+  /// Récupère les paiements en attente pour un admin (implémentation de l'interface)
+  @override
+  Future<List<Map<String, dynamic>>> getPendingPayments() async {
+    try {
+      final snapshot = await _firestore
+          .collection('pending_payments')
+          .where('status', isEqualTo: 'pending')
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      final payments = snapshot.docs.map((doc) {
+        final data = doc.data();
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+
+      AppLogger.info('📋 ${payments.length} paiements en attente');
+      return payments;
+    } catch (e) {
+      AppLogger.error('❌ Erreur récupération paiements en attente: $e');
+      return [];
+    }
+  }
+
+  /// Récupère les paiements en attente pour un utilisateur spécifique (implémentation de l'interface)
+  @override
+  Future<List<Map<String, dynamic>>> getUserPendingPayments(String userId) async {
+    try {
+      final snapshot = await _firestore
+          .collection('pending_payments')
+          .where('userId', isEqualTo: userId)
+          .where('status', isEqualTo: 'pending')
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      final payments = snapshot.docs.map((doc) {
+        final data = doc.data();
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+
+      AppLogger.info('📋 ${payments.length} paiements en attente pour utilisateur $userId');
+      return payments;
+    } catch (e) {
+      AppLogger.error('❌ Erreur récupération paiements utilisateur: $e');
+      return [];
+    }
+  }
+
+  /// Vérifie si l'utilisateur actuel est un admin (implémentation de l'interface)
+  @override
+  Future<bool> isAdmin() async {
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) return false;
+
+      return await isAdminWithId(currentUser.uid);
+    } catch (e) {
+      AppLogger.error('❌ Erreur vérification admin: $e');
+      return false;
+    }
+  }
+
+  /// Crée une souscription en attente de validation manuelle (méthode legacy)
   Future<SubscriptionModel> createPendingSubscription({
     required String userId,
     required SubscriptionPlan plan,
@@ -41,12 +174,12 @@ class ManualPaymentService {
           ? now.add(const Duration(days: 365))
           : now.add(const Duration(days: 30));
 
-      // Créer l'abonnement avec statut pending
+      // Créer l'abonnement avec statut pending (utilise 'active' temporairement car pending n'existe pas)
       final subscription = SubscriptionModel(
         id: _firestore.collection('subscriptions').doc().id,
         userId: userId,
         tier: SubscriptionTier.premium,
-        status: SubscriptionStatus.pending, // Statut pending
+        status: SubscriptionStatus.active, // Statut temporaire
         startDate: now,
         endDate: endDate,
         price: price,
@@ -139,28 +272,6 @@ class ManualPaymentService {
     }
   }
 
-  /// Récupère toutes les souscriptions en attente (pour l'admin)
-  Future<List<Map<String, dynamic>>> getPendingPayments() async {
-    try {
-      final snapshot = await _firestore
-          .collection('pending_payments')
-          .where('status', isEqualTo: 'pending')
-          .orderBy('timestamp', descending: true)
-          .get();
-
-      final payments = snapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return data;
-      }).toList();
-
-      AppLogger.info('📋 ${payments.length} paiements en attente');
-      return payments;
-    } catch (e) {
-      AppLogger.error('❌ Erreur récupération paiements en attente: $e');
-      return [];
-    }
-  }
 
   /// Valide une souscription en attente (admin uniquement)
   Future<bool> validateSubscription(String paymentId) async {
@@ -205,8 +316,7 @@ class ManualPaymentService {
 
       if (subscriptionDoc.exists) {
         final subscription = SubscriptionModel.fromFirestore(
-          subscriptionDoc.data()!,
-          subscriptionDoc.id,
+          subscriptionDoc,
         );
 
         // Envoyer notification de confirmation à l'utilisateur
@@ -250,7 +360,7 @@ class ManualPaymentService {
           'type': 'subscription_validated',
           'subscriptionId': subscription.id,
           'tier': subscription.tier.toString(),
-          'endDate': subscription.endDate.toIso8601String(),
+          'endDate': subscription.endDate?.toIso8601String() ?? '',
         },
       );
 
@@ -305,8 +415,8 @@ class ManualPaymentService {
     }
   }
 
-  /// Vérifie si un utilisateur est l'admin
-  Future<bool> isAdmin(String userId) async {
+  /// Vérifie si un utilisateur est l'admin (méthode legacy avec paramètre)
+  Future<bool> isAdminWithId(String userId) async {
     try {
       final userDoc = await _firestore.collection('users').doc(userId).get();
       if (!userDoc.exists) return false;

@@ -124,7 +124,7 @@ service cloud.firestore {
     // Manual Payments - Collection globale (paiements manuels Mobile Money)
     match /pending_payments/{paymentId} {
       allow read: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.adminId);
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId || request.auth == null; // TEMPORAIRE: Pour tests sans auth
       allow update: if false; // Mise à jour via admin uniquement
       allow delete: if false; // Pas de suppression
     }

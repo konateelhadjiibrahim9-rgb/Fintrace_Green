@@ -39,7 +39,7 @@ class AIService {
         'models/spending_predictor.tflite',
       );
 
-      AppLogger.info('📊 Modèles TensorFlow Lite chargés');
+      AppLogger.info('📊 Modèles TensorFlow Lite chargés avec succès');
     } catch (e) {
       AppLogger.error('❌ Erreur chargement modèles ML', e, StackTrace.current);
       // Créer des modèles de fallback si les fichiers n'existent pas
@@ -181,18 +181,16 @@ class AIService {
       // Préparer les données pour le modèle
       final input = _prepareMLInput(description, amount);
 
-      // Exécuter l'inférence
-      final output = List<double>.filled(10, 0.0);
+      // Exécuter l'inférence avec run(input, output)
       final outputData = List<double>.filled(10 * 1, 0.0);
       _transactionClassifier!.run(input, outputData);
 
       // Trouver la catégorie avec la plus haute probabilité
-      final predictions = output[0] as List<double>;
-      double maxValue = predictions[0];
+      double maxValue = outputData[0];
       int maxIndex = 0;
-      for (int i = 1; i < predictions.length; i++) {
-        if (predictions[i] > maxValue) {
-          maxValue = predictions[i];
+      for (int i = 1; i < outputData.length; i++) {
+        if (outputData[i] > maxValue) {
+          maxValue = outputData[i];
           maxIndex = i;
         }
       }

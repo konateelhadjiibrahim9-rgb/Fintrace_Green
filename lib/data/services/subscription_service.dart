@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import '../../core/utils/app_logger.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/subscription_model.dart';
@@ -477,6 +478,181 @@ class SubscriptionService {
     } catch (e) {
       AppLogger.info('❌ SIMULATION: Erreur - $e');
       rethrow;
+    }
+  }
+
+  // SYSTÈME DE PARRAINAGE
+
+  /// Génère un code de parrainage unique pour un utilisateur
+  Future<String> generateReferralCode(String userId) async {
+    try {
+      // Générer un code aléatoire de 8 caractères
+      final code = _generateRandomCode(8);
+
+      // Sauvegarder le code dans Firestore
+      await _firestore.collection('referral_codes').doc(code).set({
+        'userId': userId,
+        'code': code,
+        'createdAt': Timestamp.fromDate(DateTime.now()),
+        'used': false,
+      });
+
+      // Sauvegarder le code dans le document utilisateur
+      await _firestore.collection('users').doc(userId).update({
+        'referralCode': code,
+      });
+
+      AppLogger.info('🎁 Code de parrainage généré: $code pour utilisateur $userId');
+      return code;
+    } catch (e) {
+      AppLogger.error('❌ Erreur génération code parrainage: $e');
+      rethrow;
+    }
+  }
+
+  /// Génère un code aléatoire
+  String _generateRandomCode(int length) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    final random = math.Random();
+    return List.generate(length, (index) => chars[random.nextInt(chars.length)])
+        .join();
+  }
+
+  /// Applique un code de parrainage
+  Future<bool> applyReferralCode(String userId, String referralCode) async {
+    try {
+      AppLogger.info('🎁 Application du code de parrainage: $referralCode');
+
+      // Vérifier si le code existe et n'est pas utilisé
+      final referralDoc = await _firestore
+          .collection('referral_codes')
+          .doc(referralCode)
+          .get();
+
+      if (!referralDoc.exists) {
+        AppLogger.error('❌ Code de parrainage invalide');
+        return false;
+      }
+
+      final referralData = referralDoc.data() as Map<String, dynamic>;
+      final referrerId = referralData['userId'] as String;
+
+      // Vérifier que l'utilisateur ne s'auto-parraine pas
+      if (referrerId == userId) {
+        AppLogger.error('❌ Auto-parrainage non autorisé');
+        return false;
+      }
+
+      // Vérifier si le code a déjà été utilisé
+      if (referralData['used'] == true) {
+        AppLogger.error('❌ Code de parrainage déjà utilisé');
+        return false;
+      }
+
+      // Marquer le code comme utilisé
+      await _firestore
+          .collection('referral_codes')
+          .doc(referralCode)
+          .update({'used': true, 'usedBy': userId});
+
+      // Attribuer +1 mois Premium au parrain
+      await _addReferralBonus(referrerId);
+
+      // Attribuer +1 mois Premium au filleul
+      await _addReferralBonus(userId);
+
+      // Enregistrer la relation de parrainage
+      await _firestore.collection('referrals').add({
+        'referrerId': referrerId,
+        'refereeId': userId,
+        'referralCode': referralCode,
+        'createdAt': Timestamp.fromDate(DateTime.now()),
+        'bonusGiven': true,
+      });
+
+      AppLogger.info('✅ Code de parrainage appliqué avec succès');
+      AppLogger.info('   - Parrain: $referrerId (+1 mois)');
+      AppLogger.info('   - Filleul: $userId (+1 mois)');
+
+      return true;
+    } catch (e) {
+      AppLogger.error('❌ Erreur application code parrainage: $e');
+      return false;
+    }
+  }
+
+  /// Ajoute un bonus de parrainage (+1 mois Premium) à un utilisateur
+  Future<void> _addReferralBonus(String userId) async {
+    try {
+      // Récupérer l'abonnement actuel
+      final subscription = await getCurrentSubscription(userId);
+
+      if (subscription == null) {
+        AppLogger.error('❌ Abonnement non trouvé pour utilisateur $userId');
+        return;
+      }
+
+      // Calculer la nouvelle date de fin (+1 mois)
+      final currentEndDate = subscription.endDate;
+      if (currentEndDate == null) {
+        AppLogger.error('❌ Date de fin d\'abonnement non trouvée');
+        return;
+      }
+      final newEndDate = currentEndDate.add(const Duration(days: 30));
+
+      // Mettre à jour l'abonnement
+      await _subscriptionsCollection.doc(subscription.id).update({
+        'endDate': Timestamp.fromDate(newEndDate),
+        'updatedAt': Timestamp.fromDate(DateTime.now()),
+        'referralBonus': true,
+      });
+
+      AppLogger.info('🎁 Bonus de parrainage ajouté à utilisateur $userId');
+      AppLogger.info('   - Nouvelle date de fin: $newEndDate');
+    } catch (e) {
+      AppLogger.error('❌ Erreur ajout bonus parrainage: $e');
+    }
+  }
+
+  /// Récupérer le code de parrainage d'un utilisateur
+  Future<String?> getUserReferralCode(String userId) async {
+    try {
+      final userDoc = await _firestore.collection('users').doc(userId).get();
+      if (!userDoc.exists) return null;
+
+      final userData = userDoc.data() as Map<String, dynamic>;
+      return userData['referralCode'] as String?;
+    } catch (e) {
+      AppLogger.error('❌ Erreur récupération code parrainage: $e');
+      return null;
+    }
+  }
+
+  /// Récupérer les statistiques de parrainage d'un utilisateur
+  Future<Map<String, dynamic>> getReferralStats(String userId) async {
+    try {
+      // Nombre de filleuls
+      final referralsSnapshot = await _firestore
+          .collection('referrals')
+          .where('referrerId', isEqualTo: userId)
+          .get();
+
+      final referralCount = referralsSnapshot.docs.length;
+
+      // Vérifier si l'utilisateur a reçu un bonus de parrainage
+      final subscription = await getCurrentSubscription(userId);
+      final hasReferralBonus = subscription != null; // Simplifié - vérifie juste si l'utilisateur a un abonnement
+
+      return {
+        'referralCount': referralCount,
+        'hasReferralBonus': hasReferralBonus,
+      };
+    } catch (e) {
+      AppLogger.error('❌ Erreur récupération stats parrainage: $e');
+      return {
+        'referralCount': 0,
+        'hasReferralBonus': false,
+      };
     }
   }
 }

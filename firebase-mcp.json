@@ -1,0 +1,41 @@
+{
+  "projects": {
+    "fintracegreen": {
+      "firebase": {
+        "projectId": "fintracegreen-e803a",
+        "serviceAccountPath": "/home/konate/development/Fintrace_Green/backend/firebase-service-account.json"
+      },
+      "firestore": {
+        "rules": {
+          "allow": [
+            "**"
+          ],
+          "deny": []
+        },
+        "maxCollectionReadSize": 100,
+        "maxBatchFetchSize": 200,
+        "paths": {
+          "users": {
+            "template": "users",
+            "description": "Collection utilisateurs"
+          },
+          "subscriptions": {
+            "template": "subscriptions",
+            "description": "Collection abonnements"
+          },
+          "admins": {
+            "template": "admins",
+            "description": "Collection administrateurs"
+          },
+          "transactions": {
+            "template": "transactions",
+            "description": "Collection transactions"
+          }
+        }
+      },
+      "timeouts": {
+        "callMs": 15000
+      }
+    }
+  }
+}

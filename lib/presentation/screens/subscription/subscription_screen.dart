@@ -548,15 +548,17 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       Container(
                         margin: const EdgeInsets.only(top: 2),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
+                          horizontal: 8,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.green,
+                          gradient: LinearGradient(
+                            colors: [Colors.orange[600]!, Colors.orange[700]!],
+                          ),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
-                          '-17%',
+                          'POPULAIRE',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 10,

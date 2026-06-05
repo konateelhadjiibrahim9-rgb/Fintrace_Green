@@ -97,6 +97,46 @@ service cloud.firestore {
       allow delete: if false; // Pas de suppression des transactions
     }
 
+    // CinetPay Transactions - Collection globale (paiements CinetPay)
+    match /cinetpay_transactions/{transactionId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if false; // Mise à jour via webhook uniquement
+      allow delete: if false; // Pas de suppression
+    }
+
+    // Referral Codes - Collection globale (codes de parrainage)
+    match /referral_codes/{code} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if false; // Pas de modification après création
+      allow delete: if false; // Pas de suppression
+    }
+
+    // Referrals - Collection globale (relations de parrainage)
+    match /referrals/{referralId} {
+      allow read: if request.auth != null && (request.auth.uid == resource.data.referrerId || request.auth.uid == resource.data.refereeId);
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.refereeId;
+      allow update: if false; // Pas de modification après création
+      allow delete: if false; // Pas de suppression
+    }
+
+    // Manual Payments - Collection globale (paiements manuels Mobile Money)
+    match /pending_payments/{paymentId} {
+      allow read: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.adminId);
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if false; // Mise à jour via admin uniquement
+      allow delete: if false; // Pas de suppression
+    }
+
+    // Archived Payments - Collection globale (paiements archivés)
+    match /archived_payments/{paymentId} {
+      allow read: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.adminId);
+      allow create: if false; // Création via admin uniquement
+      allow update: if false; // Pas de modification
+      allow delete: if false; // Pas de suppression
+    }
+
     // Transactions - Collection globale (pour calcul ESG)
     match /transactions/{transactionId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.userId;

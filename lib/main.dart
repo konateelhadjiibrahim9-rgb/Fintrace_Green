@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'firebase_options.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_config.dart';
+import 'core/theme/theme_mode_provider.dart';
 import 'core/constants/app_strings.dart';
 import 'core/utils/app_logger.dart';
 import 'presentation/router/app_router.dart';
@@ -71,8 +73,8 @@ class MyApp extends ConsumerWidget {
 
     return MaterialApp.router(
       title: AppStrings.appName,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: ThemeConfig.freeTheme,
+      darkTheme: ThemeConfig.premiumTheme,
       themeMode: getThemeMode(themeMode),
       debugShowCheckedModeBanner: false,
       routerConfig: appRouter,

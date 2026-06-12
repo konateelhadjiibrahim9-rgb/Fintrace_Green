@@ -1,0 +1,48 @@
+
+========================================
+           FinTrace Green
+        Relevé Mensuel - 2026-06
+========================================
+
+Utilisateur: test-user-pdf-001
+Email: test@example.com
+
+----------------------------------------
+           RÉSUMÉ DU MOIS
+----------------------------------------
+Total Revenus:    150,000 FCFA
+Total Dépenses:   85,000 FCFA
+Solde:            65,000 FCFA
+
+----------------------------------------
+           TRANSACTIONS
+----------------------------------------
+Date        Description              Catégorie      Montant
+05/06/2026  Ticket de bus            Transport      5,000 FCFA
+04/06/2026  Courses alimentaires     Alimentation   15,000 FCFA
+03/06/2026  Facture électricité      Énergie        25,000 FCFA
+02/06/2026  Achat vêtements          Shopping       20,000 FCFA
+01/06/2026  Salaire                  Revenu         150,000 FCFA
+
+----------------------------------------
+        ANALYSE BUDGÉTAIRE
+----------------------------------------
+Transport:       5,000 / 10,000 FCFA (50.0%)
+Alimentation:   15,000 / 20,000 FCFA (75.0%)
+Énergie:        25,000 / 30,000 FCFA (83.3%)
+Shopping:       20,000 / 15,000 FCFA (133.3%) ⚠️
+
+----------------------------------------
+           CONSEILS
+----------------------------------------
+🌱 Votre budget Shopping est dépassé. 
+   Réduisez vos achats non essentiels.
+
+📈 Maintenez vos bonnes habitudes de 
+   transport.
+
+========================================
+Généré le 05/06/2026 11:26:18
+FinTrace Green - Gestion Financière Écologique
+========================================
+    

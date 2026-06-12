@@ -6,6 +6,7 @@ import '../screens/auth/splash_screen.dart';
 import '../screens/auth/welcome_screen.dart';
 import '../screens/auth/otp_verification_screen.dart';
 import '../screens/auth/verification_method_screen.dart';
+import '../screens/auth/phone_auth_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/transactions/transactions_screen.dart';
 import '../screens/transactions/add_transaction_screen.dart';
@@ -52,7 +53,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           currentPath == '/signup' ||
           currentPath == '/verify' ||
           currentPath == '/verify-email' ||
-          currentPath == '/verify-sms';
+          currentPath == '/verify-sms' ||
+          currentPath == '/phone-auth';
 
       if (isPublicRoute) {
         // Connecté → aller à home (sauf pour les routes de vérification)
@@ -134,6 +136,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             fullName: extra?['fullName'],
           );
         },
+      ),
+      GoRoute(
+        path: '/phone-auth',
+        name: 'phone-auth',
+        builder: (context, state) => const PhoneAuthScreen(),
       ),
       GoRoute(
         path: '/home',

@@ -2,7 +2,7 @@
   "projects": {
     "fintracegreen": {
       "firebase": {
-        "projectId": "fintracegreen-e803a",
+        "projectId": "fintrace-green-pro",
         "serviceAccountPath": "/home/konate/development/Fintrace_Green/backend/firebase-service-account.json"
       },
       "firestore": {

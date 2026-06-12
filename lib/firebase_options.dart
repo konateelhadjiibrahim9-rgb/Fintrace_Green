@@ -41,50 +41,46 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyB-eL_A_Dkjy-km0th1kAne7YzZPffDLto',
-    appId: '1:977433710599:web:20792629a00d5eb943daa2',
-    messagingSenderId: '977433710599',
-    projectId: 'fintracegreen-e803a',
-    authDomain: 'fintracegreen-e803a.firebaseapp.com',
-    storageBucket: 'fintracegreen-e803a.firebasestorage.app',
+    apiKey: 'AIzaSyAeWGj-gdUt7h-n3Inui_iloc0U4Zg2SGc',
+    appId: '1:342190240660:web:0528ce34659649066bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    authDomain: 'fintrace-green-pro.firebaseapp.com',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCIqkFOwS0OJwBZosuJyoY77XN2of_Ozsk',
-    appId: '1:977433710599:android:689816066905745c43daa2',
-    messagingSenderId: '977433710599',
-    projectId: 'fintracegreen-e803a',
-    storageBucket: 'fintracegreen-e803a.firebasestorage.app',
+    apiKey: 'AIzaSyATxvfJ_R2Xekw96yE3y_RyPNHAS3rBGPE',
+    appId: '1:342190240660:android:c5ef688e015635106bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBzo983ZFgSrVvBu60p52G5oMpv3aBE1tc',
-    appId: '1:977433710599:ios:aca0cd6efc2c098a43daa2',
-    messagingSenderId: '977433710599',
-    projectId: 'fintracegreen-e803a',
-    storageBucket: 'fintracegreen-e803a.firebasestorage.app',
-    iosClientId:
-        '977433710599-s1m6ekgn78k040062svm25lpms9a2s08.apps.googleusercontent.com',
+    apiKey: 'AIzaSyDhjNDKyb2fg4ubOqOY3hGeXViS6_V0Fmg',
+    appId: '1:342190240660:ios:8fe5aee1716f4a966bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
+    iosClientId: '342190240660-tr7385t4hvbtrfdf8b2vc44of2pv5gmd.apps.googleusercontent.com',
     iosBundleId: 'com.example.finTrace',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyBzo983ZFgSrVvBu60p52G5oMpv3aBE1tc',
-    appId: '1:977433710599:ios:aca0cd6efc2c098a43daa2',
-    messagingSenderId: '977433710599',
-    projectId: 'fintracegreen-e803a',
-    storageBucket: 'fintracegreen-e803a.firebasestorage.app',
-    iosClientId:
-        '977433710599-s1m6ekgn78k040062svm25lpms9a2s08.apps.googleusercontent.com',
+    apiKey: 'AIzaSyDhjNDKyb2fg4ubOqOY3hGeXViS6_V0Fmg',
+    appId: '1:342190240660:ios:8fe5aee1716f4a966bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
+    iosClientId: '342190240660-tr7385t4hvbtrfdf8b2vc44of2pv5gmd.apps.googleusercontent.com',
     iosBundleId: 'com.example.finTrace',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyB-eL_A_Dkjy-km0th1kAne7YzZPffDLto',
-    appId: '1:977433710599:web:aa912270d25bcf5b43daa2',
-    messagingSenderId: '977433710599',
-    projectId: 'fintracegreen-e803a',
-    authDomain: 'fintracegreen-e803a.firebaseapp.com',
-    storageBucket: 'fintracegreen-e803a.firebasestorage.app',
+    apiKey: 'AIzaSyAeWGj-gdUt7h-n3Inui_iloc0U4Zg2SGc',
+    appId: '1:342190240660:web:cfa652f04c38f5c36bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    authDomain: 'fintrace-green-pro.firebaseapp.com',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
   );
 }

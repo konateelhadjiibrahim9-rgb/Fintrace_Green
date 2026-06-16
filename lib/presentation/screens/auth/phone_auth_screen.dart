@@ -218,12 +218,24 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                           _phoneNumber = null;
                         },
                         validator: (value) {
-                          if (value == null || value.completeNumber.isEmpty) {
+                          if (value == null || value.number.isEmpty) {
                             return 'Entrez un numéro de téléphone';
+                          }
+                          // Validation spécifique pour Côte d'Ivoire (+225)
+                          // Format mobile: 10 chiffres après le code pays (ex: 0554047121)
+                          if (value.countryISOCode == 'CI') {
+                            final nationalNumber = value.number.replaceAll('+225', '').replaceAll(' ', '');
+                            // Accepter exactement 10 chiffres pour format mobile ivoirien standard
+                            if (nationalNumber.length != 10) {
+                              return 'Numéro invalide (10 chiffres requis pour mobile CI)';
+                            }
+                            if (!RegExp(r'^[0-9]+$').hasMatch(nationalNumber)) {
+                              return 'Numéro invalide (chiffres uniquement)';
+                            }
                           }
                           return null;
                         },
-                        disableLengthCheck: false,
+                        disableLengthCheck: true,
                       ),
                       const SizedBox(height: 24),
                       

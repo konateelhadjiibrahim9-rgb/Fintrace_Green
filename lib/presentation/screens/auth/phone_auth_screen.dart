@@ -224,13 +224,11 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                           // Validation spécifique pour Côte d'Ivoire (+225)
                           // Format mobile: 10 chiffres après le code pays (ex: 0554047121)
                           if (value.countryISOCode == 'CI') {
-                            final nationalNumber = value.number.replaceAll('+225', '').replaceAll(' ', '');
+                            // Nettoyage: retirer code pays, espaces, et tous caracteres non numeriques
+                            final cleaned = value.number.replaceAll('+225', '').replaceAll(RegExp(r'[^0-9]'), '');
                             // Accepter exactement 10 chiffres pour format mobile ivoirien standard
-                            if (nationalNumber.length != 10) {
+                            if (cleaned.length != 10) {
                               return 'Numéro invalide (10 chiffres requis pour mobile CI)';
-                            }
-                            if (!RegExp(r'^[0-9]+$').hasMatch(nationalNumber)) {
-                              return 'Numéro invalide (chiffres uniquement)';
                             }
                           }
                           return null;

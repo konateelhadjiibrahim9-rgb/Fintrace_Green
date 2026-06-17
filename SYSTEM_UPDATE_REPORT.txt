@@ -1,0 +1,156 @@
+RAPPORT MISE À JOUR SYSTÈME
+============================
+
+DATE: 17 Juin 2026
+HEURE: 11:55 UTC+00:00
+PROJET: FinTrace Green
+UTILISATEUR: KONATE
+EMAIL: konateelhadjiibrahim9@gmail.com
+
+---
+
+1. ACTIONS EFFECTUÉES PAR L'UTILISATEUR
+-----------------------------------------
+
+✅ Mise à jour des dépôts apt (sudo apt-get update)
+✅ Installation de windsurf (sélectionné devin-desktop)
+✅ Mise à jour automatique Docker CE
+
+---
+
+2. MISE À JOUR DÉPÔTS APT
+--------------------------
+
+Commande: sudo apt-get update
+Resultat: ✅ Succès
+
+Dépôts mis à jour:
+- Node.js (nodistro)
+- Docker (bookworm, trixie)
+- Google Chrome (stable)
+- Microsoft VS Code (stable)
+- Debian (trixie, security, updates)
+
+Données reçues: 79,1 ko
+Durée: 1 seconde
+
+---
+
+3. INSTALLATION WINDSURF/DEVIN-DESKTOP
+--------------------------------------
+
+Commande: sudo apt-get install windsurf
+Resultat: ✅ Succès
+
+Note: apt a sélectionné "devin-desktop" au lieu de "windsurf"
+Version installée: devin-desktop 3.0.21-1780550005 (déjà la plus récente)
+
+Statut: devin-desktop est déjà à jour
+
+---
+
+4. MISE À JOUR DOCKER CE
+-----------------------
+
+Paquets mis à jour automatiquement:
+- containerd.io: 2.2.4-1~debian.13~trixie
+- docker-ce-cli: 5:29.5.3-1~debian.13~trixie
+- docker-ce-rootless-extras: 5:29.5.3-1~debian.13~trixie
+- docker-ce: 5:29.5.3-1~debian.13~trixie
+- pigz: 2.8-1
+
+Version avant mise à jour:
+- Docker: 26.1.5
+
+Version après mise à jour:
+- Docker: 29.5.3
+
+Configuration mise à jour:
+- /etc/containerd/config.toml
+- /etc/default/docker
+- /etc/init.d/docker
+
+---
+
+5. VÉRIFICATION DOCKER APRÈS MISE À JOUR
+-----------------------------------------
+
+Commande: docker --version
+Resultat: ✅ Succès
+Version: Docker version 29.5.3, build d1c06ef
+
+Commande: sudo docker run hello-world
+Resultat: ✅ Succès
+Output: Hello from Docker! (installation fonctionne correctement)
+
+---
+
+6. PAQUETS OBSOLÈTES
+--------------------
+
+Paquets installés automatiquement et non nécessaires:
+- criu
+- docker-buildx
+- libcompel1
+- libintl-perl
+- libintl-xs-perl
+- libmodule-find-perl
+- libnet1
+- libsort-naturally-perl
+- needrestart
+- python3-protobuf
+- python3-pycriu
+- tini
+
+Commande recommandée: sudo apt autoremove
+
+---
+
+7. ÉTAT ACTUEL DU SYSTÈME
+--------------------------
+
+Docker:
+- Version: 29.5.3
+- Statut: ✅ Fonctionnel
+- Test hello-world: ✅ Réussi
+
+Devin-Desktop:
+- Version: 3.0.21-1780550005
+- Statut: ✅ À jour
+
+Système:
+- Distribution: Debian GNU/Linux 13 (trixie)
+- Kernel: À jour
+- Microcode: À jour
+
+---
+
+8. PROCHAINES ÉTAPES
+---------------------
+
+Recommandées:
+- Nettoyer les paquets obsolètes: sudo apt autoremove
+- Tester les services Docker: docker compose ps
+- Vérifier que devin-desktop fonctionne correctement
+
+Optionnelles:
+- Redémarrer le système pour appliquer toutes les mises à jour
+- Vérifier les mises à jour de sécurité disponibles
+
+---
+
+9. CONCLUSION
+-------------
+
+Mise à jour système effectuée avec succès:
+✅ Dépôts apt mis à jour
+✅ Docker CE mis à jour de 26.1.5 à 29.5.3
+✅ Devin-desktop déjà à jour (3.0.21-1780550005)
+✅ Docker testé et fonctionnel
+
+Le système est à jour et opérationnel. Docker fonctionne correctement avec la nouvelle version 29.5.3.
+
+---
+
+Rapport généré par Devin
+FinTrace Green - Projet FinTech Ivoirien

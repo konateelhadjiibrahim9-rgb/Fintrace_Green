@@ -1,4 +1,42 @@
+version: '3.8'
+
 services:
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: fintrace-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+      - admin
+    restart: unless-stopped
+    networks:
+      - fintrace-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: fintrace-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+    networks:
+      - fintrace-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
   # Backend Node.js API
   backend:
     build:
@@ -10,9 +48,14 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
-      - FIREBASE_PROJECT_ID=fintracegreen-e803a
+      - FIREBASE_PROJECT_ID=fintrace-green-pro
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
     env_file:
       - ./backend/.env
+    volumes:
+      - ./backend/firebase-service-account.json:/app/firebase-service-account.json:ro
+      - ./backend/serviceAccountKey.json:/app/serviceAccountKey.json:ro
     restart: unless-stopped
     networks:
       - fintrace-network
@@ -32,12 +75,69 @@ services:
     ports:
       - "5174:5174"
     environment:
-      - VITE_API_URL=http://backend:3000/api
+      - VITE_API_URL=http://nginx/api
     depends_on:
       - backend
+      - nginx
     restart: unless-stopped
     networks:
       - fintrace-network
+
+  # Django Backend (Future Integration - Currently Disabled)
+  # Uncomment when Django backend is implemented
+  # django:
+  #   build:
+  #     context: ./django
+  #     dockerfile: Dockerfile
+  #   container_name: fintrace-django
+  #   ports:
+  #     - "8000:8000"
+  #   environment:
+  #     - DJANGO_SETTINGS_MODULE=config.settings.production
+  #     - REDIS_HOST=redis
+  #     - REDIS_PORT=6379
+  #   env_file:
+  #     - ./django/.env
+  #   volumes:
+  #     - ./django/firebase-service-account.json:/app/firebase-service-account.json:ro
+  #   command: gunicorn config.wsgi:application --bind 0.0.0.0:8000
+  #   restart: unless-stopped
+  #   networks:
+  #     - fintrace-network
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 40s
+
+  # Laravel Backend (Future Integration - Currently Disabled)
+  # Uncomment when Laravel backend is implemented
+  # laravel:
+  #   build:
+  #     context: ./laravel
+  #     dockerfile: Dockerfile
+  #   container_name: fintrace-laravel
+  #   ports:
+  #     - "8001:9000"
+  #   environment:
+  #     - APP_ENV=production
+  #     - REDIS_HOST=redis
+  #     - REDIS_PORT=6379
+  #   env_file:
+  #     - ./laravel/.env
+  #   volumes:
+  #     - ./laravel/firebase-service-account.json:/app/firebase-service-account.json:ro
+  #   command: php-fpm
+  #   restart: unless-stopped
+  #   networks:
+  #     - fintrace-network
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "php-fpm-healthcheck || exit 1"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 40s
 
 networks:
   fintrace-network:
@@ -45,3 +145,6 @@ networks:
 
 volumes:
   backend-data:
+  redis-data:
+  django-data:
+  laravel-data:

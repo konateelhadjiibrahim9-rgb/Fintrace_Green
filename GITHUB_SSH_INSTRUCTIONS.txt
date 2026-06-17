@@ -1,0 +1,75 @@
+INSTRUCTIONS AJOUT CLE SSH GITHUB
+====================================
+
+DATE: 17 Juin 2026
+UTILISATEUR: KONATE
+EMAIL: konateelhadjiibrahim9@gmail.com
+
+---
+
+1. CLE SSH PUBLIQUE GENEREE
+---------------------------
+
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGRLTsazWboo0dFZp5Y5tik8QxgZFVNOt2
+JoaYy1Ucg konateelhadjiibrahim9@gmail.com
+
+---
+
+2. ETAPES POUR AJOUTER LA CLE A GITHUB
+---------------------------------------
+
+A. Connectez-vous a GitHub:
+   - Allez sur https://github.com
+   - Connectez-vous avec votre compte
+
+B. Accedez aux parametres SSH:
+   - Cliquez sur votre photo de profil (en haut a droite)
+   - Cliquez sur "Settings"
+   - Dans le menu de gauche, cliquez sur "SSH and GPG keys"
+   - Cliquez sur le bouton "New SSH key"
+
+C. Ajoutez la cle:
+   - Title: "FinTrace Green - $(hostname)" ou "KONATE Dev Machine"
+   - Key type: "Authentication Key"
+   - Collez la cle SSH publique ci-dessus dans le champ "Key"
+   - Cliquez sur "Add SSH key"
+
+D. Confirmez (si necessaire):
+   - GitHub peut vous demander de confirmer votre mot de passe
+   - Entrez votre mot de passe GitHub pour confirmer
+
+---
+
+3. VERIFICATION
+---------------
+
+Une fois la cle ajoutee, Devin pourra tester la connexion avec:
+ssh -T git@github.com
+
+Si la connexion reussit, vous verrez:
+Hi konateelhadjiibrahim9! You've successfully authenticated...
+
+---
+
+4. INFORMATIONS DE CONFIGURATION GIT
+-------------------------------------
+
+User name: KONATE
+User email: konateelhadjiibrahim9@gmail.com
+Type de cle: ed25519
+Fingerprint: SHA256:H80UcViFbt0ySFfYMe1OVp1G24BX7Xyu42Oy9jedWJ8
+
+---
+
+5. PROCHAINES ETAPES
+---------------------
+
+Une fois la cle SSH ajoutee a GitHub:
+1. Devin testera la connexion SSH
+2. Devin committera les modifications Docker
+3. Devin poussera les modifications vers GitHub
+
+---
+
+Instructions generees par Devin
+FinTrace Green - Projet FinTech Ivoirien

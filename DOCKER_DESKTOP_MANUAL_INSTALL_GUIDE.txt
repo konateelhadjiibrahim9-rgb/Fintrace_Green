@@ -1,0 +1,193 @@
+GUIDE D'INSTALLATION MANUELLE - DOCKER DESKTOP
+===============================================
+
+DATE: 17 Juin 2026
+HEURE: 13:00 UTC+00:00
+PROJET: FinTrace Green
+UTILISATEUR: KONATE
+
+---
+
+1. VÉRIFICATION COMPLÈTE DOCKER ENGINE
+---------------------------------------
+
+✅ Docker Engine installé: Version 29.5.3
+✅ Docker Compose: Version 2.26.1-4
+✅ Docker daemon: Actif et fonctionnel
+✅ Architecture: x86_64 (amd64)
+✅ Système: Debian GNU/Linux 13 (trixie)
+✅ Utilisateur konate: Membre du groupe docker
+✅ Test hello-world: Réussi
+
+Conteneurs existants: 3 (tous arrêtés)
+Images: hello-world
+
+Paquets Docker installés:
+- docker-ce 29.5.3
+- docker-ce-cli 29.5.3
+- docker-ce-rootless-extras 29.5.3
+- docker-compose 2.26.1-4
+- docker-buildx 0.13.1+ds1-3
+
+---
+
+2. POURQUOI L'INSTALLATION AUTOMATIQUE ÉCHOUE
+-----------------------------------------------
+
+Problème identifié:
+- Le CDN Amazon S3/CloudFront bloque l'accès direct aux fichiers .deb
+- Erreur: HTTP 403 Access Denied
+- Docker a désactivé les téléchargements directs des fichiers d'installation
+
+Tentatives effectuées:
+❌ curl/wget depuis desktop.docker.com → 403 Forbidden
+❌ Dépôt apt officiel → Paquet non trouvé
+❌ GitHub Releases → 404 Not Found
+❌ Différents user-agents → 403 Forbidden
+❌ Flatpak/Snap → Non disponibles
+
+Conclusion: L'installation automatique est impossible. Docker Desktop doit être téléchargé manuellement via le site web officiel.
+
+---
+
+3. PRÉREQUIS DOCKER DESKTOP
+----------------------------
+
+Système:
+✅ Debian GNU/Linux 13 (trixie) - 64-bit
+✅ Architecture amd64
+✅ Environnement graphique (GNOME/KDE/XFCE)
+✅ Docker Engine installé (prérequis)
+
+Dépendances nécessaires:
+- pass (gestionnaire de mots de passe)
+- gnome-keyring ou kwallet
+- libgtk-3-0
+- libnotify4
+- libnss3
+- libxss1
+- xdg-utils
+
+---
+
+4. INSTRUCTIONS D'INSTALLATION MANUELLE
+----------------------------------------
+
+ÉTAPE 1: Télécharger Docker Desktop depuis le site officiel
+
+1. Ouvrir un navigateur web (Chrome, Firefox, etc.)
+2. Aller sur: https://www.docker.com/products/docker-desktop/
+3. Cliquer sur "Download for Linux - DEB"
+4. Enregistrer le fichier dans le dossier Téléchargements
+   (fichier attendu: ~500MB, format .deb)
+
+Alternative directe (via navigateur):
+https://desktop.docker.com/linux/main/amd64/docker-desktop-4.35.1-amd64.deb
+(Note: Ce lien doit être ouvert dans un navigateur, pas avec curl/wget)
+
+ÉTAPE 2: Installer Docker Desktop
+
+Ouvrir un terminal et exécuter:
+
+```bash
+# Naviguer vers le dossier des téléchargements
+cd ~/Téléchargements
+
+# Vérifier le fichier téléchargé
+ls -lh docker-desktop-*.deb
+
+# Le fichier doit faire environ 500MB
+# Si le fichier fait moins de 100MB, il est corrompu
+
+# Installer Docker Desktop
+sudo dpkg -i docker-desktop-*.deb
+
+# Si des dépendances manquent, corriger avec:
+sudo apt-get install -f
+```
+
+ÉTAPE 3: Configurer Docker Desktop
+
+```bash
+# Ajouter l'utilisateur au groupe docker (si pas déjà fait)
+sudo usermod -aG docker $USER
+
+# Redémarrer la session pour appliquer les changements de groupe
+# OU exécuter:
+newgrp docker
+
+# Démarrer Docker Desktop
+docker-desktop &
+
+# OU chercher "Docker Desktop" dans le menu des applications
+```
+
+ÉTAPE 4: Vérifier l'installation
+
+```bash
+# Vérifier que Docker Desktop est actif
+docker info | grep "Desktop"
+
+# Vérifier la version
+docker-desktop --version
+
+# Tester avec hello-world
+docker run hello-world
+```
+
+---
+
+5. RÉSOLUTION DES PROBLÈMES
+----------------------------
+
+Problème: "docker-desktop command not found"
+→ Redémarrer la session ou redémarrer l'ordinateur
+
+Problème: "Cannot connect to Docker daemon"
+→ Vérifier que Docker Desktop est démarré
+→ Vérifier les permissions du socket Docker
+
+Problème: Fichier .deb corrompu (moins de 100MB)
+→ Retélécharger depuis le site officiel
+→ Vérifier la connexion internet
+
+Problème: Dépendances manquantes
+→ Exécuter: sudo apt-get install -f
+→ OU: sudo apt-get update && sudo apt-get install -y docker-desktop
+
+---
+
+6. ALTERNATIVE: UTILISER DOCKER ENGINE
+---------------------------------------
+
+Si l'installation de Docker Desktop échoue, Docker Engine est suffisant:
+
+✅ Déjà installé (version 29.5.3)
+✅ Toutes les fonctionnalités CLI disponibles
+✅ Docker Compose fonctionnel
+✅ Compatible avec docker-compose.yml du projet
+✅ Prêt pour le développement et la production
+
+Commandes essentielles:
+```bash
+docker compose build
+docker compose up -d
+docker compose ps
+docker compose logs
+```
+
+---
+
+7. ÉTAT ACTUEL
+---------------
+
+Docker Engine: ✅ Fonctionnel (29.5.3)
+Docker Compose: ✅ Fonctionnel (2.26.1-4)
+Docker Desktop: ❌ Non installé (téléchargement manuel requis)
+
+Prochaine étape: Télécharger manuellement Docker Desktop depuis https://www.docker.com/products/docker-desktop/
+
+---
+
+Guide généré par Devin
+FinTrace Green - Projet FinTech Ivoirien

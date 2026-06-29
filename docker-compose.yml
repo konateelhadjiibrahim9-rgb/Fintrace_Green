@@ -72,7 +72,7 @@ services:
     ports:
       - "5174:5174"
     environment:
-      - VITE_API_URL=http://nginx/api
+      - VITE_API_URL=http://localhost:3000/api
     depends_on:
       - backend
       - nginx

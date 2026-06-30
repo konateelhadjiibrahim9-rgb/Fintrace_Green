@@ -32,10 +32,9 @@ class FirebaseTransactionRepository {
       final now = Timestamp.now();
 
       final docRef = await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
           .add({
+            'userId': userId,
             'accountId': accountId,
             'toAccountId': toAccountId,
             'title': title,
@@ -82,9 +81,8 @@ class FirebaseTransactionRepository {
   }) async {
     try {
       Query query = _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
+          .where('userId', isEqualTo: userId)
           .orderBy('date', descending: true);
 
       // Ajouter les filtres
@@ -158,8 +156,6 @@ class FirebaseTransactionRepository {
   }) async {
     try {
       final doc = await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
           .doc(transactionId)
           .get();
@@ -224,8 +220,6 @@ class FirebaseTransactionRepository {
       final now = Timestamp.now();
 
       await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
           .doc(transactionId)
           .update({
@@ -256,8 +250,6 @@ class FirebaseTransactionRepository {
   }) async {
     try {
       await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
           .doc(transactionId)
           .delete();
@@ -342,9 +334,8 @@ class FirebaseTransactionRepository {
     int limit = 50,
   }) {
     Query query = _firebaseService.firestore
-        .collection('users')
-        .doc(userId)
         .collection('transactions')
+        .where('userId', isEqualTo: userId)
         .orderBy('date', descending: true);
 
     if (accountId != null && accountId.trim().isNotEmpty) {
@@ -455,9 +446,8 @@ class FirebaseTransactionRepository {
     try {
       // Récupérer toutes les transactions
       Query query = _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
-          .collection('transactions');
+          .collection('transactions')
+          .where('userId', isEqualTo: userId);
 
       // Ajouter les filtres de date (Firestore permet la pagination)
       if (startDate != null) {
@@ -585,9 +575,8 @@ class FirebaseTransactionRepository {
     int limit = 200,
   }) {
     Query<Map<String, dynamic>> query = _firebaseService.firestore
-        .collection('users')
-        .doc(userId)
-        .collection('transactions');
+        .collection('transactions')
+        .where('userId', isEqualTo: userId);
 
     if (accountId != null && accountId.trim().isNotEmpty) {
       query = query.where('accountId', isEqualTo: accountId);

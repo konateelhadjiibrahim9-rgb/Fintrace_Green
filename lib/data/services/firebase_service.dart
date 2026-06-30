@@ -158,10 +158,8 @@ class FirebaseService {
   }) async {
     try {
       await _firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
-          .add({...transactionData, 'createdAt': FieldValue.serverTimestamp()});
+          .add({...transactionData, 'userId': userId, 'createdAt': FieldValue.serverTimestamp()});
       AppLogger.info('✅ Transaction added for user: $userId');
     } catch (e) {
       AppLogger.error('❌ Error adding transaction', e);
@@ -175,9 +173,8 @@ class FirebaseService {
   }) async {
     try {
       final snapshot = await _firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
+          .where('userId', isEqualTo: userId)
           .orderBy('createdAt', descending: true)
           .limit(limit)
           .get();

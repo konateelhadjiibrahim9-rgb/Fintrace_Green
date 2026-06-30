@@ -171,11 +171,10 @@ class TestAccountSetup {
         final trans = transactions[i];
 
         await _firestore
-            .collection('users')
-            .doc(userId)
             .collection('transactions')
             .add({
-              'id': _firestore.collection('users').doc().id,
+              'userId': userId,
+              'id': _firestore.collection('transactions').doc().id,
               'title': trans['title'],
               'description': trans['description'],
               'amount': trans['amount'],

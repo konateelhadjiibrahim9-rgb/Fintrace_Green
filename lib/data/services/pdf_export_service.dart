@@ -288,9 +288,8 @@ class PdfExportService {
   pw.FutureBuilder _buildMonthlySummary(String userId, DateTime month) {
     return pw.FutureBuilder<QuerySnapshot>(
       future: _firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
+          .where('userId', isEqualTo: userId)
           .where('date', isGreaterThanOrEqualTo: DateTime(month.year, month.month, 1))
           .where('date', isLessThan: DateTime(month.year, month.month + 1, 1))
           .get(),
@@ -384,9 +383,8 @@ class PdfExportService {
   pw.FutureBuilder _buildTransactionsTable(String userId, DateTime month) {
     return pw.FutureBuilder<QuerySnapshot>(
       future: _firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
+          .where('userId', isEqualTo: userId)
           .where('date', isGreaterThanOrEqualTo: DateTime(month.year, month.month, 1))
           .where('date', isLessThan: DateTime(month.year, month.month + 1, 1))
           .orderBy('date', descending: true)

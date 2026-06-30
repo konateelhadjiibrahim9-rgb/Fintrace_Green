@@ -39,9 +39,8 @@ class TransactionAccountMigrationService {
     AppLogger.info('🔄 Migration accountId (backfill) démarrée');
 
     final txCollection = _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('transactions');
+        .collection('transactions')
+        .where('userId', isEqualTo: userId);
 
     final missingTransactions = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 

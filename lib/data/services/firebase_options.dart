@@ -32,45 +32,45 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDummy_Android_API_Key', // À remplacer
-    appId: '1:123456789:android:abc123def456ghi', // À remplacer
-    messagingSenderId: '123456789', // À remplacer
-    projectId: 'fintrace-project', // À remplacer
-    storageBucket: 'fintrace-project.appspot.com', // À remplacer
+    apiKey: 'AIzaSyATxvfJ_R2Xekw96yE3y_RyPNHAS3rBGPE',
+    appId: '1:342190240660:android:c5ef688e015635106bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
     databaseURL:
-        'https://fintrace-project.firebaseio.com', // À remplacer (optionnel)
+        'https://fintrace-green-pro.firebaseio.com',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDummy_iOS_API_Key', // À remplacer
-    appId: '1:123456789:ios:xyz789abc123def', // À remplacer
-    messagingSenderId: '123456789', // À remplacer
-    projectId: 'fintrace-project', // À remplacer
-    storageBucket: 'fintrace-project.appspot.com', // À remplacer
-    iosBundleId: 'com.example.finTrace', // À remplacer
+    apiKey: 'AIzaSyATxvfJ_R2Xekw96yE3y_RyPNHAS3rBGPE',
+    appId: '1:342190240660:ios:c5ef688e015635106bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
+    iosBundleId: 'ci.fintrace.green',
     databaseURL:
-        'https://fintrace-project.firebaseio.com', // À remplacer (optionnel)
+        'https://fintrace-green-pro.firebaseio.com',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyDummy_macOS_API_Key', // À remplacer
-    appId: '1:123456789:macos:abc123def456ghi', // À remplacer
-    messagingSenderId: '123456789', // À remplacer
-    projectId: 'fintrace-project', // À remplacer
-    storageBucket: 'fintrace-project.appspot.com', // À remplacer
-    iosBundleId: 'com.example.finTrace', // À remplacer
+    apiKey: 'AIzaSyATxvfJ_R2Xekw96yE3y_RyPNHAS3rBGPE',
+    appId: '1:342190240660:macos:c5ef688e015635106bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
+    iosBundleId: 'ci.fintrace.green',
     databaseURL:
-        'https://fintrace-project.firebaseio.com', // À remplacer (optionnel)
+        'https://fintrace-green-pro.firebaseio.com',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDummy_Web_API_Key', // À remplacer
-    appId: '1:123456789:web:webAppId123456', // À remplacer
-    messagingSenderId: '123456789', // À remplacer
-    projectId: 'fintrace-project', // À remplacer
-    authDomain: 'fintrace-project.firebaseapp.com', // À remplacer
-    storageBucket: 'fintrace-project.appspot.com', // À remplacer
+    apiKey: 'AIzaSyATxvfJ_R2Xekw96yE3y_RyPNHAS3rBGPE',
+    appId: '1:342190240660:web:c5ef688e015635106bd581',
+    messagingSenderId: '342190240660',
+    projectId: 'fintrace-green-pro',
+    authDomain: 'fintrace-green-pro.firebaseapp.com',
+    storageBucket: 'fintrace-green-pro.firebasestorage.app',
     databaseURL:
-        'https://fintrace-project.firebaseio.com', // À remplacer (optionnel)
+        'https://fintrace-green-pro.firebaseio.com',
   );
 }

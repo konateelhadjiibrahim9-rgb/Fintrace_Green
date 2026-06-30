@@ -99,9 +99,8 @@ class AiRecommendationService {
       final thirtyDaysAgo = now.subtract(const Duration(days: 30));
 
       final snapshot = await _firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
+          .where('userId', isEqualTo: userId)
           .where('date', isGreaterThanOrEqualTo: thirtyDaysAgo)
           .get();
 

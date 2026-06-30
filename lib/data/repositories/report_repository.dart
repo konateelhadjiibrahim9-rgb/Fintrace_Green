@@ -23,9 +23,8 @@ class ReportRepository {
 
       // Fetch transactions for period
       final snapshot = await _firestore
-          .collection('users')
-          .doc(userId)
           .collection('transactions')
+          .where('userId', isEqualTo: userId)
           .where('date', isGreaterThanOrEqualTo: startDate)
           .where('date', isLessThanOrEqualTo: endDate)
           .get();

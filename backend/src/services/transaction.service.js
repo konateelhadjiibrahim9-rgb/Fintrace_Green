@@ -1,6 +1,7 @@
 const { getDb } = require('../config/firebase');
 const admin = require('firebase-admin');
 const { AppError } = require('../middleware/errorHandler');
+const fcmService = require('./fcm.service');
 
 function toDate(val) {
   if (!val) return null;
@@ -361,7 +362,7 @@ class TransactionService {
       throw new AppError('Données manquantes: userId, title, amount, type sont requis', 400, 'MISSING_DATA');
     }
 
-    const transactionRef = db.collection('users').doc(userId).collection('transactions').doc();
+    const transactionRef = db.collection('transactions').doc();
     
     const now = admin.firestore.Timestamp.now();
     const transactionDate = date ? admin.firestore.Timestamp.fromDate(new Date(date)) : now;
@@ -429,6 +430,16 @@ class TransactionService {
         
         console.log(`✅ Solde mis à jour: ${currentBalance} -> ${newBalance} (${type})`);
       }
+    }
+
+    // Envoyer une notification push après validation de la transaction
+    try {
+      const transactionWithId = { ...transactionData, id: transactionRef.id };
+      await fcmService.sendTransactionNotification(userId, transactionWithId);
+      console.log(`✅ Notification push envoyée pour la transaction ${transactionRef.id}`);
+    } catch (error) {
+      console.error(`⚠️ Erreur lors de l'envoi de la notification push:`, error.message);
+      // Ne pas bloquer la transaction si la notification échoue
     }
     
     return { 

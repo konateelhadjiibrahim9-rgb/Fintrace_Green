@@ -1,4 +1,5 @@
 const userService = require('../services/user.service');
+const fcmService = require('../services/fcm.service');
 
 class UsersController {
   async create(req, res, next) {
@@ -40,6 +41,44 @@ class UsersController {
     try {
       const logs = await userService.getUserActivity(req.params.id, req.query);
       res.json({ success: true, data: logs });
+    } catch (error) { next(error); }
+  }
+
+  async updateFCMToken(req, res, next) {
+    try {
+      // SÉCURITÉ: Utiliser l'UID de l'utilisateur authentifié, pas celui envoyé dans le body
+      const userId = req.user?.uid;
+      
+      if (!userId) {
+        return res.status(401).json({ 
+          success: false, 
+          error: 'Utilisateur non authentifié' 
+        });
+      }
+
+      const { fcmToken } = req.body;
+
+      if (!fcmToken) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'FCM token requis' 
+        });
+      }
+
+      // Mettre à jour le FCM token via le service FCM
+      const success = await fcmService.updateFCMToken(userId, fcmToken);
+
+      if (success) {
+        res.json({ 
+          success: true, 
+          message: 'FCM token mis à jour avec succès' 
+        });
+      } else {
+        res.status(500).json({ 
+          success: false, 
+          error: 'Erreur lors de la mise à jour du FCM token' 
+        });
+      }
     } catch (error) { next(error); }
   }
 }

@@ -6,6 +6,7 @@ const logger = require('../utils/logger');
 let db;
 let auth;
 let storage;
+let messaging;
 
 function initializeFirebase() {
   try {
@@ -49,6 +50,7 @@ function initializeFirebase() {
     db = admin.firestore();
     auth = admin.auth();
     storage = admin.storage();
+    messaging = admin.messaging();
 
     logger.info('✅ Firebase Admin SDK initialized (project: ' + projectId + ')');
   } catch (error) {
@@ -73,4 +75,9 @@ function getStorage() {
   return storage;
 }
 
-module.exports = { initializeFirebase, getDb, getAuth, getStorage };
+function getMessaging() {
+  if (!messaging) throw new Error('Firebase Messaging not initialized');
+  return messaging;
+}
+
+module.exports = { initializeFirebase, getDb, getAuth, getStorage, getMessaging };

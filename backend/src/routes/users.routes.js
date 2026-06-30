@@ -3,6 +3,10 @@ const router = express.Router();
 const usersController = require('../controllers/users.controller');
 const { authenticateUser, requireAdmin } = require('../middleware/auth');
 
+// Route pour mettre à jour le FCM token (accessible aux utilisateurs authentifiés)
+router.post('/fcm-token', authenticateUser, usersController.updateFCMToken);
+
+// Routes admin (requièrent authentification et droits admin)
 router.use(authenticateUser, requireAdmin);
 
 router.post('/', usersController.create);

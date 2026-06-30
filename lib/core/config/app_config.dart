@@ -11,7 +11,7 @@ class AppConfig {
   /// URL de base de l'API backend
   ///
   /// En production, remplacez par l'URL réelle de votre backend
-  static const String apiBaseUrl = 'http://localhost:3000/api';
+  static const String apiBaseUrl = 'http://192.168.100.22:3000/api';
 
   /// Timeout pour les requêtes API (en secondes)
   static const int apiTimeoutSeconds = 30;

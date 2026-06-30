@@ -122,14 +122,14 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // Start server
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   // Vider le cache au démarrage pour éviter les données obsolètes
   cache.clear();
   logger.info('🧹 Cache vidé au démarrage');
 
   logger.info(`🚀 FinTrace API running on port ${PORT}`);
   logger.info(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
-  logger.info(`🔗 Health check: http://localhost:${PORT}/api/health`);
+  logger.info(`🔗 Health check: http://0.0.0.0:${PORT}/api/health`);
 });
 
 module.exports = app;

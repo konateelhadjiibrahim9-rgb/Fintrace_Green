@@ -13,7 +13,7 @@ final userTrackingServiceProvider =
     Provider.family<UserTrackingService, String>((ref, userId) {
       return UserTrackingService(
         userId: userId,
-        baseUrl: 'http://localhost:3000/api', // Changez selon votre config
+        baseUrl: 'http://192.168.100.22:3000/api', // Changez selon votre config
       );
     });
 

@@ -64,8 +64,8 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyATxvfJ_R2Xekw96yE3y_RyPNHAS3rBGPE',
-    appId: '1:342190240660:web:c5ef688e015635106bd581',
+    apiKey: 'AIzaSyAeWGj-gdUt7h-n3Inui_iloc0U4Zg2SGc',
+    appId: '1:342190240660:web:0528ce34659649066bd581',
     messagingSenderId: '342190240660',
     projectId: 'fintrace-green-pro',
     authDomain: 'fintrace-green-pro.firebaseapp.com',

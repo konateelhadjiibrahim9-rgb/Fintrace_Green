@@ -54,7 +54,7 @@ class ThemeConfig {
         elevation: 2,
         centerTitle: true,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: pureWhite,
         elevation: 2,
         shape: RoundedRectangleBorder(
@@ -193,7 +193,7 @@ class ThemeConfig {
         centerTitle: true,
         actionsIconTheme: IconThemeData(color: gold),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: const Color(0xFF1E1E1E),
         elevation: 8,
         shape: RoundedRectangleBorder(

@@ -13,6 +13,7 @@ import 'presentation/router/app_router.dart';
 import 'presentation/providers/theme_provider.dart';
 import 'data/services/notification_service.dart';
 import 'data/services/sync_service.dart';
+import 'data/services/fcm_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +46,14 @@ void main() async {
     AppLogger.info('✅ Sync service initialized successfully');
   } catch (e) {
     AppLogger.error('❌ Sync service initialization error: $e');
+  }
+
+  // Initialize FCM Service
+  try {
+    await FCMService().initialize();
+    AppLogger.info('✅ FCM service initialized successfully');
+  } catch (e) {
+    AppLogger.error('❌ FCM service initialization error: $e');
   }
 
   runApp(const ProviderScope(child: MyApp()));

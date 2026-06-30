@@ -10,7 +10,7 @@ let storage;
 function initializeFirebase() {
   try {
     let credential;
-    const projectId = process.env.FIREBASE_PROJECT_ID || 'fintracegreen-e803a';
+    const projectId = process.env.FIREBASE_PROJECT_ID || 'fintrace-green-pro';
 
     // Option 1: Fichier serviceAccountKey.json (recommandé)
     const keyFilePath = path.join(__dirname, '..', '..', 'serviceAccountKey.json');
@@ -35,7 +35,7 @@ function initializeFirebase() {
       logger.error('   Option 2: Définissez FIREBASE_CLIENT_EMAIL et FIREBASE_PRIVATE_KEY dans .env');
       logger.error('');
       logger.error('   Pour obtenir serviceAccountKey.json:');
-      logger.error('   1. Allez sur https://console.firebase.google.com/project/fintracegreen-e803a/settings/serviceaccounts/adminsdk');
+      logger.error('   1. Allez sur https://console.firebase.google.com/project/fintrace-green-pro/settings/serviceaccounts/adminsdk');
       logger.error('   2. Cliquez "Générer une nouvelle clé privée"');
       logger.error('   3. Placez le fichier téléchargé dans backend/serviceAccountKey.json');
       process.exit(1);

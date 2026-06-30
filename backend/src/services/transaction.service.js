@@ -30,8 +30,9 @@ class TransactionService {
 
     if (userId) {
       // Récupérer les transactions bancaires et Mobile Money en parallèle
+      // Utilise la collection racine 'transactions' (structure unifiée)
       const [snapshot, mmSnapshot] = await Promise.all([
-        db.collection('users').doc(userId).collection('transactions').get(),
+        db.collection('transactions').where('userId', '==', userId).get(),
         db.collection('users').doc(userId).collection('mobileMoneyTransactions').get(),
       ]);
 
@@ -87,33 +88,36 @@ class TransactionService {
       
       allTransactions = [...bankTransactions, ...mmTransactions];
     } else {
-      // Optimisation: Limiter le nombre d'utilisateurs à traiter pour l'admin view
-      // Pour un vrai système, il faudrait une collection centrale de transactions
-      const usersSnapshot = await db.collection('users').limit(100).get();
+      // Optimisation: Utiliser la collection racine 'transactions' pour l'admin view
+      // Structure unifiée permet des requêtes globales plus efficaces
+      const [txSnapshot, usersSnapshot] = await Promise.all([
+        db.collection('transactions').limit(5000).get(),
+        db.collection('users').limit(100).get(),
+      ]);
       
-      // Récupérer les transactions en parallèle avec Promise.all
+      // Récupérer les transactions Mobile Money en parallèle
       const transactionPromises = usersSnapshot.docs.map(async (userDoc) => {
-        const [txSnapshot, mmSnapshot] = await Promise.all([
-          userDoc.ref.collection('transactions').limit(50).get(),
-          userDoc.ref.collection('mobileMoneyTransactions').limit(50).get(),
-        ]);
+        const mmSnapshot = await userDoc.ref.collection('mobileMoneyTransactions').limit(50).get();
 
-        const bankTxs = txSnapshot.docs.map(doc => {
-          const data = doc.data();
-          return {
-            id: doc.id, 
-            userId: userDoc.id, 
-            accountType: 'bank',
-            accountId: data.accountId || null,
-            toAccountId: data.toAccountId || null,
-            title: data.title || data.description || 'Transaction bancaire',
-            description: data.description || '',
-            amount: data.amount || 0,
-            type: data.type || 'expense', // Assurer un type par défaut
-            category: data.category || 'Autre',
-            source: data.source || 'bank',
-            date: data.date || data.createdAt || new Date(),
-            createdAt: data.createdAt || new Date(),
+        // Filtrer les transactions bancaires pour cet utilisateur
+        const userBankTxs = txSnapshot.docs
+          .filter(doc => doc.data().userId === userDoc.id)
+          .map(doc => {
+            const data = doc.data();
+            return {
+              id: doc.id,
+              userId: userDoc.id,
+              accountType: 'bank',
+              accountId: data.accountId || null,
+              toAccountId: data.toAccountId || null,
+              title: data.title || data.description || 'Transaction bancaire',
+              description: data.description || '',
+              amount: data.amount || 0,
+              type: data.type || 'expense', // Assurer un type par défaut
+              category: data.category || 'Autre',
+              source: data.source || 'bank',
+              date: data.date || data.createdAt || new Date(),
+              createdAt: data.createdAt || new Date(),
             ...data
           };
         });
@@ -148,7 +152,7 @@ class TransactionService {
           };
         });
 
-        return [...bankTxs, ...mmTxs];
+        return [...userBankTxs, ...mmTxs];
       });
 
       allTransactions = (await Promise.all(transactionPromises)).flat();

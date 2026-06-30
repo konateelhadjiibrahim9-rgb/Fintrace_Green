@@ -99,18 +99,20 @@ service cloud.firestore {
     }
     
     // Payment Transactions - Collection globale
+    // SÉCURITÉ PRODUCTION: Lecture seule pour le client, écriture via backend uniquement
     match /paymentTransactions/{transactionId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if false; // Écriture via backend Admin SDK uniquement
+      allow update: if false; // Mise à jour via backend Admin SDK uniquement
       allow delete: if false; // Pas de suppression des transactions
     }
 
     // CinetPay Transactions - Collection globale (paiements CinetPay)
+    // SÉCURITÉ PRODUCTION: Lecture seule pour le client, écriture via backend uniquement
     match /cinetpay_transactions/{transactionId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if false; // Mise à jour via webhook uniquement
+      allow create: if false; // Écriture via backend Admin SDK uniquement
+      allow update: if false; // Mise à jour via webhook/backend uniquement
       allow delete: if false; // Pas de suppression
     }
 
@@ -147,11 +149,12 @@ service cloud.firestore {
     }
 
     // Transactions - Collection globale (pour calcul ESG)
+    // SÉCURITÉ PRODUCTION: Lecture seule pour le client, écriture via backend uniquement
     match /transactions/{transactionId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if false; // Écriture via backend Admin SDK uniquement
+      allow update: if false; // Mise à jour via backend Admin SDK uniquement
+      allow delete: if false; // Suppression via backend Admin SDK uniquement
     }
     
     // AI Insights - Collection globale (Premium)

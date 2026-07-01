@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { getAuth } = require('../config/firebase');
+const { getAuth, getDb } = require('../config/firebase');
 const { AppError } = require('./errorHandler');
 const logger = require('../utils/logger');
 
@@ -12,7 +12,7 @@ async function authenticateUser(req, res, next) {
 
     const token = authHeader.split(' ')[1];
 
-    // Try JWT first (for admin), then Firebase token (for mobile users)
+    // Try JWT first (for legacy admin tokens), then Firebase token (for Firebase Auth)
     try {
       const jwtSecret = process.env.JWT_SECRET || 'fintrace-dev-secret-key-change-in-production-2026';
       const decoded = jwt.verify(token, jwtSecret);
@@ -29,13 +29,37 @@ async function authenticateUser(req, res, next) {
       // Not a JWT token, try Firebase
     }
 
+    // Verify Firebase Auth token
     const decodedFirebase = await getAuth().verifyIdToken(token);
+    const uid = decodedFirebase.uid;
+    const email = decodedFirebase.email;
+
+    // Fetch user role from Firestore to determine if admin
+    let role = 'user';
+    let isAdmin = false;
+    
+    try {
+      const db = getDb();
+      const userDoc = await db.collection('users').doc(uid).get();
+      
+      if (userDoc.exists) {
+        const userData = userDoc.data();
+        role = userData.role || 'user';
+        isAdmin = ['admin', 'superadmin', 'super_admin'].includes(role);
+      }
+    } catch (firestoreError) {
+      logger.warn(`[authenticateUser] Failed to fetch user role from Firestore: ${firestoreError.message}`);
+      // Continue with default role 'user'
+    }
+
     req.user = {
-      uid: decodedFirebase.uid,
-      email: decodedFirebase.email,
-      role: 'user',
-      isAdmin: false,
+      uid,
+      email,
+      role,
+      isAdmin,
     };
+    
+    logger.info(`[authenticateUser] Firebase token validé - UID: ${uid}, role: ${role}, isAdmin: ${isAdmin}`);
     next();
   } catch (error) {
     if (error instanceof AppError) return next(error);

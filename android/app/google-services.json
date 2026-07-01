@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "342190240660-01ji75sa7vjgoaqq34bsu72s044gcpka.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ci.fintrace.green",
+            "certificate_hash": "e2a09a2f3150e690a3d0551a9f106867fb22675c"
+          }
+        },
+        {
           "client_id": "342190240660-g67v42lai2ruscifam10tuq5t4tihb1u.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +37,13 @@
             {
               "client_id": "342190240660-g67v42lai2ruscifam10tuq5t4tihb1u.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "342190240660-tr7385t4hvbtrfdf8b2vc44of2pv5gmd.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.finTrace"
+              }
             }
           ]
         }

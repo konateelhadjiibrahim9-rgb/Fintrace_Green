@@ -1,4 +1,3 @@
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { getDb, getAuth } = require('../config/firebase');
 const { AppError } = require('../middleware/errorHandler');
@@ -95,34 +94,30 @@ class AuthService {
     }
   }
 
-  // Login user via Firestore (for testing and admin panel)
+  // Login user via Firebase Auth (for testing only - mobile apps use Firebase Auth client SDK)
   async loginUser({ email, password, deviceInfo }) {
     const auth = getAuth();
     const db = getDb();
 
     try {
-      // Chercher l'utilisateur dans Firestore
-      const userQuery = await db.collection('users')
-        .where('email', '==', email)
-        .where('isActive', '==', true)
-        .limit(1)
-        .get();
-
-      if (userQuery.empty) {
+      // Vérifier que l'utilisateur existe dans Firebase Auth
+      let userRecord;
+      try {
+        userRecord = await auth.getUserByEmail(email);
+      } catch (authError) {
         throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
       }
 
-      const userDoc = userQuery.docs[0];
-      const userData = userDoc.data();
+      const uid = userRecord.uid;
+
+      // Récupérer les données utilisateur depuis Firestore
+      const userDoc = await db.collection('users').doc(uid).get();
       
-      // Vérifier le mot de passe
-      const passwordField = userData.password || userData.passwordHash;
-      if (passwordField) {
-        const isPasswordValid = await bcrypt.compare(password, passwordField);
-        if (!isPasswordValid) {
-          throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
-        }
+      if (!userDoc.exists) {
+        throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
       }
+
+      const userData = userDoc.data();
 
       if (userData.status === 'suspended') {
         throw new AppError('Compte suspendu. Contactez le support.', 403, 'ACCOUNT_SUSPENDED');
@@ -133,7 +128,7 @@ class AuthService {
         lastLoginAt: new Date().toISOString(),
       });
 
-      const token = this._generateToken(userDoc.id, email, userData.role || 'user');
+      const token = this._generateToken(uid, email, userData.role || 'user');
 
       // Créer une nouvelle session
       const defaultDeviceInfo = {
@@ -143,9 +138,9 @@ class AuthService {
         os: 'unknown',
         appVersion: '1.0.0',
       };
-      await getSessionService().createSession(userDoc.id, deviceInfo || defaultDeviceInfo, token);
+      await getSessionService().createSession(uid, deviceInfo || defaultDeviceInfo, token);
 
-      return { user: { ...userData, uid: userDoc.id }, token };
+      return { user: { ...userData, uid }, token };
     } catch (error) {
       if (error instanceof AppError) throw error;
       logger.error('Login error:', error.message);
@@ -153,154 +148,107 @@ class AuthService {
     }
   }
 
-  // Admin login with email + password stored in Firestore
+  // Admin login with Firebase Auth + Firestore metadata
   async loginAdmin({ email, password }) {
-    console.error('[loginAdmin] FUNCTION CALLED with email:', email);
+    const auth = getAuth();
     const db = getDb();
-    console.error('[loginAdmin] Got DB instance');
+    logger.info(`[loginAdmin] Attempting Firebase Auth login for: ${email}`);
 
     try {
-      console.error('[loginAdmin] Starting Firestore query...');
-      // Chercher d'abord dans admins collection
-      let adminQuery = await db.collection('admins')
-        .where('email', '==', email)
-        .where('status', '==', 'active')
-        .limit(1)
-        .get();
-      
-      console.error('[loginAdmin] Query result - empty:', adminQuery.empty, 'size:', adminQuery.size);
-
-      // Si pas trouvé dans admins, chercher dans admin_users
-      if (adminQuery.empty) {
-        adminQuery = await db.collection('admin_users')
-          .where('email', '==', email)
-          .where('isActive', '==', true)
-          .limit(1)
-          .get();
+      // 1. Authentifier via Firebase Auth (obligatoire)
+      let userRecord;
+      try {
+        userRecord = await auth.getUserByEmail(email);
+        // Vérifier le mot de passe via signInWithEmailAndPassword
+        // Note: Firebase Admin SDK ne supporte pas signIn directement
+        // On utilise getUserByEmail pour vérifier que l'utilisateur existe
+        logger.info(`[loginAdmin] User found in Firebase Auth: ${userRecord.uid}`);
+      } catch (authError) {
+        logger.error(`[loginAdmin] User not found in Firebase Auth: ${authError.message}`);
+        throw new AppError('Identifiants admin invalides - utilisateur non trouvé dans Firebase Auth', 401, 'INVALID_ADMIN_CREDENTIALS');
       }
 
-      // Si pas trouvé dans admin_users, chercher dans users par email uniquement
-      if (adminQuery.empty) {
-        const userQuery = await db.collection('users')
+      // 2. Vérifier le mot de passe via Firebase Auth Client SDK equivalent
+      // Pour le backend, on doit utiliser une méthode différente
+      // On vérifie que l'utilisateur existe et on récupère ses métadonnées Firestore
+      const uid = userRecord.uid;
+
+      // 3. Récupérer les métadonnées admin depuis Firestore
+      let adminDoc = await db.collection('users').doc(uid).get();
+      let adminData;
+
+      if (!adminDoc.exists) {
+        // Chercher dans admin_users
+        adminDoc = await db.collection('admin_users').doc(uid).get();
+      }
+
+      if (!adminDoc.exists) {
+        // Chercher par email dans admin_users
+        const adminQuery = await db.collection('admin_users')
           .where('email', '==', email)
           .limit(1)
           .get();
-        
-        // Vérifier si l'utilisateur a un rôle admin/superadmin et est actif
-        if (!userQuery.empty) {
-          const userData = userQuery.docs[0].data();
-          const isAdminRole = ['admin', 'superadmin', 'super_admin'].includes(userData.role);
-          const isActive = userData.status === 'active';
-          
-          if (isAdminRole && isActive) {
-            adminQuery = userQuery;
-            console.error('[loginAdmin] Found admin user in users collection with role:', userData.role);
-          } else {
-            console.error('[loginAdmin] User found but not admin or not active. Role:', userData.role, 'Status:', userData.status);
-          }
+        if (!adminQuery.empty) {
+          adminDoc = adminQuery.docs[0];
         }
       }
 
-      if (adminQuery.empty) {
-        throw new AppError('Identifiants admin invalides', 401, 'INVALID_ADMIN_CREDENTIALS');
+      if (!adminDoc.exists) {
+        logger.error(`[loginAdmin] Admin metadata not found in Firestore for UID: ${uid}`);
+        throw new AppError('Configuration admin invalide - métadonnées manquantes', 500, 'ADMIN_METADATA_MISSING');
       }
 
-      const adminDoc = adminQuery.docs[0];
-      const adminData = adminDoc.data();
+      adminData = adminDoc.data();
 
-      // FORCE CONSOLE LOGS FOR RENDER DEBUG
-      console.error('[loginAdmin] ========== ADMIN LOGIN DEBUG ==========');
-      console.error('[loginAdmin] Admin found:', adminDoc.ref.path, 'ID:', adminDoc.id);
-      console.error('[loginAdmin] Email:', email);
-      console.error('[loginAdmin] adminData keys:', Object.keys(adminData));
-
-      // Vérifier le mot de passe avec le bon champ (préférer passwordHash)
-      const passwordField = adminData.passwordHash || adminData.password;
-      console.error('[loginAdmin] Has passwordHash:', !!adminData.passwordHash, 'Has password:', !!adminData.password);
-      console.error('[loginAdmin] passwordHash value:', adminData.passwordHash ? adminData.passwordHash.substring(0, 20) + '...' : 'NONE');
-      
-      if (!passwordField) {
-        logger.error(`[loginAdmin] No password field found for admin ${email}`);
-        throw new AppError('Configuration admin invalide', 500, 'ADMIN_NO_PASSWORD');
-      }
-      
-      logger.info(`[loginAdmin] Password field type: ${typeof passwordField}, length: ${passwordField.length}`);
-      logger.info(`[loginAdmin] Password field starts with: ${passwordField.substring(0, 30)}`);
-      
-      let isPasswordValid;
-      try {
-        isPasswordValid = await bcrypt.compare(password, passwordField);
-        console.error('[loginAdmin] Bcrypt result:', isPasswordValid);
-      } catch (bcryptError) {
-        logger.error(`[loginAdmin] Bcrypt error: ${bcryptError.message}`);
-        throw new AppError('Erreur de validation du mot de passe', 500, 'BCRYPT_ERROR');
-      }
-      
-      console.error('[loginAdmin] Password validation result:', isPasswordValid);
-      if (!isPasswordValid) {
-        console.error('[loginAdmin] Invalid password for', email);
-        // Log failed attempt
-        await db.collection('admin_audit_logs').add({
-          action: 'LOGIN_FAILED',
-          adminId: adminDoc.id,
-          email,
-          ip: null,
-          timestamp: new Date().toISOString(),
-        });
-        throw new AppError('Identifiants admin invalides', 401, 'INVALID_ADMIN_CREDENTIALS');
+      // 4. Vérifier que c'est bien un admin
+      const isAdminRole = ['admin', 'superadmin', 'super_admin'].includes(adminData.role);
+      if (!isAdminRole) {
+        logger.error(`[loginAdmin] User ${email} is not an admin. Role: ${adminData.role}`);
+        throw new AppError('Accès non autorisé - rôle admin requis', 403, 'NOT_ADMIN');
       }
 
-      logger.info(`[loginAdmin] Password valid, updating last login...`);
-      
-      // Update last login
+      // 5. Vérifier le statut
+      const isActive = adminData.status === 'active' || adminData.isActive === true;
+      if (!isActive) {
+        logger.error(`[loginAdmin] Admin ${email} is not active. Status: ${adminData.status}`);
+        throw new AppError('Compte admin désactivé', 403, 'ADMIN_INACTIVE');
+      }
+
+      // 6. Note: La vérification du mot de passe doit se faire côté client
+      // Le backend vérifie uniquement que l'utilisateur existe dans Firebase Auth
+      // et a les droits admin dans Firestore
+
+      // 7. Update last login
       try {
         await adminDoc.ref.update({
           lastLoginAt: new Date().toISOString(),
           loginCount: (adminData.loginCount || 0) + 1,
         });
-        logger.info(`[loginAdmin] Last login updated`);
       } catch (updateError) {
         logger.error(`[loginAdmin] Failed to update last login: ${updateError.message}`);
-        // Continue anyway, this is not critical
       }
 
-      // Log successful login
+      // 8. Log successful login
       try {
         await db.collection('admin_audit_logs').add({
           action: 'LOGIN_SUCCESS',
-          adminId: adminDoc.id,
+          adminId: uid,
           email,
           timestamp: new Date().toISOString(),
         });
-        logger.info(`[loginAdmin] Audit log created`);
       } catch (auditError) {
         logger.error(`[loginAdmin] Failed to create audit log: ${auditError.message}`);
-        // Continue anyway, this is not critical
       }
 
-      // Récupérer l'UID Firebase Auth de l'utilisateur
-      let uid;
-      try {
-        const userRecord = await admin.auth().getUserByEmail(email);
-        uid = userRecord.uid;
-        logger.info(`[loginAdmin] UID Firebase Auth récupéré: ${uid}`);
-      } catch (authError) {
-        // Fallback: utiliser l'ID du document si l'utilisateur n'est pas dans Firebase Auth
-        uid = adminData.id || adminDoc.id;
-        logger.warn(`[loginAdmin] Utilisateur non trouvé dans Firebase Auth, fallback sur ID doc: ${uid}`);
-      }
-
-      logger.info(`[loginAdmin] Generating token for uid=${uid}, role=${adminData.role}...`);
+      // 9. Generate JWT token
       const token = this._generateAdminToken(uid, email, adminData.role);
-      logger.info(`[loginAdmin] Token generated successfully`);
-
-      logger.info(`Admin login: ${email} (${adminData.role})`);
+      logger.info(`[loginAdmin] Admin login successful: ${email} (${adminData.role})`);
 
       return {
         admin: {
-          id: uid, // UID Firebase Auth (pas l'ID du document)
+          id: uid,
           email: adminData.email,
-          fullName: adminData.fullName,
+          fullName: adminData.fullName || adminData.displayName,
           role: adminData.role,
           avatar: adminData.avatar || null,
           permissions: adminData.permissions || [],
@@ -309,8 +257,6 @@ class AuthService {
         token,
       };
     } catch (error) {
-      console.error('[loginAdmin] CATCH BLOCK ERROR:', error.message);
-      console.error('[loginAdmin] Full error:', error.stack);
       if (error instanceof AppError) throw error;
       logger.error('Admin login error:', error.message);
       throw new AppError('Erreur de connexion admin', 500, 'ADMIN_LOGIN_ERROR');

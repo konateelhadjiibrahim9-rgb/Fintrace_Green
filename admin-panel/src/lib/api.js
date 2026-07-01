@@ -7,9 +7,13 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
   const token = localStorage.getItem('admin_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token) {
+    // For Firebase Auth tokens, we don't need to add Bearer prefix
+    // The token is already a valid Firebase ID token
+    config.headers.Authorization = `Bearer ${token}`;
+  }
   return config;
 });
 

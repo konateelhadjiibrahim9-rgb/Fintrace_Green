@@ -1,6 +1,5 @@
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { getDb } = require('../config/firebase');
+const { getDb, getAuth } = require('../config/firebase');
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const cache = require('../utils/cache');
@@ -25,8 +24,9 @@ function getSessionService() {
 }
 
 class AuthService {
-  // Register a new user via Firestore
+  // Register a new user via Firebase Auth + Firestore profile
   async registerUser({ email, password, fullName, phoneNumber }) {
+    const auth = getAuth();
     const db = getDb();
 
     try {
@@ -44,23 +44,27 @@ class AuthService {
         }
       }
 
-      // Hasher le mot de passe
-      const passwordHash = await bcrypt.hash(password, 10);
+      const userRecord = await auth.createUser({
+        email,
+        password,
+        displayName: fullName,
+        phoneNumber: phoneNumber || undefined,
+      });
 
       const now = new Date().toISOString();
-      const uid = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
       const userProfile = {
-        uid,
+        uid: userRecord.uid,
         email,
         fullName,
         phoneNumber: phoneNumber || null,
-        passwordHash,
         profileImage: null,
         role: 'user',
         status: 'active',
         subscription: 'free',
-        isActive: true,
+        // Champs de vérification
+        emailVerified: false,
+        phoneVerified: false,
+        verificationStatus: 'pending', // pending, verified
         createdAt: now,
         updatedAt: now,
         lastLoginAt: now,
@@ -70,51 +74,50 @@ class AuthService {
         },
       };
 
-      await db.collection('users').doc(uid).set(userProfile);
+      await db.collection('users').doc(userRecord.uid).set(userProfile);
 
       // Enregistrer l'email et le téléphone dans les collections d'unicité
-      await getUniquenessService().registerEmail(email, uid);
+      await getUniquenessService().registerEmail(email, userRecord.uid);
       if (phoneNumber) {
-        await getUniquenessService().registerPhone(phoneNumber, uid);
+        await getUniquenessService().registerPhone(phoneNumber, userRecord.uid);
       }
 
-      const token = this._generateToken(uid, email, 'user');
+      const token = this._generateToken(userRecord.uid, email, 'user');
 
-      logger.info(`New user registered: ${email} (${uid})`);
+      logger.info(`New user registered: ${email} (${userRecord.uid})`);
       return { user: userProfile, token };
     } catch (error) {
-      if (error instanceof AppError) throw error;
+      if (error.code === 'auth/email-already-exists') {
+        throw new AppError('Cet email est déjà utilisé', 409, 'EMAIL_EXISTS');
+      }
       throw new AppError('Erreur lors de l\'inscription', 500, 'REGISTRATION_ERROR');
     }
   }
 
-  // Login user via Firestore (for testing and admin panel)
+  // Login user via Firebase Auth (for testing only - mobile apps use Firebase Auth client SDK)
   async loginUser({ email, password, deviceInfo }) {
+    const auth = getAuth();
     const db = getDb();
 
     try {
-      // Chercher l'utilisateur dans Firestore
-      const userQuery = await db.collection('users')
-        .where('email', '==', email)
-        .where('isActive', '==', true)
-        .limit(1)
-        .get();
-
-      if (userQuery.empty) {
+      // Vérifier que l'utilisateur existe dans Firebase Auth
+      let userRecord;
+      try {
+        userRecord = await auth.getUserByEmail(email);
+      } catch (authError) {
         throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
       }
 
-      const userDoc = userQuery.docs[0];
-      const userData = userDoc.data();
+      const uid = userRecord.uid;
+
+      // Récupérer les données utilisateur depuis Firestore
+      const userDoc = await db.collection('users').doc(uid).get();
       
-      // Vérifier le mot de passe
-      const passwordField = userData.password || userData.passwordHash;
-      if (passwordField) {
-        const isPasswordValid = await bcrypt.compare(password, passwordField);
-        if (!isPasswordValid) {
-          throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
-        }
+      if (!userDoc.exists) {
+        throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
       }
+
+      const userData = userDoc.data();
 
       if (userData.status === 'suspended') {
         throw new AppError('Compte suspendu. Contactez le support.', 403, 'ACCOUNT_SUSPENDED');
@@ -125,7 +128,7 @@ class AuthService {
         lastLoginAt: new Date().toISOString(),
       });
 
-      const token = this._generateToken(userDoc.id, email, userData.role || 'user');
+      const token = this._generateToken(uid, email, userData.role || 'user');
 
       // Créer une nouvelle session
       const defaultDeviceInfo = {
@@ -135,9 +138,9 @@ class AuthService {
         os: 'unknown',
         appVersion: '1.0.0',
       };
-      await getSessionService().createSession(userDoc.id, deviceInfo || defaultDeviceInfo, token);
+      await getSessionService().createSession(uid, deviceInfo || defaultDeviceInfo, token);
 
-      return { user: { ...userData, uid: userDoc.id }, token };
+      return { user: { ...userData, uid }, token };
     } catch (error) {
       if (error instanceof AppError) throw error;
       logger.error('Login error:', error.message);
@@ -145,32 +148,40 @@ class AuthService {
     }
   }
 
-  // Admin login via Firestore
+  // Admin login with Firebase Auth + Firestore metadata
   async loginAdmin({ email, password }) {
+    const auth = getAuth();
     const db = getDb();
 
     try {
-      // Chercher l'admin dans la collection admins
-      const adminQuery = await db.collection('admins')
-        .where('email', '==', email)
-        .where('isActive', '==', true)
-        .limit(1)
-        .get();
-
-      if (adminQuery.empty) {
+      // Vérifier que l'utilisateur existe dans Firebase Auth
+      let userRecord;
+      try {
+        userRecord = await auth.getUserByEmail(email);
+      } catch (authError) {
         throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
       }
 
-      const adminDoc = adminQuery.docs[0];
-      const adminData = adminDoc.data();
+      const uid = userRecord.uid;
+
+      // Récupérer les données admin depuis Firestore
+      let adminDoc = await db.collection('users').doc(uid).get();
       
-      // Vérifier le mot de passe
-      const passwordField = adminData.password || adminData.passwordHash;
-      if (passwordField) {
-        const isPasswordValid = await bcrypt.compare(password, passwordField);
-        if (!isPasswordValid) {
-          throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
-        }
+      if (!adminDoc.exists) {
+        // Chercher dans admin_users
+        adminDoc = await db.collection('admin_users').doc(uid).get();
+      }
+
+      if (!adminDoc.exists) {
+        throw new AppError('Admin introuvable', 404, 'ADMIN_NOT_FOUND');
+      }
+
+      const adminData = adminDoc.data();
+
+      // Vérifier que c'est bien un admin
+      const isAdminRole = ['admin', 'superadmin', 'super_admin'].includes(adminData.role);
+      if (!isAdminRole) {
+        throw new AppError('Accès non autorisé - rôle admin requis', 403, 'NOT_ADMIN');
       }
 
       if (adminData.status === 'suspended') {
@@ -183,9 +194,9 @@ class AuthService {
         loginCount: (adminData.loginCount || 0) + 1,
       });
 
-      const token = this._generateToken(adminDoc.id, email, adminData.role || 'admin');
+      const token = this._generateToken(uid, email, adminData.role || 'admin');
 
-      return { admin: { ...adminData, uid: adminDoc.id }, token };
+      return { admin: { ...adminData, uid }, token };
     } catch (error) {
       if (error instanceof AppError) throw error;
       logger.error('Admin login error:', error.message);

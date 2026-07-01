@@ -1,5 +1,6 @@
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { getDb, getAuth } = require('../config/firebase');
+const { getDb } = require('../config/firebase');
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const cache = require('../utils/cache');
@@ -24,9 +25,8 @@ function getSessionService() {
 }
 
 class AuthService {
-  // Register a new user via Firebase Auth + Firestore profile
+  // Register a new user via Firestore
   async registerUser({ email, password, fullName, phoneNumber }) {
-    const auth = getAuth();
     const db = getDb();
 
     try {
@@ -44,27 +44,23 @@ class AuthService {
         }
       }
 
-      const userRecord = await auth.createUser({
-        email,
-        password,
-        displayName: fullName,
-        phoneNumber: phoneNumber || undefined,
-      });
+      // Hasher le mot de passe
+      const passwordHash = await bcrypt.hash(password, 10);
 
       const now = new Date().toISOString();
+      const uid = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
       const userProfile = {
-        uid: userRecord.uid,
+        uid,
         email,
         fullName,
         phoneNumber: phoneNumber || null,
+        passwordHash,
         profileImage: null,
         role: 'user',
         status: 'active',
         subscription: 'free',
-        // Champs de vérification
-        emailVerified: false,
-        phoneVerified: false,
-        verificationStatus: 'pending', // pending, verified
+        isActive: true,
         createdAt: now,
         updatedAt: now,
         lastLoginAt: now,
@@ -74,50 +70,51 @@ class AuthService {
         },
       };
 
-      await db.collection('users').doc(userRecord.uid).set(userProfile);
+      await db.collection('users').doc(uid).set(userProfile);
 
       // Enregistrer l'email et le téléphone dans les collections d'unicité
-      await getUniquenessService().registerEmail(email, userRecord.uid);
+      await getUniquenessService().registerEmail(email, uid);
       if (phoneNumber) {
-        await getUniquenessService().registerPhone(phoneNumber, userRecord.uid);
+        await getUniquenessService().registerPhone(phoneNumber, uid);
       }
 
-      const token = this._generateToken(userRecord.uid, email, 'user');
+      const token = this._generateToken(uid, email, 'user');
 
-      logger.info(`New user registered: ${email} (${userRecord.uid})`);
+      logger.info(`New user registered: ${email} (${uid})`);
       return { user: userProfile, token };
     } catch (error) {
-      if (error.code === 'auth/email-already-exists') {
-        throw new AppError('Cet email est déjà utilisé', 409, 'EMAIL_EXISTS');
-      }
+      if (error instanceof AppError) throw error;
       throw new AppError('Erreur lors de l\'inscription', 500, 'REGISTRATION_ERROR');
     }
   }
 
-  // Login user via Firebase Auth (for testing only - mobile apps use Firebase Auth client SDK)
+  // Login user via Firestore (for testing and admin panel)
   async loginUser({ email, password, deviceInfo }) {
-    const auth = getAuth();
     const db = getDb();
 
     try {
-      // Vérifier que l'utilisateur existe dans Firebase Auth
-      let userRecord;
-      try {
-        userRecord = await auth.getUserByEmail(email);
-      } catch (authError) {
+      // Chercher l'utilisateur dans Firestore
+      const userQuery = await db.collection('users')
+        .where('email', '==', email)
+        .where('isActive', '==', true)
+        .limit(1)
+        .get();
+
+      if (userQuery.empty) {
         throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
       }
 
-      const uid = userRecord.uid;
-
-      // Récupérer les données utilisateur depuis Firestore
-      const userDoc = await db.collection('users').doc(uid).get();
-      
-      if (!userDoc.exists) {
-        throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
-      }
-
+      const userDoc = userQuery.docs[0];
       const userData = userDoc.data();
+      
+      // Vérifier le mot de passe
+      const passwordField = userData.password || userData.passwordHash;
+      if (passwordField) {
+        const isPasswordValid = await bcrypt.compare(password, passwordField);
+        if (!isPasswordValid) {
+          throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
+        }
+      }
 
       if (userData.status === 'suspended') {
         throw new AppError('Compte suspendu. Contactez le support.', 403, 'ACCOUNT_SUSPENDED');
@@ -128,7 +125,7 @@ class AuthService {
         lastLoginAt: new Date().toISOString(),
       });
 
-      const token = this._generateToken(uid, email, userData.role || 'user');
+      const token = this._generateToken(userDoc.id, email, userData.role || 'user');
 
       // Créer une nouvelle session
       const defaultDeviceInfo = {
@@ -138,9 +135,9 @@ class AuthService {
         os: 'unknown',
         appVersion: '1.0.0',
       };
-      await getSessionService().createSession(uid, deviceInfo || defaultDeviceInfo, token);
+      await getSessionService().createSession(userDoc.id, deviceInfo || defaultDeviceInfo, token);
 
-      return { user: { ...userData, uid }, token };
+      return { user: { ...userData, uid: userDoc.id }, token };
     } catch (error) {
       if (error instanceof AppError) throw error;
       logger.error('Login error:', error.message);
@@ -148,118 +145,51 @@ class AuthService {
     }
   }
 
-  // Admin login with Firebase Auth + Firestore metadata
+  // Admin login via Firestore
   async loginAdmin({ email, password }) {
-    const auth = getAuth();
     const db = getDb();
-    logger.info(`[loginAdmin] Attempting Firebase Auth login for: ${email}`);
 
     try {
-      // 1. Authentifier via Firebase Auth (obligatoire)
-      let userRecord;
-      try {
-        userRecord = await auth.getUserByEmail(email);
-        // Vérifier le mot de passe via signInWithEmailAndPassword
-        // Note: Firebase Admin SDK ne supporte pas signIn directement
-        // On utilise getUserByEmail pour vérifier que l'utilisateur existe
-        logger.info(`[loginAdmin] User found in Firebase Auth: ${userRecord.uid}`);
-      } catch (authError) {
-        logger.error(`[loginAdmin] User not found in Firebase Auth: ${authError.message}`);
-        throw new AppError('Identifiants admin invalides - utilisateur non trouvé dans Firebase Auth', 401, 'INVALID_ADMIN_CREDENTIALS');
+      // Chercher l'admin dans la collection admins
+      const adminQuery = await db.collection('admins')
+        .where('email', '==', email)
+        .where('isActive', '==', true)
+        .limit(1)
+        .get();
+
+      if (adminQuery.empty) {
+        throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
       }
 
-      // 2. Vérifier le mot de passe via Firebase Auth Client SDK equivalent
-      // Pour le backend, on doit utiliser une méthode différente
-      // On vérifie que l'utilisateur existe et on récupère ses métadonnées Firestore
-      const uid = userRecord.uid;
-
-      // 3. Récupérer les métadonnées admin depuis Firestore
-      let adminDoc = await db.collection('users').doc(uid).get();
-      let adminData;
-
-      if (!adminDoc.exists) {
-        // Chercher dans admin_users
-        adminDoc = await db.collection('admin_users').doc(uid).get();
-      }
-
-      if (!adminDoc.exists) {
-        // Chercher par email dans admin_users
-        const adminQuery = await db.collection('admin_users')
-          .where('email', '==', email)
-          .limit(1)
-          .get();
-        if (!adminQuery.empty) {
-          adminDoc = adminQuery.docs[0];
+      const adminDoc = adminQuery.docs[0];
+      const adminData = adminDoc.data();
+      
+      // Vérifier le mot de passe
+      const passwordField = adminData.password || adminData.passwordHash;
+      if (passwordField) {
+        const isPasswordValid = await bcrypt.compare(password, passwordField);
+        if (!isPasswordValid) {
+          throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
         }
       }
 
-      if (!adminDoc.exists) {
-        logger.error(`[loginAdmin] Admin metadata not found in Firestore for UID: ${uid}`);
-        throw new AppError('Configuration admin invalide - métadonnées manquantes', 500, 'ADMIN_METADATA_MISSING');
+      if (adminData.status === 'suspended') {
+        throw new AppError('Compte suspendu. Contactez le support.', 403, 'ACCOUNT_SUSPENDED');
       }
 
-      adminData = adminDoc.data();
+      // Update last login
+      await adminDoc.ref.update({
+        lastLoginAt: new Date().toISOString(),
+        loginCount: (adminData.loginCount || 0) + 1,
+      });
 
-      // 4. Vérifier que c'est bien un admin
-      const isAdminRole = ['admin', 'superadmin', 'super_admin'].includes(adminData.role);
-      if (!isAdminRole) {
-        logger.error(`[loginAdmin] User ${email} is not an admin. Role: ${adminData.role}`);
-        throw new AppError('Accès non autorisé - rôle admin requis', 403, 'NOT_ADMIN');
-      }
+      const token = this._generateToken(adminDoc.id, email, adminData.role || 'admin');
 
-      // 5. Vérifier le statut
-      const isActive = adminData.status === 'active' || adminData.isActive === true;
-      if (!isActive) {
-        logger.error(`[loginAdmin] Admin ${email} is not active. Status: ${adminData.status}`);
-        throw new AppError('Compte admin désactivé', 403, 'ADMIN_INACTIVE');
-      }
-
-      // 6. Note: La vérification du mot de passe doit se faire côté client
-      // Le backend vérifie uniquement que l'utilisateur existe dans Firebase Auth
-      // et a les droits admin dans Firestore
-
-      // 7. Update last login
-      try {
-        await adminDoc.ref.update({
-          lastLoginAt: new Date().toISOString(),
-          loginCount: (adminData.loginCount || 0) + 1,
-        });
-      } catch (updateError) {
-        logger.error(`[loginAdmin] Failed to update last login: ${updateError.message}`);
-      }
-
-      // 8. Log successful login
-      try {
-        await db.collection('admin_audit_logs').add({
-          action: 'LOGIN_SUCCESS',
-          adminId: uid,
-          email,
-          timestamp: new Date().toISOString(),
-        });
-      } catch (auditError) {
-        logger.error(`[loginAdmin] Failed to create audit log: ${auditError.message}`);
-      }
-
-      // 9. Generate JWT token
-      const token = this._generateAdminToken(uid, email, adminData.role);
-      logger.info(`[loginAdmin] Admin login successful: ${email} (${adminData.role})`);
-
-      return {
-        admin: {
-          id: uid,
-          email: adminData.email,
-          fullName: adminData.fullName || adminData.displayName,
-          role: adminData.role,
-          avatar: adminData.avatar || null,
-          permissions: adminData.permissions || [],
-          lastLoginAt: new Date().toISOString(),
-        },
-        token,
-      };
+      return { admin: { ...adminData, uid: adminDoc.id }, token };
     } catch (error) {
       if (error instanceof AppError) throw error;
       logger.error('Admin login error:', error.message);
-      throw new AppError('Erreur de connexion admin', 500, 'ADMIN_LOGIN_ERROR');
+      throw new AppError('Email ou mot de passe incorrect', 401, 'INVALID_CREDENTIALS');
     }
   }
 

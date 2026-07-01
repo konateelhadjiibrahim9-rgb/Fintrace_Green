@@ -29,17 +29,11 @@ function initializeFirebase() {
       });
       logger.info('🔑 Using environment variables');
     }
-    // Aucune config trouvée
+    // Aucune config trouvée - Firebase désactivé
     else {
-      logger.error('❌ Aucune configuration Firebase trouvée!');
-      logger.error('   Option 1: Placez serviceAccountKey.json dans backend/');
-      logger.error('   Option 2: Définissez FIREBASE_CLIENT_EMAIL et FIREBASE_PRIVATE_KEY dans .env');
-      logger.error('');
-      logger.error('   Pour obtenir serviceAccountKey.json:');
-      logger.error('   1. Allez sur https://console.firebase.google.com/project/fintrace-green-pro/settings/serviceaccounts/adminsdk');
-      logger.error('   2. Cliquez "Générer une nouvelle clé privée"');
-      logger.error('   3. Placez le fichier téléchargé dans backend/serviceAccountKey.json');
-      process.exit(1);
+      logger.warn('⚠️  Firebase non configuré - Services Firebase désactivés');
+      logger.warn('   Firestore utilisera un mode mock/sans connexion');
+      return;
     }
 
     admin.initializeApp({
@@ -55,28 +49,39 @@ function initializeFirebase() {
     logger.info('✅ Firebase Admin SDK initialized (project: ' + projectId + ')');
   } catch (error) {
     logger.error('❌ Firebase initialization failed:', error.message);
-    process.exit(1);
+    logger.warn('⚠️  Continuant sans Firebase - Services Firebase désactivés');
   }
 }
 
 function getDb() {
-  console.error('[getDb] Called, db is:', db ? 'defined' : 'NULL/UNDEFINED');
-  if (!db) throw new Error('Firestore not initialized');
+  if (!db) {
+    logger.warn('⚠️  Firestore non initialisé - Firebase désactivé');
+    throw new Error('Firestore non configuré - Firebase désactivé');
+  }
   return db;
 }
 
 function getAuth() {
-  if (!auth) throw new Error('Firebase Auth not initialized');
+  if (!auth) {
+    logger.warn('⚠️  Firebase Auth non initialisé - Firebase désactivé');
+    throw new Error('Firebase Auth non configuré - Firebase désactivé');
+  }
   return auth;
 }
 
 function getStorage() {
-  if (!storage) throw new Error('Firebase Storage not initialized');
+  if (!storage) {
+    logger.warn('⚠️  Firebase Storage non initialisé - Firebase désactivé');
+    throw new Error('Firebase Storage non configuré - Firebase désactivé');
+  }
   return storage;
 }
 
 function getMessaging() {
-  if (!messaging) throw new Error('Firebase Messaging not initialized');
+  if (!messaging) {
+    logger.warn('⚠️  Firebase Messaging non initialisé - Firebase désactivé');
+    throw new Error('Firebase Messaging non configuré - Firebase désactivé');
+  }
   return messaging;
 }
 

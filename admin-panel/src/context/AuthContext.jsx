@@ -1,7 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '../lib/api';
-import { auth, signInWithEmailAndPassword, firebaseSignOut } from '../lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
 
 const AuthContext = createContext(null);
 
@@ -10,65 +8,38 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        try {
-          // Get admin metadata from backend using Firebase token
-          const token = await firebaseUser.getIdToken();
-          const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/auth/me`, {
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-          });
-          
-          if (res.ok) {
-            const data = await res.json();
-            setAdmin(data.data);
-          } else {
-            console.error('Failed to fetch admin profile:', await res.text());
-            setAdmin(null);
-          }
-        } catch (err) {
-          console.error('Error fetching admin profile:', err);
-          setAdmin(null);
-        }
-      } else {
-        setAdmin(null);
+    const validateSession = async () => {
+      const token = localStorage.getItem('admin_token');
+      if (!token) {
+        setLoading(false);
+        return;
       }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+      try {
+        // Valider le token en appelant le backend
+        const res = await authApi.getProfile();
+        setAdmin(res.data);
+      } catch (err) {
+        // Token invalide ou utilisateur introuvable -> nettoyer automatiquement
+        localStorage.removeItem('admin_token');
+        localStorage.removeItem('admin_user');
+        setAdmin(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    validateSession();
   }, []);
 
   const login = async (email, password) => {
-    // Sign in with Firebase Auth
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    
-    // Get the ID token
-    const token = await userCredential.user.getIdToken();
-    
-    // Store token in localStorage for API calls
+    const res = await authApi.login({ email, password });
+    const { admin: adminData, token } = res.data;
     localStorage.setItem('admin_token', token);
-    localStorage.setItem('admin_user', JSON.stringify({
-      uid: userCredential.user.uid,
-      email: userCredential.user.email,
-      displayName: userCredential.user.displayName
-    }));
-    
-    // Fetch admin profile from backend
-    const res = await authApi.getProfile();
-    setAdmin(res.data);
-    
-    return res.data;
+    localStorage.setItem('admin_user', JSON.stringify(adminData));
+    setAdmin(adminData);
+    return adminData;
   };
 
-  const logout = async () => {
-    // Sign out from Firebase Auth
-    await firebaseSignOut(auth);
-    
-    // Clear local storage
+  const logout = () => {
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_user');
     setAdmin(null);

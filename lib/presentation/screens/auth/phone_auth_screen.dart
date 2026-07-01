@@ -57,7 +57,11 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
       
       try {
         // Reconstruire le numéro complet E.164: +225 + numéro local
-        final completeNumber = '+${_phoneNumber!.countryCode}${_phoneNumber!.number.replaceAll(RegExp(r'[^0-9]'), '')}';
+        // countryCode peut déjà contenir le +, donc on l'ajoute seulement si absent
+        final dialCode = _phoneNumber!.countryCode.startsWith('+') 
+            ? _phoneNumber!.countryCode 
+            : '+${_phoneNumber!.countryCode}';
+        final completeNumber = '$dialCode${_phoneNumber!.number.replaceAll(RegExp(r'[^0-9]'), '')}';
         await FirebaseAuth.instance.verifyPhoneNumber(
           phoneNumber: completeNumber,
           verificationCompleted: (PhoneAuthCredential credential) async {

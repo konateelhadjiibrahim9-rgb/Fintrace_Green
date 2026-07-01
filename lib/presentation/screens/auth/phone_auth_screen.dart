@@ -56,8 +56,10 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
       setState(() => _isLoading = true);
       
       try {
+        // Nettoyer le numéro pour Firebase Auth (format E.164 strict: +225XXXXXXXXXX)
+        final cleanedNumber = _phoneNumber!.number.replaceAll(RegExp(r'[^0-9+]'), '');
         await FirebaseAuth.instance.verifyPhoneNumber(
-          phoneNumber: _phoneNumber!.number,
+          phoneNumber: cleanedNumber,
           verificationCompleted: (PhoneAuthCredential credential) async {
             // Auto-verification on Android
             await _signInWithCredential(credential);

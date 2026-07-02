@@ -30,6 +30,8 @@ services:
       context: ./admin-panel
       dockerfile: Dockerfile
     container_name: fintrace-admin
+    ports:
+      - "5174:80"
     depends_on:
       - backend
     restart: unless-stopped

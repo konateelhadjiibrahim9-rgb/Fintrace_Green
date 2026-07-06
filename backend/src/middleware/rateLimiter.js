@@ -1,8 +1,17 @@
 const rateLimit = require('express-rate-limit');
 
+// Disable rate limiting in development
+if (process.env.NODE_ENV === 'development') {
+  module.exports = { 
+    apiLimiter: (req, res, next) => next(),
+    authLimiter: (req, res, next) => next()
+  };
+  return;
+}
+
 const apiLimiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX) || (process.env.NODE_ENV === 'development' ? 500 : 100),
+  max: parseInt(process.env.RATE_LIMIT_MAX) || 100,
   message: {
     success: false,
     error: {
@@ -15,8 +24,8 @@ const apiLimiter = rateLimit({
 });
 
 const authLimiter = rateLimit({
-  windowMs: process.env.NODE_ENV === 'development' ? 1 * 60 * 1000 : 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'development' ? 50 : 10,
+  windowMs: 15 * 60 * 1000,
+  max: 10,
   message: {
     success: false,
     error: {

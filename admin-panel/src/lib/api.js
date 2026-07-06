@@ -10,9 +10,9 @@ const api = axios.create({
 api.interceptors.request.use(async (config) => {
   const token = localStorage.getItem('admin_token');
   if (token) {
-    // For Firebase Auth tokens, we don't need to add Bearer prefix
-    // The token is already a valid Firebase ID token
     config.headers.Authorization = `Bearer ${token}`;
+  } else {
+    console.warn('[API] No token found in localStorage for request:', config.url);
   }
   return config;
 });

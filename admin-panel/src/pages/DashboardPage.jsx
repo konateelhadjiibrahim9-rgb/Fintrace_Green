@@ -2,9 +2,11 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Users, CreditCard, ArrowLeftRight, TrendingUp, Crown, Activity, DollarSign, UserPlus } from 'lucide-react';
 import { analyticsApi } from '../lib/api';
 import StatCard from '../components/StatCard';
+import { useAuth } from '../context/AuthContext';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 
 const DashboardPage = () => {
+  const { isAuthenticated, admin } = useAuth();
   const [stats, setStats] = useState(null);
   const [growth, setGrowth] = useState([]);
   const [revenue, setRevenue] = useState([]);
@@ -12,8 +14,14 @@ const DashboardPage = () => {
   const [error, setError] = useState('');
 
   const loadData = useCallback(async () => {
+    if (!isAuthenticated) {
+      console.log('[Dashboard] Not authenticated, skipping data load');
+      return;
+    }
+    
     try {
       setLoading(true);
+      console.log('[Dashboard] Loading analytics data...');
       const [dashRes, growthRes, revenueRes] = await Promise.all([
         analyticsApi.getDashboard(),
         analyticsApi.getUserGrowth({ period: '30d' }),
@@ -22,16 +30,22 @@ const DashboardPage = () => {
       setStats(dashRes.data);
       setGrowth(growthRes.data || []);
       setRevenue(revenueRes?.data?.dailyRevenue || []);
+      console.log('[Dashboard] Data loaded successfully');
     } catch (err) {
+      console.error('[Dashboard] Error loading data:', err);
       setError('Erreur de chargement des données');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (isAuthenticated) {
+      loadData();
+    } else {
+      setLoading(false);
+    }
+  }, [loadData, isAuthenticated]);
 
   const fmt = useCallback((n) => new Intl.NumberFormat('fr-FR').format(n || 0), []);
   const fmtCurrency = useCallback((n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 }).format(n || 0), []);

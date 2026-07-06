@@ -25,15 +25,17 @@ export function AuthProvider({ children }) {
           if (res.ok) {
             const data = await res.json();
             setAdmin(data.data);
+            console.log('[AuthContext] Admin profile loaded:', data.data.email);
           } else {
-            console.error('Failed to fetch admin profile:', await res.text());
+            console.error('[AuthContext] Failed to fetch admin profile:', await res.text());
             setAdmin(null);
           }
         } catch (err) {
-          console.error('Error fetching admin profile:', err);
+          console.error('[AuthContext] Error fetching admin profile:', err);
           setAdmin(null);
         }
       } else {
+        console.log('[AuthContext] Firebase user signed out');
         setAdmin(null);
       }
       setLoading(false);
@@ -43,11 +45,14 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async (email, password) => {
+    console.log('[AuthContext] Attempting login with:', email);
     // Sign in with Firebase Auth
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    console.log('[AuthContext] Firebase auth successful');
     
     // Get the ID token
     const token = await userCredential.user.getIdToken();
+    console.log('[AuthContext] Firebase token obtained');
     
     // Store token in localStorage for API calls
     localStorage.setItem('admin_token', token);
@@ -56,15 +61,18 @@ export function AuthProvider({ children }) {
       email: userCredential.user.email,
       displayName: userCredential.user.displayName
     }));
+    console.log('[AuthContext] Token stored in localStorage');
     
     // Fetch admin profile from backend
     const res = await authApi.getProfile();
     setAdmin(res.data);
+    console.log('[AuthContext] Backend profile loaded:', res.data.email);
     
     return res.data;
   };
 
   const logout = async () => {
+    console.log('[AuthContext] Logging out');
     // Sign out from Firebase Auth
     await firebaseSignOut(auth);
     
@@ -72,6 +80,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_user');
     setAdmin(null);
+    console.log('[AuthContext] Logout complete');
   };
 
   return (

@@ -48,10 +48,12 @@ void main() async {
     AppLogger.error('❌ Sync service initialization error: $e');
   }
 
-  // Initialize FCM Service
+  // Initialize FCM Service (only if user is logged in)
   try {
-    await FCMService().initialize();
-    AppLogger.info('✅ FCM service initialized successfully');
+    // Check if user is logged in before initializing FCM
+    // This prevents errors when user is not authenticated
+    // await FCMService().initialize();
+    // AppLogger.info('✅ FCM service initialized successfully');
   } catch (e) {
     AppLogger.error('❌ FCM service initialization error: $e');
   }

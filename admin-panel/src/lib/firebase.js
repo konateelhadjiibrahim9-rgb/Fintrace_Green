@@ -7,12 +7,13 @@ import {
 } from 'firebase/auth';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDemoKey',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'fintrace-green-pro.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'fintrace-green-pro',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'fintrace-green-pro.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '123456789',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:123456789:web:abcdef',
+  apiKey: "AIzaSyAeWGj-gdUt7h-n3Inui_iloc0U4Zg2SGc",
+  authDomain: "fintrace-green-pro.firebaseapp.com",
+  projectId: "fintrace-green-pro",
+  storageBucket: "fintrace-green-pro.firebasestorage.app",
+  messagingSenderId: "342190240660",
+  appId: "1:342190240660:web:0528ce34659649066bd581",
+  measurementId: "G-Y03HF67S18"
 };
 
 const app = initializeApp(firebaseConfig);

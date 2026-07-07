@@ -14,12 +14,12 @@ admin.initializeApp({
 const db = admin.firestore();
 
 async function createTestUser() {
+  const userId = 'NhU40fEHfVVJ9xGL4fmQuyP3ii23';
+  const userEmail = 'test@fintrace.ci';
+  const userPassword = 'TestUser2026!';
+  
   try {
     console.log('🔧 Création de l\'utilisateur de test...');
-    
-    const userId = 'NhU40fEHfVVJ9xGL4fmQuyP3ii23';
-    const userEmail = 'test@fintrace.ci';
-    const userPassword = 'TestUser2026!';
     
     // Créer l'utilisateur dans Firebase Auth avec l'UID spécifique
     const userRecord = await admin.auth().createUser({

@@ -162,12 +162,12 @@ service cloud.firestore {
     }
 
     // Transactions - Collection globale (pour calcul ESG)
-    // SÉCURITÉ PRODUCTION: Lecture seule pour le client, écriture via backend uniquement
+    // SÉCURITÉ PRODUCTION: Lecture/écriture pour l'utilisateur sur ses propres transactions
     match /transactions/{transactionId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if false; // Écriture via backend Admin SDK uniquement
-      allow update: if false; // Mise à jour via backend Admin SDK uniquement
-      allow delete: if false; // Suppression via backend Admin SDK uniquement
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
     }
     
     // AI Insights - Collection globale (Premium)

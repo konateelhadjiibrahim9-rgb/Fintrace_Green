@@ -7,6 +7,8 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:intl/intl.dart';
+import 'package:http/http.dart' as http;
+import 'package:share_plus/share_plus.dart';
 
 /// Service de génération de documents PDF
 /// Génère des rapports financiers et ESG avec mise en forme professionnelle
@@ -546,56 +548,212 @@ class PdfExportService {
   }
 
   /// Construit l'impact par catégorie
-  pw.Widget _buildCarbonImpactByCategory(String userId, DateTime startDate, DateTime endDate) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Impact par Catégorie',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
-        pw.SizedBox(height: 12),
-        pw.Container(
-          height: 200,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: pw.Center(
-            child: pw.Text('Graphique à implémenter'),
-          ),
-        ),
-      ],
+  pw.FutureBuilder _buildCarbonImpactByCategory(String userId, DateTime startDate, DateTime endDate) {
+    return pw.FutureBuilder<QuerySnapshot>(
+      future: _firestore
+          .collection('transactions')
+          .where('userId', isEqualTo: userId)
+          .where('date', isGreaterThanOrEqualTo: startDate)
+          .where('date', isLessThan: endDate)
+          .get(),
+      builder: (pw.Context context, AsyncSnapshot<QuerySnapshot> snapshot) {
+        if (!snapshot.hasData) {
+          return pw.Text('Chargement...');
+        }
+
+        final transactions = snapshot.data!.docs;
+        final categoryImpact = <String, double>{};
+
+        for (final doc in transactions) {
+          final data = doc.data() as Map<String, dynamic>;
+          final category = data['category'] as String? ?? 'Autre';
+          final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+          categoryImpact[category] = (categoryImpact[category] ?? 0) + amount;
+        }
+
+        final maxImpact = categoryImpact.values.isEmpty ? 1 : categoryImpact.values.reduce((a, b) => a > b ? a : b);
+
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Impact par Catégorie',
+              style: pw.TextStyle(
+                fontSize: 16,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              height: 200,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.all(16),
+                child: pw.Column(
+                  children: categoryImpact.entries.map((entry) {
+                    final percentage = maxImpact > 0 ? (entry.value / maxImpact) : 0;
+                    return pw.Container(
+                      margin: const pw.EdgeInsets.only(bottom: 8),
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Row(
+                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            children: [
+                              pw.Text(entry.key),
+                              pw.Text('${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(entry.value)}'),
+                            ],
+                          ),
+                          pw.SizedBox(height: 4),
+                          pw.Container(
+                            height: 8,
+                            decoration: pw.BoxDecoration(
+                              color: PdfColors.green,
+                              borderRadius: pw.BorderRadius.circular(4),
+                            ),
+                            child: pw.Flex(
+                              direction: pw.Axis.horizontal,
+                              children: [
+                                pw.Expanded(
+                                  flex: (percentage * 100).toInt(),
+                                  child: pw.Container(
+                                    decoration: pw.BoxDecoration(
+                                      color: PdfColors.green,
+                                      borderRadius: pw.BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                                pw.Expanded(
+                                  flex: 100 - (percentage * 100).toInt(),
+                                  child: pw.Container(
+                                    decoration: pw.BoxDecoration(
+                                      color: PdfColors.grey200,
+                                      borderRadius: pw.BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   /// Construit les tendances carbone
-  pw.Widget _buildCarbonTrends(String userId, DateTime startDate, DateTime endDate) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Tendances',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
-        pw.SizedBox(height: 12),
-        pw.Container(
-          height: 200,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: pw.Center(
-            child: pw.Text('Graphique à implémenter'),
-          ),
-        ),
-      ],
+  pw.FutureBuilder _buildCarbonTrends(String userId, DateTime startDate, DateTime endDate) {
+    return pw.FutureBuilder<QuerySnapshot>(
+      future: _firestore
+          .collection('transactions')
+          .where('userId', isEqualTo: userId)
+          .where('date', isGreaterThanOrEqualTo: startDate)
+          .where('date', isLessThan: endDate)
+          .orderBy('date')
+          .get(),
+      builder: (pw.Context context, AsyncSnapshot<QuerySnapshot> snapshot) {
+        if (!snapshot.hasData) {
+          return pw.Text('Chargement...');
+        }
+
+        final transactions = snapshot.data!.docs;
+        final monthlyData = <String, double>{};
+
+        for (final doc in transactions) {
+          final data = doc.data() as Map<String, dynamic>;
+          final date = (data['date'] as Timestamp?)?.toDate() ?? DateTime.now();
+          final monthKey = DateFormat('yyyy-MM').format(date);
+          final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+          monthlyData[monthKey] = (monthlyData[monthKey] ?? 0) + amount;
+        }
+
+        final maxValue = monthlyData.values.isEmpty ? 1 : monthlyData.values.reduce((a, b) => a > b ? a : b);
+
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Tendances',
+              style: pw.TextStyle(
+                fontSize: 16,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              height: 200,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.all(16),
+                child: pw.Column(
+                  children: monthlyData.entries.map((entry) {
+                    final percentage = maxValue > 0 ? (entry.value / maxValue) : 0;
+                    return pw.Container(
+                      margin: const pw.EdgeInsets.only(bottom: 8),
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Row(
+                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            children: [
+                              pw.Text(entry.key),
+                              pw.Text('${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(entry.value)}'),
+                            ],
+                          ),
+                          pw.SizedBox(height: 4),
+                          pw.Container(
+                            height: 8,
+                            decoration: pw.BoxDecoration(
+                              color: PdfColors.green,
+                              borderRadius: pw.BorderRadius.circular(4),
+                            ),
+                            child: pw.Flex(
+                              direction: pw.Axis.horizontal,
+                              children: [
+                                pw.Expanded(
+                                  flex: (percentage * 100).toInt(),
+                                  child: pw.Container(
+                                    decoration: pw.BoxDecoration(
+                                      color: PdfColors.green,
+                                      borderRadius: pw.BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                                pw.Expanded(
+                                  flex: 100 - (percentage * 100).toInt(),
+                                  child: pw.Container(
+                                    decoration: pw.BoxDecoration(
+                                      color: PdfColors.grey200,
+                                      borderRadius: pw.BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -725,110 +883,415 @@ class PdfExportService {
   }
 
   /// Construit le résumé financier
-  pw.Widget _buildFinancialSummary(String userId) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Résumé Financier',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
-        pw.SizedBox(height: 12),
-        pw.Container(
-          height: 200,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: pw.Center(
-            child: pw.Text('Graphique à implémenter'),
-          ),
-        ),
-      ],
+  pw.FutureBuilder _buildFinancialSummary(String userId) {
+    return pw.FutureBuilder<QuerySnapshot>(
+      future: _firestore
+          .collection('transactions')
+          .where('userId', isEqualTo: userId)
+          .orderBy('date', descending: true)
+          .limit(30)
+          .get(),
+      builder: (pw.Context context, AsyncSnapshot<QuerySnapshot> snapshot) {
+        if (!snapshot.hasData) {
+          return pw.Text('Chargement...');
+        }
+
+        final transactions = snapshot.data!.docs;
+        double totalRevenus = 0;
+        double totalDepenses = 0;
+
+        for (final doc in transactions) {
+          final data = doc.data() as Map<String, dynamic>;
+          final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+          final type = data['type'] as String? ?? 'expense';
+
+          if (type == 'income') {
+            totalRevenus += amount;
+          } else {
+            totalDepenses += amount;
+          }
+        }
+
+        final total = totalRevenus + totalDepenses;
+        final revenuPercentage = total > 0 ? (totalRevenus / total * 100) : 0;
+        final depensePercentage = total > 0 ? (totalDepenses / total * 100) : 0;
+
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Résumé Financier',
+              style: pw.TextStyle(
+                fontSize: 16,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              height: 200,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.all(16),
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: [
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                      children: [
+                        pw.Column(
+                          children: [
+                            pw.Text('Revenus'),
+                            pw.SizedBox(height: 8),
+                            pw.Container(
+                              width: 100,
+                              height: 20,
+                              decoration: pw.BoxDecoration(
+                                color: PdfColors.green,
+                                borderRadius: pw.BorderRadius.circular(4),
+                              ),
+                              child: pw.Flex(
+                                direction: pw.Axis.horizontal,
+                                children: [
+                                  pw.Expanded(
+                                    flex: revenuPercentage.toInt(),
+                                    child: pw.Container(
+                                      decoration: pw.BoxDecoration(
+                                        color: PdfColors.green,
+                                        borderRadius: pw.BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                  ),
+                                  pw.Expanded(
+                                    flex: 100 - revenuPercentage.toInt(),
+                                    child: pw.Container(
+                                      decoration: pw.BoxDecoration(
+                                        color: PdfColors.grey200,
+                                        borderRadius: pw.BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            pw.SizedBox(height: 4),
+                            pw.Text(
+                              '${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(totalRevenus)}',
+                              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        pw.Column(
+                          children: [
+                            pw.Text('Dépenses'),
+                            pw.SizedBox(height: 8),
+                            pw.Container(
+                              width: 100,
+                              height: 20,
+                              decoration: pw.BoxDecoration(
+                                color: PdfColors.red,
+                                borderRadius: pw.BorderRadius.circular(4),
+                              ),
+                              child: pw.Flex(
+                                direction: pw.Axis.horizontal,
+                                children: [
+                                  pw.Expanded(
+                                    flex: depensePercentage.toInt(),
+                                    child: pw.Container(
+                                      decoration: pw.BoxDecoration(
+                                        color: PdfColors.red,
+                                        borderRadius: pw.BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                  ),
+                                  pw.Expanded(
+                                    flex: 100 - depensePercentage.toInt(),
+                                    child: pw.Container(
+                                      decoration: pw.BoxDecoration(
+                                        color: PdfColors.grey200,
+                                        borderRadius: pw.BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            pw.SizedBox(height: 4),
+                            pw.Text(
+                              '${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(totalDepenses)}',
+                              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   /// Construit l'impact environnemental
-  pw.Widget _buildEnvironmentalImpact(String userId) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Impact Environnemental',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
-        pw.SizedBox(height: 12),
-        pw.Container(
-          height: 200,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: pw.Center(
-            child: pw.Text('Graphique à implémenter'),
-          ),
-        ),
-      ],
+  pw.FutureBuilder _buildEnvironmentalImpact(String userId) {
+    return pw.FutureBuilder<DocumentSnapshot>(
+      future: _firestore.collection('users').doc(userId).get(),
+      builder: (pw.Context context, AsyncSnapshot<DocumentSnapshot> snapshot) {
+        if (!snapshot.hasData) {
+          return pw.Text('Chargement...');
+        }
+
+        final userData = snapshot.data!.data() as Map<String, dynamic>?;
+        final esgScore = userData?['esgScore'] as Map<String, dynamic>?;
+        final carbonScore = esgScore?['carbon'] as double? ?? 50.0;
+
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Impact Environnemental',
+              style: pw.TextStyle(
+                fontSize: 16,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              height: 200,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.all(16),
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: [
+                    pw.Text(
+                      'Score Carbone',
+                      style: pw.TextStyle(fontSize: 14, color: PdfColors.grey),
+                    ),
+                    pw.SizedBox(height: 16),
+                    pw.Container(
+                      width: 200,
+                      height: 20,
+                      decoration: pw.BoxDecoration(
+                        color: PdfColors.grey200,
+                        borderRadius: pw.BorderRadius.circular(10),
+                      ),
+                      child: pw.Flex(
+                        direction: pw.Axis.horizontal,
+                        children: [
+                          pw.Expanded(
+                            flex: carbonScore.toInt(),
+                            child: pw.Container(
+                              decoration: pw.BoxDecoration(
+                                color: carbonScore > 70 ? PdfColors.green : (carbonScore > 40 ? PdfColors.orange : PdfColors.red),
+                                borderRadius: pw.BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                          pw.Expanded(
+                            flex: 100 - carbonScore.toInt(),
+                            child: pw.Container(
+                              decoration: pw.BoxDecoration(
+                                color: PdfColors.grey200,
+                                borderRadius: pw.BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(height: 8),
+                    pw.Text(
+                      '${carbonScore.toStringAsFixed(0)}/100',
+                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   /// Construit l'impact social
-  pw.Widget _buildSocialImpact(String userId) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Impact Social',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
-        pw.SizedBox(height: 12),
-        pw.Container(
-          height: 200,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: pw.Center(
-            child: pw.Text('Graphique à implémenter'),
-          ),
-        ),
-      ],
+  pw.FutureBuilder _buildSocialImpact(String userId) {
+    return pw.FutureBuilder<DocumentSnapshot>(
+      future: _firestore.collection('users').doc(userId).get(),
+      builder: (pw.Context context, AsyncSnapshot<DocumentSnapshot> snapshot) {
+        if (!snapshot.hasData) {
+          return pw.Text('Chargement...');
+        }
+
+        final userData = snapshot.data!.data() as Map<String, dynamic>?;
+        final esgScore = userData?['esgScore'] as Map<String, dynamic>?;
+        final socialScore = esgScore?['social'] as double? ?? 50.0;
+
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Impact Social',
+              style: pw.TextStyle(
+                fontSize: 16,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              height: 200,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.all(16),
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: [
+                    pw.Text(
+                      'Score Social',
+                      style: pw.TextStyle(fontSize: 14, color: PdfColors.grey),
+                    ),
+                    pw.SizedBox(height: 16),
+                    pw.Container(
+                      width: 200,
+                      height: 20,
+                      decoration: pw.BoxDecoration(
+                        color: PdfColors.grey200,
+                        borderRadius: pw.BorderRadius.circular(10),
+                      ),
+                      child: pw.Flex(
+                        direction: pw.Axis.horizontal,
+                        children: [
+                          pw.Expanded(
+                            flex: socialScore.toInt(),
+                            child: pw.Container(
+                              decoration: pw.BoxDecoration(
+                                color: socialScore > 70 ? PdfColors.green : (socialScore > 40 ? PdfColors.orange : PdfColors.red),
+                                borderRadius: pw.BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                          pw.Expanded(
+                            flex: 100 - socialScore.toInt(),
+                            child: pw.Container(
+                              decoration: pw.BoxDecoration(
+                                color: PdfColors.grey200,
+                                borderRadius: pw.BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(height: 8),
+                    pw.Text(
+                      '${socialScore.toStringAsFixed(0)}/100',
+                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   /// Construit l'impact de gouvernance
-  pw.Widget _buildGovernanceImpact(String userId) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Impact Gouvernance',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
-        ),
-        pw.SizedBox(height: 12),
-        pw.Container(
-          height: 200,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: pw.Center(
-            child: pw.Text('Graphique à implémenter'),
-          ),
-        ),
-      ],
+  pw.FutureBuilder _buildGovernanceImpact(String userId) {
+    return pw.FutureBuilder<DocumentSnapshot>(
+      future: _firestore.collection('users').doc(userId).get(),
+      builder: (pw.Context context, AsyncSnapshot<DocumentSnapshot> snapshot) {
+        if (!snapshot.hasData) {
+          return pw.Text('Chargement...');
+        }
+
+        final userData = snapshot.data!.data() as Map<String, dynamic>?;
+        final esgScore = userData?['esgScore'] as Map<String, dynamic>?;
+        final governanceScore = esgScore?['governance'] as double? ?? 50.0;
+
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Impact Gouvernance',
+              style: pw.TextStyle(
+                fontSize: 16,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              height: 200,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.all(16),
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: [
+                    pw.Text(
+                      'Score Gouvernance',
+                      style: pw.TextStyle(fontSize: 14, color: PdfColors.grey),
+                    ),
+                    pw.SizedBox(height: 16),
+                    pw.Container(
+                      width: 200,
+                      height: 20,
+                      decoration: pw.BoxDecoration(
+                        color: PdfColors.grey200,
+                        borderRadius: pw.BorderRadius.circular(10),
+                      ),
+                      child: pw.Flex(
+                        direction: pw.Axis.horizontal,
+                        children: [
+                          pw.Expanded(
+                            flex: governanceScore.toInt(),
+                            child: pw.Container(
+                              decoration: pw.BoxDecoration(
+                                color: governanceScore > 70 ? PdfColors.green : (governanceScore > 40 ? PdfColors.orange : PdfColors.red),
+                                borderRadius: pw.BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                          pw.Expanded(
+                            flex: 100 - governanceScore.toInt(),
+                            child: pw.Container(
+                              decoration: pw.BoxDecoration(
+                                color: PdfColors.grey200,
+                                borderRadius: pw.BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(height: 8),
+                    pw.Text(
+                      '${governanceScore.toStringAsFixed(0)}/100',
+                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -861,12 +1324,28 @@ class PdfExportService {
   }
 
   /// Télécharge un PDF
-  Future<void> downloadPdf(String url) async {
+  Future<String> downloadPdf(String url) async {
     try {
       AppLogger.info('📥 Téléchargement PDF: $url');
-      // Implémentation du téléchargement
+      
+      // Télécharger le PDF depuis l'URL
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode != 200) {
+        throw Exception('Erreur téléchargement PDF: ${response.statusCode}');
+      }
+      
+      // Sauvegarder dans le répertoire de téléchargement
+      final directory = await getDownloadsDirectory();
+      final filename = url.split('/').last;
+      final filePath = '${directory?.path}/$filename';
+      final file = File(filePath);
+      await file.writeAsBytes(response.bodyBytes);
+      
+      AppLogger.info('✅ PDF téléchargé: $filePath');
+      return filePath;
     } catch (e) {
       AppLogger.error('❌ Erreur téléchargement PDF: $e');
+      rethrow;
     }
   }
 
@@ -874,9 +1353,17 @@ class PdfExportService {
   Future<void> sharePdf(String url) async {
     try {
       AppLogger.info('📤 Partage PDF: $url');
-      // Implémentation du partage
+      
+      // Télécharger le PDF
+      final filePath = await downloadPdf(url);
+      
+      // Partager le fichier
+      await Share.shareXFiles([XFile(filePath)], subject: 'Rapport FinTrace Green');
+      
+      AppLogger.info('✅ PDF partagé');
     } catch (e) {
       AppLogger.error('❌ Erreur partage PDF: $e');
+      rethrow;
     }
   }
 }

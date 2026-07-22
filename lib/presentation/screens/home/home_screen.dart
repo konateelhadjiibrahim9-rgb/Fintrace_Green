@@ -75,7 +75,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _updateSelectedIndexFromRoute() {
-    final currentPath = GoRouter.of(context).route.path;
+    final currentPath = GoRouterState.of(context).uri.path;
     final routes = ['/home', '/home/transactions', '/home/budget', '/home/analytics', '/home/profile'];
     final index = routes.indexOf(currentPath);
     if (index != -1 && index != _selectedIndex) {

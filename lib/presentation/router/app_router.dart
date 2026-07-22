@@ -17,6 +17,9 @@ import '../screens/mobile_money/mobile_money_connection_screen.dart';
 import '../screens/savings/savings_goals_screen.dart';
 import '../screens/invoices/invoices_screen.dart';
 import '../screens/analytics/simplified_analytics_screen.dart';
+import '../screens/analytics/ai_analytics_screen.dart';
+import '../screens/budget/budget_screen.dart';
+import '../screens/profile/profile_screen_v3.dart';
 import '../screens/profile/about_screen.dart';
 import '../../presentation/providers/firebase_auth_provider.dart';
 
@@ -146,6 +149,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/home',
         name: 'home',
         builder: (context, state) => const HomeScreen(),
+        routes: [
+          GoRoute(
+            path: 'transactions',
+            name: 'home-transactions',
+            builder: (context, state) => const TransactionsScreen(),
+          ),
+          GoRoute(
+            path: 'budget',
+            name: 'home-budget',
+            builder: (context, state) => const BudgetScreen(),
+          ),
+          GoRoute(
+            path: 'analytics',
+            name: 'home-analytics',
+            builder: (context, state) => const AIAnalyticsScreen(),
+          ),
+          GoRoute(
+            path: 'profile',
+            name: 'home-profile',
+            builder: (context, state) => const ProfileScreenV3(),
+          ),
+        ],
       ),
       GoRoute(
         path: '/transactions',

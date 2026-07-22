@@ -70,7 +70,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Déclencher la migration après le premier build
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setupAuthListener();
+      _updateSelectedIndexFromRoute();
     });
+  }
+
+  void _updateSelectedIndexFromRoute() {
+    final currentPath = GoRouter.of(context).route.path;
+    final routes = ['/home', '/home/transactions', '/home/budget', '/home/analytics', '/home/profile'];
+    final index = routes.indexOf(currentPath);
+    if (index != -1 && index != _selectedIndex) {
+      setState(() {
+        _selectedIndex = index;
+      });
+    }
   }
 
   void _setupAuthListener() {
@@ -144,20 +156,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return Scaffold(
       backgroundColor: AppColors.grey50,
       appBar: _buildModernAppBar(),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          _buildModernDashboardTab(),
-          const TransactionsScreen(),
-          const BudgetScreen(),
-          const AIAnalyticsScreen(),
-          const ProfileScreenV3(),
-        ],
-      ),
+      body: _buildCurrentTab(),
       floatingActionButton: _buildContextualFAB(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: _buildModernBottomNav(),
     );
+  }
+
+  Widget _buildCurrentTab() {
+    switch (_selectedIndex) {
+      case 0:
+        return _buildModernDashboardTab();
+      case 1:
+        return const TransactionsScreen();
+      case 2:
+        return const BudgetScreen();
+      case 3:
+        return const AIAnalyticsScreen();
+      case 4:
+        return const ProfileScreenV3();
+      default:
+        return _buildModernDashboardTab();
+    }
   }
 
   PreferredSizeWidget _buildModernAppBar() {
@@ -652,7 +672,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
               TextButton(
                 onPressed: () {
-                  setState(() => _selectedIndex = 3);
+                  context.go('/home/analytics');
                 },
                 child: Text(
                   'Voir tout',
@@ -854,7 +874,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: () {
-              setState(() => _selectedIndex = 3);
+              context.go('/home/analytics');
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryColor,
@@ -889,7 +909,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
               TextButton(
                 onPressed: () {
-                  setState(() => _selectedIndex = 1);
+                  context.go('/home/transactions');
                 },
                 child: Text(
                   'Voir tout',
@@ -1072,9 +1092,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       child: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
+          final routes = ['/home', '/home/transactions', '/home/budget', '/home/analytics', '/home/profile'];
+          context.go(routes[index]);
           _fabController.reset();
           _fabController.forward();
         },

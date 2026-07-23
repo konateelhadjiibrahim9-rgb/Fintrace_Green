@@ -1,4 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fin_trace/data/models/transaction_model.dart';
+import 'package:fin_trace/presentation/providers/transaction_provider.dart';
+import 'package:fin_trace/data/repositories/firebase_transaction_repository.dart';
 import '../../data/services/sync_service.dart';
 import '../../core/utils/app_logger.dart';
 
@@ -48,11 +51,20 @@ class SyncState {
 /// StateNotifier pour gérer la synchronisation
 class SyncNotifier extends StateNotifier<SyncState> {
   final SyncService _syncService;
+  final FirebaseTransactionRepository _transactionRepository;
+  bool _isInitialized = false;
 
-  SyncNotifier(this._syncService) : super(SyncState());
+  SyncNotifier(
+    this._syncService,
+    this._transactionRepository,
+  ) : super(SyncState()) {
+    _init();
+  }
 
-  /// Initialiser le service de synchronisation
-  Future<void> initialize() async {
+  Future<void> _init() async {
+    if (_isInitialized) return;
+    _isInitialized = true;
+
     try {
       await _syncService.initialize();
       _updateSyncStatus();
@@ -75,7 +87,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
   }
 
   /// Ajouter une transaction à la queue de synchronisation
-  Future<void> addToSyncQueue(dynamic transaction) async {
+  Future<void> addToSyncQueue(TransactionModel transaction) async {
     try {
       await _syncService.addToSyncQueue(transaction);
       _updateSyncStatus();
@@ -91,24 +103,37 @@ class SyncNotifier extends StateNotifier<SyncState> {
     try {
       state = state.copyWith(isCurrentlySyncing: true);
 
-      // Récupérer les transactions en attente
-      final pending = _syncService.getPendingTransactions();
-
-      if (pending.isEmpty) {
+      final pendingEntries = _syncService.getPendingTransactionEntries();
+      if (pendingEntries.isEmpty) {
         state = state.copyWith(isCurrentlySyncing: false);
         return true;
       }
 
-      // Envoyer au serveur (via repository)
-      // Cette partie sera implémentée dans le repository
-      // pour que nous puissions utiliser Firebase ou l'API
+      AppLogger.info('Syncing ${pendingEntries.length} transactions');
 
-      AppLogger.info('Syncing ${pending.length} transactions');
+      for (final entry in pendingEntries) {
+        try {
+          await _transactionRepository.createOfflineTransaction(
+            transaction: entry.value,
+          );
+          await _syncService.markAsSynced(entry.key);
+          AppLogger.info('Transaction synced: ${entry.key}');
+        } catch (e, stackTrace) {
+          AppLogger.error(
+            'Failed to sync pending transaction ${entry.key}',
+            e,
+            stackTrace,
+          );
+          state = state.copyWith(
+            isCurrentlySyncing: false,
+            syncError:
+                'Erreur lors de la sync de la transaction ${entry.key}',
+          );
+          return false;
+        }
+      }
 
-      // Marquer tous comme syncés (après succès)
-      await _syncService.clearSyncQueue();
       await _syncService.setLastSync(DateTime.now());
-
       _updateSyncStatus();
       state = state.copyWith(isCurrentlySyncing: false);
 
@@ -144,5 +169,6 @@ class SyncNotifier extends StateNotifier<SyncState> {
 /// Provider StateNotifier pour la synchronisation
 final syncProvider = StateNotifierProvider<SyncNotifier, SyncState>((ref) {
   final syncService = ref.watch(syncServiceProvider);
-  return SyncNotifier(syncService);
+  final transactionRepository = ref.watch(firebaseTransactionRepositoryProvider);
+  return SyncNotifier(syncService, transactionRepository);
 });

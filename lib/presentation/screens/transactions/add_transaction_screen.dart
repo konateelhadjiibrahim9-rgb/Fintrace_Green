@@ -3,6 +3,7 @@ import '../../../core/utils/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 
 import 'package:fin_trace/core/utils/app_validator.dart';
@@ -15,6 +16,7 @@ import 'package:fin_trace/data/models/mobile_money_transaction.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/providers/account_provider.dart';
 import 'package:fin_trace/presentation/providers/mobile_money_provider.dart';
+import 'package:fin_trace/presentation/providers/sync_provider.dart';
 import 'package:fin_trace/presentation/providers/transaction_provider.dart';
 import 'package:fin_trace/presentation/providers/unified_transaction_provider.dart';
 import 'package:fin_trace/data/repositories/mobile_money_account_repository.dart';
@@ -194,16 +196,49 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       } else {
         // Utiliser le repository directement pour les transactions bancaires
         final repository = ref.read(firebaseTransactionRepositoryProvider);
-        await repository.createTransaction(
+
+        final transaction = TransactionModel(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
           userId: user.uid,
           accountId: accountId,
+          toAccountId: toAccountId,
           title: _titleController.text,
           description: _descriptionController.text,
           amount: double.parse(_amountController.text),
           type: _selectedType,
           category: _selectedCategory,
-          date: _selectedDate,
+          currency: 'XOF',
+          date: Timestamp.fromDate(_selectedDate),
+          createdAt: Timestamp.now(),
         );
+
+        final connectivity = await Connectivity().checkConnectivity();
+        if (connectivity == ConnectivityResult.none) {
+          await ref.read(syncProvider.notifier).addToSyncQueue(transaction);
+          AppSnackbar.showSuccess(
+            context,
+            'Pas de connexion. Transaction mise en file d\'attente hors ligne.',
+          );
+        } else {
+          try {
+            await repository.createTransaction(
+              userId: user.uid,
+              accountId: accountId,
+              title: _titleController.text,
+              description: _descriptionController.text,
+              amount: double.parse(_amountController.text),
+              type: _selectedType,
+              category: _selectedCategory,
+              date: _selectedDate,
+            );
+          } catch (e) {
+            await ref.read(syncProvider.notifier).addToSyncQueue(transaction);
+            AppSnackbar.showSuccess(
+              context,
+              'Transaction enregistrée hors ligne et sera synchronisée dès que possible.',
+            );
+          }
+        }
       }
 
       ref.read(transactionRefreshProvider.notifier).refresh();

@@ -154,6 +154,66 @@ class TransactionModel {
     };
   }
 
+  Map<String, dynamic> toSyncJson() {
+    return {
+      'id': id,
+      'uid': uid,
+      'userId': userId,
+      'accountId': accountId,
+      'toAccountId': toAccountId,
+      'title': title,
+      'description': description,
+      'amount': amount,
+      'type': type.name,
+      'category': category,
+      'source': source,
+      'currency': currency,
+      'date': date.toDate().toIso8601String(),
+      'createdAt': createdAt.toDate().toIso8601String(),
+      'updatedAt': updatedAt?.toDate().toIso8601String(),
+      'esg': {
+        'carbonFootprint': esgCarbonFootprint,
+        'esgScore': esgScore,
+        'impact': esgImpact,
+        'category': esgCategory,
+        'factors': esgFactors,
+      },
+      'sync': {'status': syncStatus, 'lastSyncAt': syncLastSyncAt?.toDate().toIso8601String()},
+    };
+  }
+
+  factory TransactionModel.fromSyncJson(Map<String, dynamic> json) {
+    return TransactionModel(
+      id: json['id'] as String,
+      uid: json['uid'] as String? ?? json['id'] as String,
+      userId: json['userId'] as String,
+      accountId: json['accountId'] as String?,
+      toAccountId: json['toAccountId'] as String?,
+      title: json['title'] as String,
+      description: json['description'] as String,
+      amount: (json['amount'] as num).toDouble(),
+      type: TransactionType.values.byName(json['type'] as String),
+      category: json['category'] as String,
+      source: json['source'] as String?,
+      currency: json['currency'] as String? ?? 'XOF',
+      date: Timestamp.fromDate(DateTime.parse(json['date'] as String)),
+      createdAt: Timestamp.fromDate(DateTime.parse(json['createdAt'] as String)),
+      updatedAt: json['updatedAt'] != null
+          ? Timestamp.fromDate(DateTime.parse(json['updatedAt'] as String))
+          : null,
+      esgCarbonFootprint:
+          json['esg']?['carbonFootprint']?.toDouble(),
+      esgScore: json['esg']?['esgScore']?.toDouble(),
+      esgImpact: json['esg']?['impact'] as String?,
+      esgCategory: json['esg']?['category'] as String?,
+      esgFactors: json['esg']?['factors'] as Map<String, dynamic>?,
+      syncStatus: json['sync']?['status'] as String?,
+      syncLastSyncAt: json['sync']?['lastSyncAt'] != null
+          ? Timestamp.fromDate(DateTime.parse(json['sync']['lastSyncAt'] as String))
+          : null,
+    );
+  }
+
   Map<String, dynamic> toFirestore() {
     return {
       'userId': userId,

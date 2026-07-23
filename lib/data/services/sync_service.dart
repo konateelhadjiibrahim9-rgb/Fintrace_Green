@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/transaction_model.dart';
 import '../../core/utils/app_logger.dart';
@@ -18,11 +19,23 @@ class SyncService {
   SyncService._internal();
 
   /// Initialiser le service Hive
-  Future<void> initialize() async {
+  ///
+  /// If [hivePath] is provided, use pure Hive initialization for tests
+  /// and non-Flutter environments. Otherwise use Hive Flutter init.
+  Future<void> initialize({String? hivePath}) async {
     try {
-      // Initialiser Hive avec la méthode hive_flutter
-      await Hive.initFlutter();
-      _syncBox = await Hive.openBox<String>(_syncQueueBox);
+      if (hivePath != null) {
+        Hive.init(hivePath);
+      } else {
+        await Hive.initFlutter();
+      }
+
+      if (Hive.isBoxOpen(_syncQueueBox)) {
+        _syncBox = Hive.box<String>(_syncQueueBox);
+      } else {
+        _syncBox = await Hive.openBox<String>(_syncQueueBox);
+      }
+
       AppLogger.info('SyncService initialized successfully');
     } catch (e, stackTrace) {
       AppLogger.error('Failed to initialize SyncService', e, stackTrace);
@@ -33,31 +46,51 @@ class SyncService {
   Future<void> addToSyncQueue(TransactionModel transaction) async {
     try {
       final key = 'transaction_${DateTime.now().millisecondsSinceEpoch}';
-      await _syncBox.put(key, transaction.toJson().toString());
+      final payload = jsonEncode(transaction.toSyncJson());
+      await _syncBox.put(key, payload);
       AppLogger.info('Transaction added to sync queue: $key');
     } catch (e, stackTrace) {
       AppLogger.error('Failed to add transaction to sync queue', e, stackTrace);
     }
   }
 
-  /// Récupérer toutes les transactions en attente de sync
-  List<TransactionModel> getPendingTransactions() {
+  /// Récupérer les transactions en attente de sync avec leur clé Hive
+  List<MapEntry<String, TransactionModel>> getPendingTransactionEntries() {
     try {
-      final List<TransactionModel> pending = [];
+      final List<MapEntry<String, TransactionModel>> pending = [];
 
       for (final entry in _syncBox.toMap().entries) {
-        if (entry.key.toString().startsWith('transaction_')) {
-          // Parse JSON string back to TransactionModel
-          // Vous devez implémenter le parsing selon votre modèle
-          AppLogger.info('Found pending transaction: ${entry.key}');
+        if (!entry.key.toString().startsWith('transaction_')) {
+          continue;
+        }
+
+        final raw = entry.value;
+        if (raw.isNotEmpty) {
+          try {
+            final data = jsonDecode(raw) as Map<String, dynamic>;
+            final transaction = TransactionModel.fromSyncJson(data);
+            pending.add(MapEntry(entry.key.toString(), transaction));
+            AppLogger.info('Found pending transaction: ${entry.key}');
+          } catch (error, stackTrace) {
+            AppLogger.error(
+              'Failed to parse pending transaction ${entry.key}',
+              error,
+              stackTrace,
+            );
+          }
         }
       }
 
       return pending;
     } catch (e, stackTrace) {
-      AppLogger.error('Failed to get pending transactions', e, stackTrace);
+      AppLogger.error('Failed to get pending transaction entries', e, stackTrace);
       return [];
     }
+  }
+
+  /// Récupérer toutes les transactions en attente de sync
+  List<TransactionModel> getPendingTransactions() {
+    return getPendingTransactionEntries().map((entry) => entry.value).toList();
   }
 
   /// Marquer une transaction comme syncée et la supprimer de la queue

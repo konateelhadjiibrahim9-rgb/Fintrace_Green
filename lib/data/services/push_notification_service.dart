@@ -60,7 +60,7 @@ class PushNotificationService {
       } else if (settings.authorizationStatus == AuthorizationStatus.provisional) {
         AppLogger.info('⚠️ Permission notification provisoire');
       } else {
-        AppLogger.warn('❌ Permission notification refusée');
+        AppLogger.warning('❌ Permission notification refusée');
       }
     } catch (e) {
       AppLogger.error('❌ Erreur demande permission: $e');

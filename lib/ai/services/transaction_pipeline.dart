@@ -170,14 +170,14 @@ class TransactionPipeline {
     final requiredFields = ['id', 'amount', 'category'];
     for (final field in requiredFields) {
       if (!transaction.containsKey(field)) {
-        AppLogger.warn('⚠️ Champ manquant: $field');
+        AppLogger.warning('⚠️ Champ manquant: $field');
         return false;
       }
     }
 
     final amount = transaction['amount'];
     if (amount == null || (amount is num && amount <= 0)) {
-      AppLogger.warn('⚠️ Montant invalide: $amount');
+      AppLogger.warning('⚠️ Montant invalide: $amount');
       return false;
     }
 

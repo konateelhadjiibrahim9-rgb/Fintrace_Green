@@ -70,6 +70,24 @@ class FirebaseTransactionRepository {
     }
   }
 
+  /// Reprendre une transaction hors ligne et la créer dans Firestore
+  Future<TransactionModel> createOfflineTransaction({
+    required TransactionModel transaction,
+  }) async {
+    return await createTransaction(
+      userId: transaction.userId,
+      accountId: transaction.accountId ?? '',
+      toAccountId: transaction.toAccountId,
+      title: transaction.title,
+      description: transaction.description,
+      amount: transaction.amount,
+      type: transaction.type,
+      category: transaction.category,
+      source: transaction.source,
+      date: transaction.date.toDate(),
+    );
+  }
+
   // Obtenir les transactions de l'utilisateur
   Future<List<TransactionModel>> getTransactions({
     required String userId,

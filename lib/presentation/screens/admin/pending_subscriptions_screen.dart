@@ -4,7 +4,7 @@ import 'package:fin_trace/data/models/subscription_model.dart';
 import 'package:fin_trace/data/services/manual_payment_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import '../../core/constants/app_colors.dart';
+import '../../../core/constants/app_colors.dart';
 
 /// Écran Admin pour valider les souscriptions en attente
 class PendingSubscriptionsScreen extends ConsumerStatefulWidget {

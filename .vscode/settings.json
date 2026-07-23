@@ -1,3 +1,66 @@
 {
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "mcpServers": {
+        "chrome-devtools": {
+            "args": [
+                "-y",
+                "chrome-devtools-mcp@latest"
+            ],
+            "command": "npx",
+            "disabled": false
+        },
+        "docker": {
+            "args": [
+                "run",
+                "-i",
+                "--rm",
+                "-v",
+                "/home/konate/.docker/desktop/docker.sock:/var/run/docker.sock",
+                "mcp/docker"
+            ],
+            "command": "docker",
+            "disabled": false
+        },
+        "filesystem": {
+            "args": [
+                "/home/konate/mcp-servers/servers/src/filesystem/dist/index.js",
+                "/home/konate/development/Fintrace_Green",
+                "/home/konate/.codeium/windsurf"
+            ],
+            "command": "node"
+        },
+        "firebase": {
+            "args": [
+                "-y",
+                "firebase-mcp"
+            ],
+            "command": "npx"
+        },
+        "git": {
+            "command": "mcp-server-git"
+        },
+        "github": {
+            "args": [
+                "-y",
+                "@modelcontextprotocol/server-github"
+            ],
+            "command": "npx",
+            "env": {
+                "GITHUB_PERSONAL_ACCESS_TOKEN": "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"
+            }
+        },
+        "memory": {
+            "args": [
+                "/home/konate/mcp-servers/servers/src/memory/dist/index.js"
+            ],
+            "command": "node"
+        },
+        "playwright": {
+            "args": [
+                "-y",
+                "@playwright/mcp"
+            ],
+            "command": "npx"
+        }
+    }
 }

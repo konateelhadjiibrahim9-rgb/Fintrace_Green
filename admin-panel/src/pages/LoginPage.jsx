@@ -44,7 +44,14 @@ export default function LoginPage() {
         </div>
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="bg-dark-900 border border-dark-700 rounded-2xl p-8 shadow-2xl">
+        <form
+          onSubmit={handleSubmit}
+          autoComplete="off"
+          className="bg-dark-900 border border-dark-700 rounded-2xl p-8 shadow-2xl"
+        >
+          {/* Prevent browser autofill with hidden dummy fields */}
+          <input type="text" name="fake-username" autoComplete="off" className="hidden" tabIndex={-1} />
+          <input type="password" name="fake-password" autoComplete="off" className="hidden" tabIndex={-1} />
           <h2 className="text-xl font-semibold text-white mb-6">Connexion</h2>
 
           {error && (

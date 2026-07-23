@@ -17,6 +17,10 @@ export default defineConfig({
     }
   ],
   build: {
+    target: 'es2020',
+    minify: 'esbuild',
+    cssCodeSplit: true,
+    brotliSize: true,
     chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {

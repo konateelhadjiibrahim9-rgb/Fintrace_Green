@@ -11,6 +11,7 @@ async function authenticateUser(req, res, next) {
     }
 
     const token = authHeader.split(' ')[1];
+    logger.info(`[authenticateUser] Token reçu: ${token.substring(0, 20)}...`);
 
     // Try JWT first (for legacy admin tokens), then Firebase token (for Firebase Auth)
     try {
@@ -30,9 +31,11 @@ async function authenticateUser(req, res, next) {
     }
 
     // Verify Firebase Auth token
+    logger.info(`[authenticateUser] Tentative vérification Firebase token...`);
     const decodedFirebase = await getAuth().verifyIdToken(token);
     const uid = decodedFirebase.uid;
     const email = decodedFirebase.email;
+    logger.info(`[authenticateUser] Firebase token validé - UID: ${uid}, email: ${email}`);
 
     // Fetch user role from Firestore to determine if admin
     let role = 'user';
@@ -62,8 +65,10 @@ async function authenticateUser(req, res, next) {
     logger.info(`[authenticateUser] Firebase token validé - UID: ${uid}, role: ${role}, isAdmin: ${isAdmin}`);
     next();
   } catch (error) {
+    console.error('ERREUR DANS AUTHENTICATE USER:', error);
+    console.error('Stack trace:', error.stack);
+    logger.error('Authentication failed:', error.message);
     if (error instanceof AppError) return next(error);
-    logger.warn('Authentication failed:', error.message);
     next(new AppError('Token invalide ou expiré', 401, 'INVALID_TOKEN'));
   }
 }

@@ -8,6 +8,7 @@ import 'package:fin_trace/presentation/providers/budget_provider.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/providers/currency_conversion_provider.dart';
 import 'package:fin_trace/presentation/providers/user_preferences_provider.dart';
+import 'package:fin_trace/presentation/widgets/main_layout.dart';
 
 class BudgetScreen extends ConsumerStatefulWidget {
   const BudgetScreen({super.key});
@@ -126,10 +127,23 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(firebaseAuthProvider);
 
-    return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: _buildModernAppBar(),
-      body: authState.when(
+    return MainLayout(
+      title: 'Budget',
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'budget_fab',
+        onPressed: () {
+          final user = ref.read(firebaseAuthProvider).valueOrNull;
+          if (user != null) {
+            _showAddBudgetDialog(user.uid);
+          }
+        },
+        icon: const Icon(Icons.add),
+        label: const Text('Nouveau'),
+        backgroundColor: AppColors.primaryColor,
+        foregroundColor: Colors.white,
+      ),
+      selectedIndex: 2,
+      child: authState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, st) => Center(child: Text('Erreur: $error')),
         data: (user) {
@@ -184,116 +198,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'budget_fab',
-        onPressed: () {
-          final user = ref.read(firebaseAuthProvider).valueOrNull;
-          if (user != null) {
-            _showAddBudgetDialog(user.uid);
-          }
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Nouveau'),
-        backgroundColor: AppColors.primaryColor,
-        foregroundColor: Colors.white,
-        elevation: 4,
-      ),
-    );
-  }
-
-  PreferredSizeWidget _buildModernAppBar() {
-    return AppBar(
-      elevation: 0,
-      backgroundColor: Colors.transparent,
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primaryColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              Icons.account_balance_wallet,
-              color: AppColors.primaryColor,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Budgets',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[800],
-                ),
-              ),
-              Text(
-                'Gérez vos limites',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, color: Colors.grey[600]),
-          onSelected: (value) {
-            final user = ref.read(firebaseAuthProvider).valueOrNull;
-            if (user == null) return;
-
-            switch (value) {
-              case 'add_budget':
-                _showAddBudgetDialog(user.uid);
-                break;
-              case 'refresh':
-                ref.invalidate(budgetsWithProgressProvider(user.uid));
-                break;
-              case 'clear_all':
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Fonctionnalité bientôt disponible')),
-                );
-                break;
-            }
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'add_budget',
-              child: Row(
-                children: [
-                  Icon(Icons.add),
-                  SizedBox(width: 8),
-                  Text('Ajouter un budget'),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'refresh',
-              child: Row(
-                children: [
-                  Icon(Icons.refresh),
-                  SizedBox(width: 8),
-                  Text('Actualiser'),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'clear_all',
-              child: Row(
-                children: [
-                  Icon(Icons.delete_outline, color: Colors.red),
-                  SizedBox(width: 8),
-                  Text('Tout effacer', style: TextStyle(color: Colors.red)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 

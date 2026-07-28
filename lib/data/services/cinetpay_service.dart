@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:cinetpay/cinetpay.dart';
+// import 'package:cinetpay/cinetpay.dart'; // Temporairement désactivé
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/utils/app_logger.dart';
 import '../models/subscription_model.dart';
@@ -116,21 +116,18 @@ class CinetPayService {
       };
 
       // Lancer le checkout CinetPay
-      final result = await CinetPayCheckout(
-        title: 'FinTrace Green',
-        config: paymentData,
-        waitingTime: 30,
-      ).pay();
+      // Temporairement désactivé - package cinetpay non disponible
+      // final result = await CinetPayCheckout(
+      //   title: 'FinTrace Green',
+      //   config: paymentData,
+      //   waitingTime: 30,
+      // ).pay();
 
-      if (result['status'] == 'ACCEPTED') {
-        AppLogger.info('✅ CinetPay: Paiement accepté');
-        await _updateTransactionStatus(transactionId, 'completed');
-        return true;
-      } else {
-        AppLogger.error('❌ CinetPay: Paiement refusé - ${result['status']}');
-        await _updateTransactionStatus(transactionId, 'failed');
-        return false;
-      }
+      AppLogger.warning('⚠️ CinetPay: Checkout désactivé temporairement');
+      await _updateTransactionStatus(transactionId, 'pending');
+      
+      // Retourner false pour indiquer que le paiement n'est pas traité
+      return false;
     } catch (e) {
       AppLogger.error('❌ CinetPay: Erreur checkout - $e');
       await _updateTransactionStatus(transactionId, 'error');

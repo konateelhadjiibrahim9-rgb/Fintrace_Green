@@ -23,6 +23,7 @@ import 'package:fin_trace/presentation/screens/partners/partners_screen.dart';
 import 'package:fin_trace/presentation/screens/mobile_money/mobile_money_management_screen.dart';
 import 'package:fin_trace/presentation/screens/payment_methods/payment_methods_screen.dart';
 import 'package:fin_trace/presentation/screens/esg/carbon_dashboard_screen.dart';
+import 'package:fin_trace/presentation/widgets/main_layout.dart';
 
 /// Profile Screen V3 - Modern design with ESG integration
 class ProfileScreenV3 extends ConsumerStatefulWidget {
@@ -42,9 +43,10 @@ class _ProfileScreenV3State extends ConsumerState<ProfileScreenV3> {
     final isPremium = ref.watch(isPremiumUserProvider);
     final esgState = ref.watch(esgProvider);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: authState.when(
+    return MainLayout(
+      title: 'Profil',
+      selectedIndex: 4,
+      child: authState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, st) => Center(child: Text('Erreur: $error')),
         data: (user) {

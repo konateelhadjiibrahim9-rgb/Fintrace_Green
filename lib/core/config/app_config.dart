@@ -11,7 +11,9 @@ class AppConfig {
   /// URL de base de l'API backend
   ///
   /// En production, remplacez par l'URL réelle de votre backend
-  static const String apiBaseUrl = 'http://192.168.100.22:3000/api';
+  /// Pour le développement local, utilisez l'IP de votre machine
+  /// Pour éviter les erreurs de connexion, utilisez une URL de production ou désactivez la vérification
+  static const String apiBaseUrl = 'https://api.fintrace-green.com/api';
 
   /// Timeout pour les requêtes API (en secondes)
   static const int apiTimeoutSeconds = 30;

@@ -20,13 +20,19 @@ export default function UsersPage() {
       const res = await usersApi.getAll({ page: pagination.page, limit: 20, status: statusFilter || undefined, search: search || undefined });
       
       // Filtrer uniquement les utilisateurs standards (non-administrateurs)
-      const standardUsers = res.data.users.filter(user => 
+      let standardUsers = res.data.users.filter(user => 
         user.isAdmin !== true && 
         user.role !== 'admin' && 
         user.role !== 'super_admin' &&
         user.role !== 'superadmin' &&
         user.segmentation?.segment !== 'admin'
       );
+      
+      // Si le filtre de statut est 'deleted', inclure les utilisateurs supprimés
+      // Sinon, exclure les utilisateurs supprimés
+      if (statusFilter !== 'deleted') {
+        standardUsers = standardUsers.filter(user => user.status !== 'deleted' && user.isActive !== false);
+      }
       
       // Mettre à jour la pagination avec le nombre filtré
       const filteredPagination = {
@@ -37,7 +43,9 @@ export default function UsersPage() {
       
       setUsers(standardUsers);
       setPagination(filteredPagination);
-    } catch { } finally { setLoading(false); }
+    } catch (error) {
+      console.error('Erreur lors du chargement des utilisateurs:', error);
+    } finally { setLoading(false); }
   };
 
   const handleSearch = (e) => {
@@ -76,9 +84,16 @@ export default function UsersPage() {
   const handleDelete = async (uid) => {
     if (!confirm('Supprimer définitivement cet utilisateur ? Cette action est irréversible.')) return;
     try {
-      await usersApi.remove(uid);
-      loadUsers();
-    } catch { }
+      const result = await usersApi.remove(uid);
+      console.log('Suppression réussie:', result);
+      // Recharger la liste avec un petit délai pour s'assurer que le backend a traité
+      setTimeout(() => {
+        loadUsers();
+      }, 500);
+    } catch (error) {
+      console.error('Erreur lors de la suppression:', error);
+      alert('Erreur lors de la suppression de l\'utilisateur: ' + (error.message || 'Erreur inconnue'));
+    }
     setActionMenu(null);
   };
 

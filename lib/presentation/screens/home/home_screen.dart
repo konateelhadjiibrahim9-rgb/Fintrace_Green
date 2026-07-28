@@ -17,6 +17,7 @@ import 'package:fin_trace/presentation/screens/transactions/transactions_screen.
 import 'package:fin_trace/presentation/screens/budget/budget_screen.dart';
 import 'package:fin_trace/presentation/screens/profile/profile_screen_v3.dart';
 import 'package:fin_trace/presentation/screens/premium/premium_screen.dart';
+import 'package:fin_trace/presentation/widgets/main_layout.dart';
 import 'package:fin_trace/data/models/transaction_model.dart';
 import 'package:fin_trace/data/services/transaction_account_migration_service.dart';
 import 'package:fin_trace/data/models/mobile_money_provider.dart';
@@ -153,13 +154,69 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.grey50,
-      appBar: _buildModernAppBar(),
-      body: _buildCurrentTab(),
+    return MainLayout(
+      title: 'Accueil',
+      actions: [
+        Consumer(
+          builder: (context, ref, child) {
+            final isPremium = ref.watch(sub.isPremiumUserProvider);
+            return IconButton(
+              onPressed: () {
+                if (!isPremium) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const PremiumScreen(),
+                    ),
+                  );
+                }
+              },
+              icon: Icon(
+                isPremium ? Icons.diamond : Icons.diamond_outlined,
+                color: isPremium ? AppColors.accentColor : AppColors.grey400,
+              ),
+              tooltip: isPremium ? 'Premium' : 'Devenir Premium',
+            );
+          },
+        ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: AppColors.grey500),
+          onSelected: (value) {
+            switch (value) {
+              case 'logout':
+                _showLogoutDialog();
+                break;
+              case 'settings':
+                context.push('/settings/advanced');
+                break;
+            }
+          },
+          itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: 'settings',
+              child: Row(
+                children: [
+                  Icon(Icons.settings),
+                  SizedBox(width: 8),
+                  Text('Paramètres'),
+                ],
+              ),
+            ),
+            const PopupMenuItem(
+              value: 'logout',
+              child: Row(
+                children: [
+                  Icon(Icons.logout, color: Colors.red),
+                  SizedBox(width: 8),
+                  Text('Déconnexion', style: TextStyle(color: Colors.red)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
       floatingActionButton: _buildContextualFAB(),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: _buildModernBottomNav(),
+      selectedIndex: 0,
+      child: _buildCurrentTab(),
     );
   }
 
@@ -185,6 +242,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       elevation: 0,
       backgroundColor: AppColors.white,
       surfaceTintColor: Colors.transparent,
+      automaticallyImplyLeading: false,
       title: Row(
         children: [
           Image.asset(
@@ -340,7 +398,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           child: _buildRecentTransactionsSection(transactionsAsync),
         ),
 
-        const SliverToBoxAdapter(child: SizedBox(height: 100)),
+        const SliverToBoxAdapter(child: SizedBox(height: 120)),
       ],
     );
   }
@@ -1075,70 +1133,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Index 4 = Profil
     // → Pas de FAB sur ces écrans (null = caché)
     return null;
-  }
-
-  Widget _buildModernBottomNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.grey300.withValues(alpha: 0.4),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) {
-          final routes = ['/home', '/home/transactions', '/home/budget', '/home/analytics', '/home/profile'];
-          context.go(routes[index]);
-          _fabController.reset();
-          _fabController.forward();
-        },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        selectedItemColor: AppColors.primaryColor,
-        unselectedItemColor: AppColors.grey400,
-        selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 12,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w400,
-          fontSize: 11,
-        ),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Accueil',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.swap_horiz_outlined),
-            activeIcon: Icon(Icons.swap_horiz),
-            label: 'Transactions',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.pie_chart_outline),
-            activeIcon: Icon(Icons.pie_chart),
-            label: 'Budget',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.psychology_outlined),
-            activeIcon: Icon(Icons.psychology),
-            label: 'Analyses IA',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'Profil',
-          ),
-        ],
-      ),
-    );
   }
 
   void _navigateToAddTransaction() {

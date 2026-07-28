@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 import 'package:fin_trace/data/models/ai_insight_model.dart';
 import 'package:fin_trace/presentation/providers/ai_provider.dart';
+import 'package:fin_trace/presentation/widgets/main_layout.dart';
 import 'package:intl/intl.dart';
 
 class AIAnalyticsScreen extends ConsumerStatefulWidget {
@@ -30,39 +31,38 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.psychology, size: 24),
-            SizedBox(width: 8),
-            Text('Analyses IA'),
-          ],
-        ),
-        backgroundColor: AppColors.primaryColor,
-        foregroundColor: Colors.white,
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          isScrollable: true,
-          tabs: const [
-            Tab(text: 'Insights'),
-            Tab(text: 'Prédictions'),
-            Tab(text: 'Tendances'),
-            Tab(text: 'Conseils'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
+    return MainLayout(
+      title: 'Analyses IA',
+      selectedIndex: 3,
+      child: Column(
         children: [
-          _buildInsightsTab(),
-          _buildPredictionsTab(),
-          _buildPatternsTab(),
-          _buildRecommendationsTab(),
+          Container(
+            color: AppColors.primaryColor,
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: Colors.white,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              isScrollable: true,
+              tabs: const [
+                Tab(text: 'Insights'),
+                Tab(text: 'Prédictions'),
+                Tab(text: 'Tendances'),
+                Tab(text: 'Conseils'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildInsightsTab(),
+                _buildPredictionsTab(),
+                _buildPatternsTab(),
+                _buildRecommendationsTab(),
+              ],
+            ),
+          ),
         ],
       ),
     );

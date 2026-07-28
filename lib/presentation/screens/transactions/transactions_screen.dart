@@ -12,6 +12,7 @@ import 'package:fin_trace/presentation/screens/transactions/add_transaction_scre
 import 'package:fin_trace/presentation/screens/transactions/transaction_filter_screen.dart';
 import 'package:fin_trace/presentation/widgets/transaction_filter_widget.dart';
 import 'package:fin_trace/presentation/widgets/status_widgets.dart';
+import 'package:fin_trace/presentation/widgets/main_layout.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
 
 class TransactionsScreen extends ConsumerStatefulWidget {
@@ -81,26 +82,6 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     );
   }
 
-  void _showExportOptions() {
-    final filteredTransactionsAsync = ref.read(
-      filteredTransactionsProvider(_currentFilter),
-    );
-
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => ExportActionsBottomSheet(
-        userEmail:
-            ref.read(firebaseAuthProvider).value?.email ??
-            'utilisateur@fintrace.app',
-        transactions: filteredTransactionsAsync.maybeWhen(
-          data: (transactions) => transactions,
-          orElse: () => <TransactionModel>[],
-        ),
-        month: DateFormat('yyyy-MM').format(DateTime.now()),
-      ),
-    );
-  }
-
   void _resetFilters() {
     setState(() {
       _currentFilter = TransactionFilter();
@@ -114,10 +95,18 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       filteredTransactionsProvider(_currentFilter),
     );
 
-    return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: _buildModernAppBar(),
-      body: Column(
+    return MainLayout(
+      title: 'Transactions',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.filter_list),
+          onPressed: _openFilterScreen,
+          tooltip: 'Filtrer',
+        ),
+      ],
+      floatingActionButton: _buildModernFAB(),
+      selectedIndex: 1,
+      child: Column(
         children: [
           // Afficher les filtres appliqués
           if (!_currentFilter.isEmpty)
@@ -245,83 +234,6 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ),
         ],
       ),
-      floatingActionButton: _buildModernFAB(),
-    );
-  }
-
-  PreferredSizeWidget _buildModernAppBar() {
-    return AppBar(
-      elevation: 0,
-      backgroundColor: Colors.transparent,
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primaryColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              Icons.receipt_long,
-              color: AppColors.primaryColor,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Transactions',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[800],
-                ),
-              ),
-              Text(
-                'Suivez vos mouvements',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        // Bouton export
-        IconButton(
-          onPressed: _showExportOptions,
-          icon: const Icon(Icons.download),
-          color: Colors.grey[600],
-          tooltip: 'Exporter les transactions',
-        ),
-        // Bouton filtres
-        IconButton(
-          onPressed: _openFilterScreen,
-          icon: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(Icons.filter_list, color: Colors.grey[600]),
-              if (!_currentFilter.isEmpty)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: AppColors.secondaryColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          tooltip: 'Filtres avancés',
-        ),
-        const SizedBox(width: 8),
-      ],
     );
   }
 
@@ -489,30 +401,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             style: TextStyle(color: Colors.grey[600]),
           ),
           const SizedBox(height: 32),
-          if (_currentFilter.isEmpty)
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => const AddTransactionScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Nouvelle transaction'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            )
-          else
+          if (!_currentFilter.isEmpty)
             OutlinedButton.icon(
               onPressed: _resetFilters,
               icon: const Icon(Icons.clear),

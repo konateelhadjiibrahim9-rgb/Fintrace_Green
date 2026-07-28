@@ -169,10 +169,10 @@ class FCMService {
   async updateFCMToken(userId, fcmToken) {
     try {
       const db = getDb();
-      await db.collection('users').doc(userId).update({
+      await db.collection('users').doc(userId).set({
         fcmToken,
         fcmTokenUpdatedAt: new Date(),
-      });
+      }, { merge: true });
       logger.info(`✅ Updated FCM token for user ${userId}`);
       return true;
     } catch (error) {

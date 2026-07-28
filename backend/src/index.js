@@ -32,8 +32,8 @@ const completeVerificationRoutes = require('./routes/complete-verification.route
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Trust proxy for Render/Cloudflare
-app.set('trust proxy', true);
+// Trust proxy for Render/Cloudflare (trust 1 proxy hop)
+app.set('trust proxy', 1);
 
 // Initialize Firebase Admin SDK
 initializeFirebase();

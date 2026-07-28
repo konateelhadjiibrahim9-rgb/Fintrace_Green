@@ -79,7 +79,13 @@ class UsersController {
           error: 'Erreur lors de la mise à jour du FCM token' 
         });
       }
-    } catch (error) { next(error); }
+    } catch (error) {
+      console.error('ERREUR SUR /api/users/fcm-token:', error);
+      console.error('Stack trace:', error.stack);
+      console.error('req.user:', req.user);
+      console.error('req.body:', req.body);
+      next(error);
+    }
   }
 }
 

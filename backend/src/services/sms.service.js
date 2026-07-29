@@ -177,7 +177,13 @@ class SMSService {
         to: this.maskPhoneNumber(normalizedNumber),
       };
     } catch (error) {
-      logger.error('Erreur envoi SMS OTP:', error.message);
+      logger.error('Erreur envoi SMS OTP details:', {
+        message: error.message,
+        code: error.code,
+        response: error.response?.data || error.response,
+        status: error.response?.status,
+        stack: error.stack
+      });
       
       if (error instanceof AppError) {
         throw error;

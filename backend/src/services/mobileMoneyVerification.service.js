@@ -68,9 +68,13 @@ class MobileMoneyVerificationService {
 
       if (!smsResult.success) {
         logger.error('Failed to send verification SMS', { error: smsResult.error });
-        // En mode développement, on retourne quand même la session pour les tests
-        if (process.env.NODE_ENV !== 'development') {
+        // En mode développement ou si SMS non configuré, on retourne quand même la session pour les tests
+        if (process.env.NODE_ENV !== 'development' && smsResult.provider !== 'mock') {
           throw new Error('Failed to send verification SMS');
+        }
+        // Si mode mock, logger le code pour les tests
+        if (smsResult.provider === 'mock') {
+          logger.info(`[SMS MOCK] Code OTP pour ${this.maskPhoneNumber(phoneNumber)}: ${otp}`);
         }
       }
 

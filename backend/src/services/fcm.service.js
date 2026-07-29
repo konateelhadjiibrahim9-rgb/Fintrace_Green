@@ -169,13 +169,22 @@ class FCMService {
   async updateFCMToken(userId, fcmToken) {
     try {
       const db = getDb();
+      console.log(`[FCM Service] Attempting to update FCM token for user ${userId}`);
+      console.log(`[FCM Service] FCM token: ${fcmToken.substring(0, 20)}...`);
+      console.log(`[FCM Service] DB instance:`, db ? 'initialized' : 'null');
+      
       await db.collection('users').doc(userId).set({
         fcmToken,
         fcmTokenUpdatedAt: new Date(),
       }, { merge: true });
+      
       logger.info(`✅ Updated FCM token for user ${userId}`);
       return true;
     } catch (error) {
+      console.error(`[FCM Service] ERREUR updating FCM token for user ${userId}:`, error);
+      console.error(`[FCM Service] Error code:`, error.code);
+      console.error(`[FCM Service] Error message:`, error.message);
+      console.error(`[FCM Service] Stack trace:`, error.stack);
       logger.error(`❌ Error updating FCM token for user ${userId}:`, error.message);
       return false;
     }

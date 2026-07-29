@@ -272,12 +272,9 @@ class MobileMoneyVerificationService {
         wave: 'Wave',
       };
 
-      const message = `FinTrace Green - Code de vérification pour votre compte ${providerNames[provider] || 'Mobile Money'}: ${otp}. Valide pendant 10 minutes. Ne partagez ce code avec personne.`;
+      const fullName = providerNames[provider] || 'Mobile Money';
 
-      return await smsService.sendSMS({
-        to: phoneNumber,
-        message,
-      });
+      return await smsService.sendOTPSMS(phoneNumber, otp, fullName);
     } catch (error) {
       logger.error('Error sending verification SMS', error);
       throw error;

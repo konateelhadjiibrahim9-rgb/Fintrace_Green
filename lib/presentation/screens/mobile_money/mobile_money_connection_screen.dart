@@ -93,7 +93,7 @@ class _MobileMoneyConnectionScreenState
     // Obtenir le token Firebase pour l'authentification
     final authState = ref.read(firebaseAuthProvider);
     final idToken = await authState.maybeWhen(
-      authenticated: (user) async => await user.getIdToken(),
+      data: (user) async => user != null ? await user.getIdToken() : null,
       orElse: () => null,
     );
     
@@ -149,9 +149,9 @@ class _MobileMoneyConnectionScreenState
     );
     
     // Obtenir le token Firebase pour l'authentification
-    final authState = ref.read(firebaseAuthProvider);
-    final idToken = await authState.maybeWhen(
-      authenticated: (user) async => await user.getIdToken(),
+    final firebaseAuth = ref.read(firebaseAuthProvider);
+    final idToken = await firebaseAuth.maybeWhen(
+      data: (user) async => user != null ? await user.getIdToken() : null,
       orElse: () => null,
     );
     
@@ -237,9 +237,9 @@ class _MobileMoneyConnectionScreenState
     );
     
     // Obtenir le token Firebase pour l'authentification
-    final authState = ref.read(firebaseAuthProvider);
-    final idToken = await authState.maybeWhen(
-      authenticated: (user) async => await user.getIdToken(),
+    final firebaseAuth = ref.read(firebaseAuthProvider);
+    final idToken = await firebaseAuth.maybeWhen(
+      data: (user) async => user != null ? await user.getIdToken() : null,
       orElse: () => null,
     );
     

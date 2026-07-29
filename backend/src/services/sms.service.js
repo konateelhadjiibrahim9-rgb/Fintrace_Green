@@ -177,7 +177,7 @@ class SMSService {
         to: this.maskPhoneNumber(normalizedNumber),
       };
     } catch (error) {
-      logger.error('Erreur envoi SMS OTP:', error);
+      logger.error('Erreur envoi SMS OTP:', error.message);
       
       if (error instanceof AppError) {
         throw error;
@@ -302,8 +302,13 @@ Si vous n'avez pas demandé ce code, ignorez ce message.
       cleaned = '+' + cleaned.substring(2);
     }
     
+    // Si le numéro commence par 0 mais pas par +, ajouter l'indicatif pays par défaut
+    if (!cleaned.startsWith('+') && cleaned.startsWith('0')) {
+      const defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || '225'; // Côte d'Ivoire par défaut
+      cleaned = '+' + defaultCountryCode + cleaned;
+    }
     // Si le numéro ne commence pas par +, ajouter +
-    if (!cleaned.startsWith('+')) {
+    else if (!cleaned.startsWith('+')) {
       cleaned = '+' + cleaned;
     }
     
@@ -373,7 +378,7 @@ Si vous n'avez pas demandé ce code, ignorez ce message.
         status: 'active',
       };
     } catch (error) {
-      logger.error('Erreur récupération info compte SMS:', error);
+      logger.error('Erreur récupération info compte SMS:', error.message);
       return {
         provider: this.provider?.name,
         status: 'error',

@@ -225,23 +225,24 @@ class SMSService {
    * Envoie SMS via Africa's Talking
    */
   async sendAfricasTalkingSMS(to, message) {
-    // Formatage robuste du numéro pour Africa's Talking
+    // Formatage pour Africa's Talking - exige le 0 après l'indicatif pour la Côte d'Ivoire
     let formattedPhone = to.trim();
     
     // Nettoyage des caractères non numériques sauf le +
     formattedPhone = formattedPhone.replace(/[^\d+]/g, '');
     
-    // Formatage spécifique pour la Côte d'Ivoire
-    if (formattedPhone.startsWith('0') && formattedPhone.length === 10) {
-      // 0171597355 -> +225171597355
-      formattedPhone = '+225' + formattedPhone.substring(1);
-    } else if (formattedPhone.startsWith('+2250') && formattedPhone.length === 13) {
-      // +2250171597355 -> +225171597355 (retirer le 0 après l'indicatif)
-      formattedPhone = '+225' + formattedPhone.substring(5);
-    } else if (!formattedPhone.startsWith('+')) {
-      // Ajouter l'indicatif par défaut si pas de +
-      const defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || '225';
-      formattedPhone = '+' + defaultCountryCode + formattedPhone;
+    // Formatage spécifique pour la Côte d'Ivoire : +2250 + numéro (12 caractères)
+    if (!formattedPhone.startsWith('+')) {
+      if (formattedPhone.startsWith('0')) {
+        // 0171597355 -> +2250171597355
+        formattedPhone = '+225' + formattedPhone;
+      } else {
+        // 71597355 -> +225071597355
+        formattedPhone = '+2250' + formattedPhone;
+      }
+    } else if (formattedPhone.startsWith('+225') && !formattedPhone.startsWith('+2250')) {
+      // +225171597355 -> +2250171597355 (ajouter le 0 après l'indicatif)
+      formattedPhone = '+2250' + formattedPhone.substring(4);
     }
     
     const sms = this.provider.client.SMS;

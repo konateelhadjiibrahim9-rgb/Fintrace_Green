@@ -302,10 +302,10 @@ Si vous n'avez pas demandé ce code, ignorez ce message.
       cleaned = '+' + cleaned.substring(2);
     }
     
-    // Si le numéro commence par 0 mais pas par +, ajouter l'indicatif pays par défaut
+    // Si le numéro commence par 0 mais pas par +, ajouter l'indicatif pays par défaut SANS le 0
     if (!cleaned.startsWith('+') && cleaned.startsWith('0')) {
       const defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || '225'; // Côte d'Ivoire par défaut
-      cleaned = '+' + defaultCountryCode + cleaned;
+      cleaned = '+' + defaultCountryCode + cleaned.substring(1); // Retire le 0 initial
     }
     // Si le numéro ne commence pas par +, ajouter +
     else if (!cleaned.startsWith('+')) {

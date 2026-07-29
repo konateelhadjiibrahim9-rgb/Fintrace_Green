@@ -16,8 +16,17 @@ class MobileMoneyVerificationController {
     try {
       const { userId, phoneNumber, provider, accountData } = req.body;
 
+      logger.info('sendOTP request received', {
+        userId,
+        phoneNumber: phoneNumber ? phoneNumber.replace(/\d(?=\d{4})/g, '*') : null,
+        provider,
+        accountData,
+        reqUser: req.user,
+      });
+
       // Validation
       if (!userId || !phoneNumber || !provider) {
+        logger.error('Missing required fields', { userId, phoneNumber, provider });
         throw new AppError(
           'userId, phoneNumber et provider sont requis',
           400,
@@ -28,6 +37,7 @@ class MobileMoneyVerificationController {
       // Validation du provider
       const validProviders = ['orangeMoney', 'mtnMobileMoney', 'moovMoney', 'wave'];
       if (!validProviders.includes(provider)) {
+        logger.error('Invalid provider', { provider, validProviders });
         throw new AppError(
           'Provider invalide. Valeurs acceptées: ' + validProviders.join(', '),
           400,
@@ -42,6 +52,8 @@ class MobileMoneyVerificationController {
         accountData,
       });
 
+      logger.info('sendOTP success', { sessionId: result.sessionId });
+
       res.status(200).json({
         success: true,
         message: result.message,
@@ -54,7 +66,12 @@ class MobileMoneyVerificationController {
         },
       });
     } catch (error) {
-      logger.error('Error in sendOTP controller', error);
+      logger.error('Error in sendOTP controller', {
+        error: error.message,
+        stack: error.stack,
+        code: error.code,
+        statusCode: error.statusCode,
+      });
       next(error);
     }
   }

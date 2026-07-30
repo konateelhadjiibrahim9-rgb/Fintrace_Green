@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const aiController = require('../controllers/ai.controller');
-const { authenticate } = require('../middleware/auth.middleware');
+const { authenticate } = require('../middleware/auth');
 const multer = require('multer');
 
 // Configuration de multer pour l'upload d'images

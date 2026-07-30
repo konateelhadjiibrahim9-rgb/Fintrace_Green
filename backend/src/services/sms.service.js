@@ -72,6 +72,7 @@ class SMSService {
     const credentials = {
       apiKey: process.env.AFRICASTALKING_API_KEY,
       username: process.env.AFRICASTALKING_USERNAME,
+      env: 'production', // Force l'environnement de production
     };
 
     if (!credentials.apiKey || !credentials.username) {

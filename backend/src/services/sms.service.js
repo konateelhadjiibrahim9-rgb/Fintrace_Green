@@ -70,8 +70,8 @@ class SMSService {
     const AfricasTalking = require('africastalking');
     
     const credentials = {
-      apiKey: process.env.AT_API_KEY,
-      username: process.env.AT_USERNAME,
+      apiKey: process.env.AFRICASTALKING_API_KEY,
+      username: process.env.AFRICASTALKING_USERNAME,
     };
 
     if (!credentials.apiKey || !credentials.username) {
@@ -83,7 +83,7 @@ class SMSService {
     this.provider = {
       name: 'africastalking',
       client,
-      from: process.env.AT_SENDER_ID || 'FinTrace',
+      from: process.env.AFRICASTALKING_SENDER_ID || 'FinTrace',
     };
   }
 

@@ -105,7 +105,7 @@ class AIController {
   /**
    * Validation middleware pour analyse ESG
    */
-  static validateESGAnalysis() {
+  validateESGAnalysis() {
     return [
       body('transactions').isArray().withMessage('Transactions doit être un tableau'),
       body('userProfile').isObject().withMessage('UserProfile doit être un objet'),
@@ -115,7 +115,7 @@ class AIController {
   /**
    * Validation middleware pour analyse budgétaire
    */
-  static validateBudgetAnalysis() {
+  validateBudgetAnalysis() {
     return [
       body('transactions').isArray().withMessage('Transactions doit être un tableau'),
       body('budget').isObject().withMessage('Budget doit être un objet'),

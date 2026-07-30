@@ -76,12 +76,13 @@ class SMSService {
     };
 
     // Log pour débogage - vérifier les credentials réels
+    const actualSenderId = process.env.AFRICASTALKING_SENDER_ID || '';
     logger.info('Credentials Africa\'s Talking:', {
       username: credentials.username,
       apiKeyLength: credentials.apiKey?.length,
       apiKeyPrefix: credentials.apiKey?.substring(0, 10) + '...',
       env: credentials.env,
-      senderId: process.env.AFRICASTALKING_SENDER_ID || 'FinTrace'
+      senderId: actualSenderId || '(vide - routage par défaut)'
     });
 
     if (!credentials.apiKey || !credentials.username) {

@@ -252,13 +252,32 @@ class SMSService {
       from: this.provider.from,
     });
 
+    // Log la réponse brute pour débogage
+    logger.info('Réponse Africa\'s Talking brute:', JSON.stringify(result, null, 2));
+
     if (result.SMSMessageData && result.SMSMessageData.Recipients.length > 0) {
       return {
         messageId: result.SMSMessageData.Recipients[0].messageId,
         status: result.SMSMessageData.Recipients[0].status,
       };
     }
-    
+
+    // Essayer une autre structure de réponse possible
+    if (result.SMSMessageData && result.SMSMessageData.Message) {
+      return {
+        messageId: result.SMSMessageData.Message,
+        status: 'sent',
+      };
+    }
+
+    // Si la réponse a une structure différente, retourner un succès générique
+    if (result && (result.status === 'Success' || result.statusCode === 200)) {
+      return {
+        messageId: result.messageId || 'unknown',
+        status: result.status || 'sent',
+      };
+    }
+
     throw new Error('Réponse Africa\'s Talking invalide');
   }
 

@@ -13,6 +13,7 @@
     "test": "jest --coverage"
   },
   "dependencies": {
+    "@google-cloud/vertexai": "^1.0.0",
     "africastalking": "^0.6.6",
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",
@@ -26,6 +27,7 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.9.7",
     "twilio": "^4.19.0",
     "winston": "^3.11.0"

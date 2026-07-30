@@ -30,7 +30,7 @@ const upload = multer({
 router.post(
   '/esg',
   authenticate,
-  aiController.validateESGAnalysis(),
+  ...aiController.validateESGAnalysis(),
   aiController.analyzeESG
 );
 
@@ -38,7 +38,7 @@ router.post(
 router.post(
   '/budget',
   authenticate,
-  aiController.validateBudgetAnalysis(),
+  ...aiController.validateBudgetAnalysis(),
   aiController.analyzeBudget
 );
 

@@ -93,7 +93,7 @@ class SMSService {
     this.provider = {
       name: 'africastalking',
       client,
-      from: process.env.AFRICASTALKING_SENDER_ID || 'FinTrace',
+      from: process.env.AFRICASTALKING_SENDER_ID || '', // Utiliser le routage par défaut si vide
     };
   }
 

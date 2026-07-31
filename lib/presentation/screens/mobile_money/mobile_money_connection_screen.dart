@@ -100,7 +100,7 @@ class _MobileMoneyConnectionScreenState
     final result = await verificationNotifier.sendVerificationCode(
       userId: userId,
       phoneNumber: phoneNumber,
-      provider: _selectedProvider!.name,
+      provider: _selectedProvider!.backendName,
       accountData: accountData,
       idToken: idToken,
     );

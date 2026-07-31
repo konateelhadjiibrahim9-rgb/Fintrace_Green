@@ -18,4 +18,20 @@ enum MobileMoneyProvider {
       return null;
     }
   }
+
+  /// Retourne le nom du provider au format attendu par le backend
+  String get backendName {
+    switch (this) {
+      case MobileMoneyProvider.orangeMoney:
+        return 'orangeMoney';
+      case MobileMoneyProvider.moovMoney:
+        return 'moovMoney';
+      case MobileMoneyProvider.mtnMoney:
+        return 'mtnMobileMoney';
+      case MobileMoneyProvider.wave:
+        return 'wave';
+      case MobileMoneyProvider.airtelMoney:
+        return 'airtelMoney';
+    }
+  }
 }

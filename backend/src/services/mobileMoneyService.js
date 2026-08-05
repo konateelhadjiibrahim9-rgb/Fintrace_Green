@@ -29,10 +29,23 @@ class MobileMoneyService {
 
   // Authentification auprès des APIs Mobile Money
   async authenticate(provider) {
+    logger.info(`[MobileMoneyService] authenticate() called for provider: ${provider}`);
+    
     const config = this.providers[provider];
     if (!config) {
+      logger.error(`[MobileMoneyService] Provider ${provider} not configured`, {
+        availableProviders: Object.keys(this.providers)
+      });
       throw new Error(`Provider ${provider} not configured`);
     }
+
+    logger.info(`[MobileMoneyService] Provider config loaded`, {
+      provider,
+      baseUrl: config.baseUrl,
+      hasApiKey: !!config.apiKey,
+      hasApiSecret: !!config.apiSecret,
+      hasMerchantId: !!config.merchantId,
+    });
 
     try {
       const timestamp = Date.now();
@@ -46,11 +59,27 @@ class MobileMoneyService {
         scope: 'money_transfer',
       };
 
+      logger.info(`[MobileMoneyService] Requesting OAuth token`, {
+        provider,
+        baseUrl: config.baseUrl,
+        endpoint: '/oauth/token',
+        grantType: tokenData.grant_type,
+        clientIdPrefix: config.apiKey?.substring(0, 8) + '...',
+      });
+
       const response = await axios.post(`${config.baseUrl}/oauth/token`, tokenData, {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString('base64')}`,
         },
+      });
+
+      logger.info(`[MobileMoneyService] OAuth token received successfully`, {
+        provider,
+        hasAccessToken: !!response.data.access_token,
+        expiresIn: response.data.expires_in,
+        tokenType: response.data.token_type,
+        accessTokenPrefix: response.data.access_token?.substring(0, 10) + '...',
       });
 
       return {
@@ -59,8 +88,15 @@ class MobileMoneyService {
         tokenType: response.data.token_type,
       };
     } catch (error) {
-      logger.error(`Authentication failed for ${provider}:`, error);
-      throw new Error(`Authentication failed for ${provider}`);
+      logger.error(`[MobileMoneyService] Authentication failed for ${provider}`, {
+        provider,
+        error: error.message,
+        statusCode: error.response?.status,
+        statusText: error.response?.statusText,
+        responseData: error.response?.data,
+        stack: error.stack,
+      });
+      throw new Error(`Authentication failed for ${provider}: ${error.message}`);
     }
   }
 
@@ -168,17 +204,50 @@ class MobileMoneyService {
 
   // Synchroniser les transactions pour un utilisateur
   async syncTransactions(userId, accountInfo) {
+    logger.info(`[MobileMoneyService] syncTransactions() called`, {
+      userId,
+      accountInfo: {
+        provider: accountInfo.provider,
+        phoneNumber: accountInfo.phoneNumber ? accountInfo.phoneNumber.replace(/\d(?=\d{4})/g, '*') : null,
+        accountId: accountInfo.accountId,
+        lastSyncAt: accountInfo.lastSyncAt,
+      },
+    });
+
     try {
       const db = getDb();
       const { provider, phoneNumber, lastSyncAt } = accountInfo;
 
+      logger.info(`[MobileMoneyService] Fetching transactions from API`, {
+        provider,
+        phoneNumber: phoneNumber.replace(/\d(?=\d{4})/g, '*'),
+        lastSyncAt,
+      });
+
       // Récupérer les transactions depuis l'API
       const transactions = await this.getTransactions(provider, phoneNumber);
+
+      logger.info(`[MobileMoneyService] Transactions fetched from API`, {
+        provider,
+        totalTransactions: transactions.length,
+        sampleTransaction: transactions.length > 0 ? {
+          id: transactions[0].id,
+          type: transactions[0].type,
+          amount: transactions[0].amount,
+          date: transactions[0].date,
+        } : null,
+      });
 
       // Filtrer les transactions depuis la dernière synchronisation
       const filteredTransactions = lastSyncAt 
         ? transactions.filter(tx => new Date(tx.date) > new Date(lastSyncAt))
         : transactions;
+
+      logger.info(`[MobileMoneyService] Filtered transactions`, {
+        totalTransactions: transactions.length,
+        filteredTransactions: filteredTransactions.length,
+        lastSyncAt,
+      });
 
       // Sauvegarder les nouvelles transactions dans Firestore
       const batch = db.batch();
@@ -217,9 +286,21 @@ class MobileMoneyService {
         batch.set(transactionRef, transactionData);
       }
 
+      logger.info(`[MobileMoneyService] Committing batch to Firestore`, {
+        transactionsToCommit: filteredTransactions.length,
+      });
+
       await batch.commit();
 
+      logger.info(`[MobileMoneyService] Batch committed successfully`, {
+        transactionsCommitted: filteredTransactions.length,
+      });
+
       // Mettre à jour la date de dernière synchronisation
+      logger.info(`[MobileMoneyService] Updating account sync metadata`, {
+        accountId: accountInfo.accountId,
+      });
+
       await db.collection('mobile_money_accounts').doc(accountInfo.accountId).update({
         'account.lastSyncAt': new Date(),
         'account.balance': await this.getLatestBalance(provider, phoneNumber),
@@ -227,7 +308,12 @@ class MobileMoneyService {
         'stats.lastTransactionAt': new Date(),
       });
 
-      logger.info(`Synced ${filteredTransactions.length} transactions for user ${userId} from ${provider}`);
+      logger.info(`[MobileMoneyService] Sync completed successfully`, {
+        userId,
+        provider,
+        syncedCount: filteredTransactions.length,
+        lastSyncAt: new Date(),
+      });
 
       return {
         syncedCount: filteredTransactions.length,
@@ -235,7 +321,16 @@ class MobileMoneyService {
         provider,
       };
     } catch (error) {
-      logger.error(`Failed to sync transactions for ${provider}:`, error);
+      logger.error(`[MobileMoneyService] Failed to sync transactions`, {
+        userId,
+        provider,
+        phoneNumber: accountInfo.phoneNumber ? accountInfo.phoneNumber.replace(/\d(?=\d{4})/g, '*') : null,
+        error: error.message,
+        statusCode: error.response?.status,
+        statusText: error.response?.statusText,
+        responseData: error.response?.data,
+        stack: error.stack,
+      });
       throw error;
     }
   }

@@ -21,143 +21,41 @@ function toDate(val) {
   return null;
 }
 
+function normalizeTransaction(doc) {
+  const data = doc.data();
+  return {
+    id: doc.id,
+    userId: data.userId,
+    accountType: data.accountType || 'bank',
+    accountId: data.accountId || null,
+    toAccountId: data.toAccountId || null,
+    title: data.title || data.description || 'Transaction',
+    description: data.description || '',
+    amount: Number(data.amount) || 0,
+    type: data.type || 'expense',
+    category: data.category || 'Autre',
+    source: data.source || 'manual',
+    date: data.date || data.createdAt || null,
+    createdAt: data.createdAt || null,
+    ...data,
+  };
+}
+
 class TransactionService {
   async getAllTransactions({ page = 1, limit = 20, userId, type, category, startDate, endDate, sortBy = 'date', order = 'desc' }) {
     const db = getDb();
-    let allTransactions = [];
+    let allTransactions;
 
     page = Math.max(1, parseInt(page, 10) || 1);
     limit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
 
-    if (userId) {
-      // Récupérer les transactions bancaires et Mobile Money en parallèle
-      // Utilise la collection racine 'transactions' (structure unifiée)
-      const [snapshot, mmSnapshot] = await Promise.all([
-        db.collection('transactions').where('userId', '==', userId).get(),
-        db.collection('users').doc(userId).collection('mobileMoneyTransactions').get(),
-      ]);
-
-      const bankTransactions = snapshot.docs.map(doc => {
-        const data = doc.data();
-        return { 
-          id: doc.id, 
-          userId, 
-          accountType: 'bank',
-          accountId: data.accountId || null,
-          toAccountId: data.toAccountId || null,
-          title: data.title || data.description || 'Transaction bancaire',
-          description: data.description || '',
-          amount: data.amount || 0,
-          type: data.type || 'expense', // Assurer un type par défaut
-          category: data.category || 'Autre',
-          source: data.source || 'bank',
-          date: data.date || data.createdAt || new Date(),
-          createdAt: data.createdAt || new Date(),
-          ...data 
-        };
-      });
-      
-      const mmTransactions = mmSnapshot.docs.map(doc => {
-        const data = doc.data();
-        // Mapper transactionType vers type standardisé
-        let txType = 'expense';
-        if (data.transactionType === 'deposit' || data.transactionType === 'income') {
-          txType = 'income';
-        } else if (data.transactionType === 'transfer') {
-          txType = 'transfer';
-        }
-        
-        return { 
-          id: doc.id, 
-          userId, 
-          accountType: 'mobileMoney',
-          accountId: null,
-          toAccountId: null,
-          title: data.description || 'Transaction Mobile Money',
-          description: data.description || '',
-          amount: data.amount || 0,
-          type: txType,
-          category: data.category || 'Mobile Money',
-          source: data.provider || 'mobile_money',
-          date: data.transactionDate || data.createdAt || new Date(),
-          provider: data.provider,
-          phoneNumber: data.phoneNumber,
-          createdAt: data.createdAt || new Date(),
-          ...data 
-        };
-      });
-      
-      allTransactions = [...bankTransactions, ...mmTransactions];
-    } else {
-      // Optimisation: Utiliser la collection racine 'transactions' pour l'admin view
-      // Structure unifiée permet des requêtes globales plus efficaces
-      const [txSnapshot, usersSnapshot] = await Promise.all([
-        db.collection('transactions').limit(5000).get(),
-        db.collection('users').limit(100).get(),
-      ]);
-      
-      // Récupérer les transactions Mobile Money en parallèle
-      const transactionPromises = usersSnapshot.docs.map(async (userDoc) => {
-        const mmSnapshot = await userDoc.ref.collection('mobileMoneyTransactions').limit(50).get();
-
-        // Filtrer les transactions bancaires pour cet utilisateur
-        const userBankTxs = txSnapshot.docs
-          .filter(doc => doc.data().userId === userDoc.id)
-          .map(doc => {
-            const data = doc.data();
-            return {
-              id: doc.id,
-              userId: userDoc.id,
-              accountType: 'bank',
-              accountId: data.accountId || null,
-              toAccountId: data.toAccountId || null,
-              title: data.title || data.description || 'Transaction bancaire',
-              description: data.description || '',
-              amount: data.amount || 0,
-              type: data.type || 'expense', // Assurer un type par défaut
-              category: data.category || 'Autre',
-              source: data.source || 'bank',
-              date: data.date || data.createdAt || new Date(),
-              createdAt: data.createdAt || new Date(),
-            ...data
-          };
-        });
-        
-        const mmTxs = mmSnapshot.docs.map(doc => {
-          const data = doc.data();
-          // Mapper transactionType vers type standardisé
-          let txType = 'expense';
-          if (data.transactionType === 'deposit' || data.transactionType === 'income') {
-            txType = 'income';
-          } else if (data.transactionType === 'transfer') {
-            txType = 'transfer';
-          }
-          
-          return {
-            id: doc.id, 
-            userId: userDoc.id, 
-            accountType: 'mobileMoney',
-            accountId: null,
-            toAccountId: null,
-            title: data.description || 'Transaction Mobile Money',
-            description: data.description || '',
-            amount: data.amount || 0,
-            type: txType,
-            category: data.category || 'Mobile Money',
-            source: data.provider || 'mobile_money',
-            date: data.transactionDate || data.createdAt || new Date(),
-            provider: data.provider,
-            phoneNumber: data.phoneNumber,
-            createdAt: data.createdAt || new Date(),
-            ...data
-          };
-        });
-
-        return [...userBankTxs, ...mmTxs];
-      });
-
-      allTransactions = (await Promise.all(transactionPromises)).flat();
-    }
+    // `transactions` is the canonical collection written by the Flutter app and
+    // the API. Legacy mobile-money imports are intentionally not mixed into the
+    // operational ledger while that provider integration remains disabled.
+    let query = db.collection('transactions');
+    if (userId) query = query.where('userId', '==', userId);
+    const snapshot = await query.limit(5000).get();
+    allTransactions = snapshot.docs.map(normalizeTransaction);
 
     // Sort in-memory (date fields can be Timestamp/string)
     const dir = String(order).toLowerCase() === 'asc' ? 1 : -1;
@@ -196,144 +94,38 @@ class TransactionService {
 
   async getTransactionById(userId, transactionId) {
     const db = getDb();
-    const doc = await db.collection('users').doc(userId)
-      .collection('transactions').doc(transactionId).get();
+    const doc = await db.collection('transactions').doc(transactionId).get();
 
-    if (!doc.exists) throw new AppError('Transaction introuvable', 404, 'TRANSACTION_NOT_FOUND');
-    return { id: doc.id, userId, ...doc.data() };
+    if (!doc.exists || doc.data().userId !== userId) {
+      throw new AppError('Transaction introuvable', 404, 'TRANSACTION_NOT_FOUND');
+    }
+    return normalizeTransaction(doc);
   }
 
   async getTransactionStats({ startDate, endDate }) {
     const db = getDb();
     
-    // Optimisation: Limiter le nombre d'utilisateurs pour les stats
-    const usersSnapshot = await db.collection('users').limit(100).get();
-
     let totalIncome = 0, totalExpense = 0, totalTransfers = 0, count = 0;
-    let mmIncome = 0, mmExpense = 0, mmCount = 0;
     const categoryBreakdown = {};
     const dailyVolume = {};
+    const snapshot = await db.collection('transactions').limit(5000).get();
+    for (const txDoc of snapshot.docs) {
+      const tx = normalizeTransaction(txDoc);
+      const txDate = toDate(tx.date);
+      if (!txDate || (startDate && txDate < new Date(startDate)) || (endDate && txDate > new Date(endDate))) continue;
 
-    // Récupérer les transactions en parallèle
-    const statsPromises = usersSnapshot.docs.map(async (userDoc) => {
-      const [txSnapshot, mmSnapshot] = await Promise.all([
-        userDoc.ref.collection('transactions').limit(100).get(),
-        userDoc.ref.collection('mobileMoneyTransactions').limit(100).get(),
-      ]);
+      count++;
+      if (tx.type === 'income') totalIncome += tx.amount;
+      else if (tx.type === 'expense') totalExpense += tx.amount;
+      else if (tx.type === 'transfer') totalTransfers += tx.amount;
 
-      let userIncome = 0, userExpense = 0, userTransfers = 0, userCount = 0;
-      let userMmIncome = 0, userMmExpense = 0, userMmCount = 0;
-      const userCategoryBreakdown = {};
-      const userDailyVolume = {};
-
-      // Transactions bancaires
-      for (const txDoc of txSnapshot.docs) {
-        const tx = txDoc.data();
-        const txDate = toDate(tx.date);
-        if (!txDate) continue;
-
-        if (startDate && txDate < new Date(startDate)) continue;
-        if (endDate && txDate > new Date(endDate)) continue;
-
-        userCount++;
-        const amount = tx.amount || 0;
-
-        if (tx.type === 'income') userIncome += amount;
-        else if (tx.type === 'expense') userExpense += amount;
-        else if (tx.type === 'transfer') userTransfers += amount;
-
-        const cat = tx.category || 'Autre';
-        userCategoryBreakdown[cat] = (userCategoryBreakdown[cat] || 0) + amount;
-
-        const dayKey = txDate.toISOString().split('T')[0];
-        if (!userDailyVolume[dayKey]) userDailyVolume[dayKey] = { income: 0, expense: 0, count: 0 };
-        userDailyVolume[dayKey].count++;
-        if (tx.type === 'income') userDailyVolume[dayKey].income += amount;
-        else if (tx.type === 'expense') userDailyVolume[dayKey].expense += amount;
-      }
-      
-      // Transactions Mobile Money
-      for (const mmDoc of mmSnapshot.docs) {
-        const mm = mmDoc.data();
-        const mmDate = toDate(mm.transactionDate || mm.createdAt);
-        if (!mmDate) continue;
-
-        if (startDate && mmDate < new Date(startDate)) continue;
-        if (endDate && mmDate > new Date(endDate)) continue;
-
-        userMmCount++;
-        userCount++;
-        const amount = mm.amount || 0;
-
-        // Utiliser le champ type migré, avec fallback sur transactionType
-        const mmType = mm.type || mm.transactionType || 'expense';
-        if (mmType === 'income' || mmType === 'deposit') {
-          userMmIncome += amount;
-          userIncome += amount;
-        } else if (mmType === 'transfer') {
-          userTransfers += amount;
-        } else {
-          userMmExpense += amount;
-          userExpense += amount;
-        }
-
-        const cat = mm.category || 'Mobile Money';
-        userCategoryBreakdown[cat] = (userCategoryBreakdown[cat] || 0) + amount;
-
-        const dayKey = mmDate.toISOString().split('T')[0];
-        if (!userDailyVolume[dayKey]) userDailyVolume[dayKey] = { income: 0, expense: 0, count: 0 };
-        userDailyVolume[dayKey].count++;
-        if (mmType === 'income' || mmType === 'deposit') {
-          userDailyVolume[dayKey].income += amount;
-        } else if (mmType === 'transfer') {
-          // Les transferts ne sont pas comptés dans income/expense pour le daily volume
-        } else {
-          userDailyVolume[dayKey].expense += amount;
-        }
-      }
-
-      return {
-        income: userIncome,
-        expense: userExpense,
-        transfers: userTransfers,
-        count: userCount,
-        mmIncome: userMmIncome,
-        mmExpense: userMmExpense,
-        mmCount: userMmCount,
-        categoryBreakdown: userCategoryBreakdown,
-        dailyVolume: userDailyVolume,
-      };
-    });
-
-    const userStats = await Promise.all(statsPromises);
-
-    // Agréger les stats
-    userStats.forEach(stats => {
-      totalIncome += stats.income;
-      totalExpense += stats.expense;
-      totalTransfers += stats.transfers;
-      count += stats.count;
-      mmIncome += stats.mmIncome;
-      mmExpense += stats.mmExpense;
-      mmCount += stats.mmCount;
-
-      // Agréger category breakdown
-      Object.entries(stats.categoryBreakdown).forEach(([cat, amount]) => {
-        categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + amount;
-      });
-
-      // Agréger daily volume
-      Object.entries(stats.dailyVolume).forEach(([dayKey, volume]) => {
-        if (!dailyVolume[dayKey]) dailyVolume[dayKey] = { income: 0, expense: 0, count: 0 };
-        dailyVolume[dayKey].income += volume.income;
-        dailyVolume[dayKey].expense += volume.expense;
-        dailyVolume[dayKey].count += volume.count;
-      });
-    });
-    
-    console.log(`📊 Stats: ${count} transactions (${count - mmCount} bancaires + ${mmCount} Mobile Money)`);
-    console.log(`💰 Revenus: ${totalIncome} (dont ${mmIncome} MM)`);
-    console.log(`💸 Dépenses: ${totalExpense} (dont ${mmExpense} MM)`);
+      categoryBreakdown[tx.category] = (categoryBreakdown[tx.category] || 0) + tx.amount;
+      const dayKey = txDate.toISOString().split('T')[0];
+      dailyVolume[dayKey] ??= { income: 0, expense: 0, count: 0 };
+      dailyVolume[dayKey].count++;
+      if (tx.type === 'income') dailyVolume[dayKey].income += tx.amount;
+      else if (tx.type === 'expense') dailyVolume[dayKey].expense += tx.amount;
+    }
 
     return {
       totalTransactions: count,
@@ -350,15 +142,8 @@ class TransactionService {
     const db = getDb();
     const { userId, accountId, toAccountId, title, description, amount, type, category, source, date } = data;
 
-    console.log('🔍 createTransaction a reçu les données:', JSON.stringify(data, null, 2));
-    console.log('🔍 Vérification des champs requis:');
-    console.log('  - userId:', !!userId, userId);
-    console.log('  - title:', !!title, title);
-    console.log('  - amount:', !!amount, amount);
-    console.log('  - type:', !!type, type);
-
-    if (!userId || !title || !amount || !type) {
-      console.log('❌ Champs requis manquants');
+    const normalizedAmount = Number(amount);
+    if (!userId || !title || !Number.isFinite(normalizedAmount) || normalizedAmount <= 0 || !['income', 'expense', 'transfer'].includes(type)) {
       throw new AppError('Données manquantes: userId, title, amount, type sont requis', 400, 'MISSING_DATA');
     }
 
@@ -375,7 +160,7 @@ class TransactionService {
       toAccountId: toAccountId || null, // Pour les transferts
       title,
       description: description || '',
-      amount: parseFloat(amount),
+      amount: normalizedAmount,
       type, // income, expense, transfer
       category: category || 'Autre',
       source: source || 'manual',
@@ -384,53 +169,36 @@ class TransactionService {
       updatedAt: now,
     };
 
-    await transactionRef.set(transactionData);
-    
-    // Mettre à jour le solde du compte si accountId est fourni
-    if (accountId) {
-      // Essayer d'abord mobile_money_accounts
-      let accountRef = db.collection('mobile_money_accounts').doc(accountId);
-      let accountDoc = await accountRef.get();
-      let isMobileMoney = accountDoc.exists;
-      
-      // Si pas trouvé, essayer bank_accounts
-      if (!isMobileMoney) {
-        accountRef = db.collection('bank_accounts').doc(accountId);
-        accountDoc = await accountRef.get();
-      }
-      
-      if (accountDoc.exists) {
+    await db.runTransaction(async (firestoreTransaction) => {
+      if (accountId) {
+        const mobileMoneyAccountRef = db.collection('mobile_money_accounts').doc(accountId);
+        const bankAccountRef = db.collection('bank_accounts').doc(accountId);
+        const [mobileMoneyAccount, bankAccount] = await Promise.all([
+          firestoreTransaction.get(mobileMoneyAccountRef),
+          firestoreTransaction.get(bankAccountRef),
+        ]);
+        const accountRef = mobileMoneyAccount.exists ? mobileMoneyAccountRef : bankAccountRef;
+        const accountDoc = mobileMoneyAccount.exists ? mobileMoneyAccount : bankAccount;
+
+        if (!accountDoc.exists) throw new AppError('Compte introuvable', 404, 'ACCOUNT_NOT_FOUND');
         const accountData = accountDoc.data();
-        const currentBalance = accountData.account?.balance || accountData.currentBalance || 0;
-        
-        // Validation du solde pour les dépenses
-        if (type === 'expense' && currentBalance < parseFloat(amount)) {
+        const accountUserId = accountData.userId || accountData.account?.userId;
+        if (accountUserId && accountUserId !== userId) {
+          throw new AppError('Compte non autorisé', 403, 'ACCOUNT_FORBIDDEN');
+        }
+        const currentBalance = Number(accountData.account?.balance ?? accountData.currentBalance ?? 0);
+        if ((type === 'expense' || type === 'transfer') && currentBalance < normalizedAmount) {
           throw new AppError('Solde insuffisant pour cette transaction', 400, 'INSUFFICIENT_BALANCE');
         }
-        
-        const newBalance = type === 'income' 
-          ? currentBalance + parseFloat(amount)
-          : currentBalance - parseFloat(amount);
-        
-        // Mettre à jour selon la structure du compte
-        if (accountData.account) {
-          // Structure mobile_money_accounts ou bank_accounts
-          await accountRef.update({
-            'account.balance': newBalance,
-            'account.lastSyncAt': now,
-            updatedAt: now,
-          });
-        } else {
-          // Structure legacy accounts
-          await accountRef.update({
-            currentBalance: newBalance,
-            updatedAt: now,
-          });
-        }
-        
-        console.log(`✅ Solde mis à jour: ${currentBalance} -> ${newBalance} (${type})`);
+        const newBalance = type === 'income' ? currentBalance + normalizedAmount : currentBalance - normalizedAmount;
+        firestoreTransaction.update(accountRef, accountData.account ? {
+          'account.balance': newBalance,
+          'account.lastSyncAt': now,
+          updatedAt: now,
+        } : { currentBalance: newBalance, updatedAt: now });
       }
-    }
+      firestoreTransaction.set(transactionRef, transactionData);
+    });
 
     // Envoyer une notification push après validation de la transaction
     try {

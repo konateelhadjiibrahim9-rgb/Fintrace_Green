@@ -17,9 +17,9 @@ void main() {
       );
     });
 
-    test('mobile money does not initiate a simulated payment', () {
-      expect(
-        () => MobileMoneyApiService().initiatePayment(
+    test('mobile money does not initiate a simulated payment', () async {
+      await expectLater(
+        MobileMoneyApiService().initiatePayment(
           provider: MobileMoneyProvider.orangeMoney,
           phoneNumber: '+2250700000000',
           amount: 3000,
@@ -30,9 +30,9 @@ void main() {
       );
     });
 
-    test('CinetPay does not create a local payment transaction', () {
-      expect(
-        () => CinetPayService().initiatePayment(
+    test('CinetPay does not create a local payment transaction', () async {
+      await expectLater(
+        CinetPayService().initiatePayment(
           userId: 'user-1',
           amount: 3000,
           currency: 'XOF',

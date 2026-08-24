@@ -11,7 +11,7 @@ class ApiClient {
   }
 
   ApiClient._internal() {
-    final baseUrl = dotenv.env['API_BASE_URL'] ?? 'https://api.fintrace.local';
+    final baseUrl = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000/api';
     final timeout = int.tryParse(dotenv.env['API_TIMEOUT'] ?? '30') ?? 30;
 
     _dio = Dio(

@@ -157,7 +157,7 @@ class FCMService {
 
       // Envoyer le FCM token au backend avec auth
       final response = await _apiClient.post(
-        '/api/users/fcm-token',
+        '/users/fcm-token',
         data: {'fcmToken': token},
         options: Options(headers: {
           'Authorization': 'Bearer $idToken',

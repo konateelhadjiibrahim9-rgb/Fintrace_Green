@@ -11,13 +11,15 @@ async function authenticateUser(req, res, next) {
     }
 
     const token = authHeader.split(' ')[1];
-    logger.info(`[authenticateUser] Token reçu: ${token.substring(0, 20)}...`);
 
     // Try JWT first (for legacy admin tokens), then Firebase token (for Firebase Auth)
     try {
-      const jwtSecret = process.env.JWT_SECRET || 'fintrace-dev-secret-key-change-in-production-2026';
+      const jwtSecret = process.env.JWT_SECRET;
+      if (!jwtSecret) {
+        throw new Error('JWT_SECRET is not configured');
+      }
       const decoded = jwt.verify(token, jwtSecret);
-      logger.info(`[authenticateUser] JWT validé - UID: ${decoded.uid}, role: ${decoded.role}, email: ${decoded.email}`);
+      logger.info(`[authenticateUser] JWT validé - UID: ${decoded.uid}, role: ${decoded.role}`);
       req.user = {
         uid: decoded.uid,
         email: decoded.email,
@@ -26,16 +28,16 @@ async function authenticateUser(req, res, next) {
       };
       return next();
     } catch (jwtError) {
-      logger.warn(`[authenticateUser] JWT invalide, tentative Firebase Auth...`);
+      logger.debug(`[authenticateUser] JWT non utilisé ou invalide, tentative Firebase Auth...`);
       // Not a JWT token, try Firebase
     }
 
     // Verify Firebase Auth token
-    logger.info(`[authenticateUser] Tentative vérification Firebase token...`);
+    logger.debug(`[authenticateUser] Tentative vérification Firebase token...`);
     const decodedFirebase = await getAuth().verifyIdToken(token);
     const uid = decodedFirebase.uid;
     const email = decodedFirebase.email;
-    logger.info(`[authenticateUser] Firebase token validé - UID: ${uid}, email: ${email}`);
+    logger.info(`[authenticateUser] Firebase token validé - UID: ${uid}`);
 
     // Fetch user role from Firestore to determine if admin
     let role = 'user';

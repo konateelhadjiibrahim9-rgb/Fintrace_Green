@@ -267,9 +267,9 @@ class AuthService {
   }
 
   _getJwtSecret() {
-    const secret = process.env.JWT_SECRET || 'fintrace-dev-secret-key-change-in-production-2026';
-    if (!process.env.JWT_SECRET) {
-      logger.warn('⚠️  JWT_SECRET not set, using default dev key. Set it in .env for production!');
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      throw new Error('JWT_SECRET must be configured to issue a legacy JWT');
     }
     return secret;
   }

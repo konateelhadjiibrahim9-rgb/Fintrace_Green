@@ -3,8 +3,9 @@ const router = express.Router();
 const analyticsController = require('../controllers/analytics.controller');
 const { authMiddleware, adminMiddleware } = require('../middleware/auth');
 
-// Middleware d'authentification
-router.use(authMiddleware);
+// Les métriques agrégées révèlent des informations commerciales et ne sont
+// accessibles qu'aux administrateurs authentifiés.
+router.use(authMiddleware, adminMiddleware);
 
 // Dashboard analytics principal - Utilise le vrai contrôleur
 router.get('/dashboard', (req, res, next) => {

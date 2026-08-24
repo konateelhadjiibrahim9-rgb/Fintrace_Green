@@ -40,6 +40,7 @@ coverage/
 **/package-lock.json
 backend/.env
 backend/serviceAccountKey.json
+backend/firebase-service-account.json
 
 # Symbolication related
 app.*.symbols

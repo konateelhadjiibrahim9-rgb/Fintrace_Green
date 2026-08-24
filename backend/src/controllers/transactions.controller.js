@@ -24,13 +24,13 @@ class TransactionsController {
 
   async create(req, res, next) {
     try {
-      console.log('🔍 TransactionsController.create a reçu req.body:', JSON.stringify(req.body, null, 2));
-      console.log('🔍 Content-Type:', req.get('Content-Type'));
-      
-      const transaction = await transactionService.createTransaction(req.body);
+      // Une transaction utilisateur ne peut jamais être créée pour un autre UID.
+      const transaction = await transactionService.createTransaction({
+        ...req.body,
+        userId: req.user.uid,
+      });
       res.status(201).json({ success: true, data: transaction });
     } catch (error) { 
-      console.error('❌ Erreur TransactionsController.create:', error);
       next(error); 
     }
   }

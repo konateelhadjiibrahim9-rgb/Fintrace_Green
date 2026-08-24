@@ -118,45 +118,29 @@ class AdminAnalyticsService {
     }
   }
 
-  /// Obtenir les métriques de transactions (bancaires + Mobile Money)
+  /// Obtenir les métriques depuis le registre transactionnel canonique.
   Future<TransactionMetrics> _getTransactionMetrics() async {
     try {
       final now = DateTime.now();
       final thirtyDaysAgo = now.subtract(const Duration(days: 30));
 
-      // 1. Transactions bancaires des 30 derniers jours
       final transactionsSnapshot = await _firestore
           .collection('transactions')
           .where('date', isGreaterThan: thirtyDaysAgo)
           .get();
 
-      final bankTransactions = transactionsSnapshot.docs
+      final transactions = transactionsSnapshot.docs
           .map((doc) => TransactionModel.fromJson(doc.data()))
           .toList();
 
-      // 2. Transactions Mobile Money des 30 derniers jours
-      final mmTransactions = await _getMobileMoneyTransactions(thirtyDaysAgo);
-      AppLogger.info(
-        '📊 Admin: ${bankTransactions.length} transactions bancaires + ${mmTransactions.length} Mobile Money',
-      );
-
-      // Total transactions unifié
-      final totalTransactions = bankTransactions.length + mmTransactions.length;
-
-      // Montant total (dépenses bancaires + transactions MM)
-      final bankAmount = bankTransactions
+      final totalTransactions = transactions.length;
+      final totalAmount = transactions
           .where((t) => t.type == TransactionType.expense)
           .fold(0.0, (total, t) => total + t.amount);
 
-      final mmAmount = mmTransactions.fold(
-        0.0,
-        (total, t) => total + ((t['amount'] as num?)?.toDouble() ?? 0.0),
-      );
-      final totalAmount = bankAmount + mmAmount;
-
       // Calculer l'empreinte carbone totale
       double totalCarbonFootprint = 0;
-      for (final transaction in bankTransactions) {
+      for (final transaction in transactions) {
         final footprint = _carbonService.calculateTransactionFootprint(
           transaction,
         );
@@ -165,7 +149,7 @@ class AdminAnalyticsService {
 
       // Transactions par catégorie
       final categoryBreakdown = <String, int>{};
-      for (final transaction in bankTransactions) {
+      for (final transaction in transactions) {
         final category = transaction.category;
         categoryBreakdown[category] = (categoryBreakdown[category] ?? 0) + 1;
       }
@@ -202,42 +186,6 @@ class AdminAnalyticsService {
         averageCarbonPerTransaction: 0.0,
       );
     }
-  }
-
-  /// Récupérer toutes les transactions Mobile Money de tous les utilisateurs
-  Future<List<Map<String, dynamic>>> _getMobileMoneyTransactions(
-    DateTime since,
-  ) async {
-    final mmTransactions = <Map<String, dynamic>>[];
-
-    try {
-      // Récupérer tous les utilisateurs
-      final usersSnapshot = await _firestore.collection('users').get();
-
-      // Pour chaque utilisateur, récupérer ses transactions Mobile Money
-      for (final userDoc in usersSnapshot.docs) {
-        final userId = userDoc.id;
-
-        final mmSnapshot = await _firestore
-            .collection('users')
-            .doc(userId)
-            .collection('mobileMoneyTransactions')
-            .where('transactionDate', isGreaterThan: since)
-            .get();
-
-        for (final doc in mmSnapshot.docs) {
-          mmTransactions.add(doc.data());
-        }
-      }
-
-      AppLogger.info(
-        '📱 Admin: ${mmTransactions.length} transactions Mobile Money récupérées',
-      );
-    } catch (e) {
-      AppLogger.error('Erreur récupération transactions Mobile Money', e);
-    }
-
-    return mmTransactions;
   }
 
   /// Obtenir les métriques ESG
@@ -628,33 +576,13 @@ class AdminAnalyticsService {
     final startOfDay = DateTime(date.year, date.month, date.day);
     final endOfDay = startOfDay.add(const Duration(days: 1));
 
-    // 1. Transactions bancaires
-    final bankSnapshot = await _firestore
+    final snapshot = await _firestore
         .collection('transactions')
         .where('date', isGreaterThanOrEqualTo: startOfDay)
         .where('date', isLessThan: endOfDay)
         .get();
 
-    final bankCount = bankSnapshot.docs.length;
-
-    // 2. Transactions Mobile Money
-    final usersSnapshot = await _firestore.collection('users').get();
-    int mmCount = 0;
-
-    for (final userDoc in usersSnapshot.docs) {
-      final userId = userDoc.id;
-      final mmSnapshot = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('mobileMoneyTransactions')
-          .where('transactionDate', isGreaterThanOrEqualTo: startOfDay)
-          .where('transactionDate', isLessThan: endOfDay)
-          .get();
-
-      mmCount += mmSnapshot.docs.length;
-    }
-
-    return (bankCount + mmCount).toDouble();
+    return snapshot.docs.length.toDouble();
   }
 
   Future<double> _getDailyRevenue(DateTime date) async {
@@ -729,7 +657,14 @@ class AdminAnalyticsService {
     for (final doc in snapshot.docs) {
       final data = doc.data();
       csv.add(
-        '${doc.id},${data['email']},${data['name']},${data['createdAt']},${data['subscription']['status']},${data['lastLogin']}',
+        [
+          doc.id,
+          data['email'],
+          data['name'],
+          data['createdAt'],
+          (data['subscription'] as Map<String, dynamic>?)?['status'],
+          data['lastLogin'],
+        ].map(_csvCell).join(','),
       );
     }
 
@@ -747,11 +682,24 @@ class AdminAnalyticsService {
     for (final doc in snapshot.docs) {
       final data = doc.data();
       csv.add(
-        '${doc.id},${data['userId']},${data['amount']},${data['category']},${data['type']},${data['date']}',
+        [
+          doc.id,
+          data['userId'],
+          data['amount'],
+          data['category'],
+          data['type'],
+          data['date'],
+        ].map(_csvCell).join(','),
       );
     }
 
     return csv.join('\n');
+  }
+
+  String _csvCell(Object? value) {
+    var text = value?.toString() ?? '';
+    if (text.startsWith(RegExp(r'[=+@-]'))) text = "'$text";
+    return '"${text.replaceAll('"', '""')}"';
   }
 
   Future<String> _exportPartnersCSV() async {
@@ -762,7 +710,14 @@ class AdminAnalyticsService {
     for (final doc in snapshot.docs) {
       final data = doc.data();
       csv.add(
-        '${doc.id},${data['name']},${data['email']},${data['status']},${data['createdAt']},${data['totalRevenue']}',
+        [
+          doc.id,
+          data['name'],
+          data['email'],
+          data['status'],
+          data['createdAt'],
+          data['totalRevenue'],
+        ].map(_csvCell).join(','),
       );
     }
 
@@ -782,7 +737,15 @@ class AdminAnalyticsService {
     for (final doc in snapshot.docs) {
       final data = doc.data();
       csv.add(
-        '${doc.id},${data['userId']},${data['subject']},${data['status']},${data['priority']},${data['createdAt']},${data['resolvedAt']}',
+        [
+          doc.id,
+          data['userId'],
+          data['subject'],
+          data['status'],
+          data['priority'],
+          data['createdAt'],
+          data['resolvedAt'],
+        ].map(_csvCell).join(','),
       );
     }
 

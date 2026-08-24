@@ -4,6 +4,7 @@ import '../../core/utils/app_logger.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/subscription_model.dart';
 import '../models/payment_method_model.dart';
+import 'payment_integration_status.dart';
 
 class SubscriptionService {
   static final SubscriptionService _instance = SubscriptionService._internal();
@@ -397,11 +398,15 @@ class SubscriptionService {
     }
   }
 
-  // SIMULATION: Activer Premium sans paiement réel (pour tests)
+  /// Retained only as a compatibility boundary while payment providers are pending.
   Future<SubscriptionModel> simulatePremiumSubscription({
     required String userId,
     required bool isYearly,
   }) async {
+    throw const PaymentIntegrationUnavailableException(
+      'L’activation Premium nécessite une intégration de paiement réelle et vérifiée.',
+    );
+    /*
     try {
       AppLogger.info('🧪 SIMULATION: Activation Premium pour tests');
 
@@ -479,6 +484,7 @@ class SubscriptionService {
       AppLogger.info('❌ SIMULATION: Erreur - $e');
       rethrow;
     }
+    */
   }
 
   // SYSTÈME DE PARRAINAGE

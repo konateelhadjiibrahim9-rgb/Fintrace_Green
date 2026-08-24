@@ -8,6 +8,7 @@ import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/providers/mobile_money_provider.dart';
 import 'package:fin_trace/presentation/providers/mobile_money_verification_provider.dart';
 import 'package:fin_trace/presentation/providers/uniqueness_provider.dart';
+import 'package:fin_trace/data/services/payment_integration_status.dart';
 
 class MobileMoneyConnectionScreen extends ConsumerStatefulWidget {
   const MobileMoneyConnectionScreen({super.key});
@@ -268,6 +269,33 @@ class _MobileMoneyConnectionScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Mobile Money')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.pending_actions_outlined, size: 48),
+                SizedBox(height: 16),
+                Text(
+                  'Connexion Mobile Money en attente',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Cette fonctionnalité est préparée, mais aucune connexion opérateur, vérification SMS ou transaction n’est disponible pour le moment.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Stack(
       children: [
         Scaffold(

@@ -432,19 +432,20 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen>
             ),
           ),
           const SizedBox(height: 8),
-          // BOUTON DE SIMULATION (pour tests)
+          // Les paiements réels sont préparés côté backend mais indisponibles
+          // tant que les intégrations et webhooks ne sont pas validés.
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: _isProcessing ? null : _simulatePremiumActivation,
-              icon: const Icon(Icons.science, size: 18),
+              onPressed: null,
+              icon: const Icon(Icons.hourglass_top, size: 18),
               label: const Text(
-                'Simuler Premium (Test)',
+                'Paiement Premium — intégration en attente',
                 style: TextStyle(fontSize: 14),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.orange,
-                side: const BorderSide(color: Colors.orange, width: 1),
+                foregroundColor: Colors.grey,
+                side: const BorderSide(color: Colors.grey, width: 1),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

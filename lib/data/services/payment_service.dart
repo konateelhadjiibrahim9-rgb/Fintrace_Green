@@ -9,6 +9,7 @@ import '../models/payment_method_model.dart'
         PaymentTransaction;
 import '../models/mobile_money_provider.dart';
 import 'mobile_money_api_service.dart';
+import 'payment_integration_status.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
 
 class PaymentService {
@@ -36,6 +37,18 @@ class PaymentService {
     required bool isYearly,
   }) async {
     try {
+      if (paymentMethod.type == PaymentMethodType.mobileMoney &&
+          !PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+        return PaymentResult(
+          success: false,
+          status: PaymentStatus.failed,
+          errorMessage: const PaymentIntegrationUnavailableException(
+            'Mobile Money',
+          ).toString(),
+          transactionId: null,
+        );
+      }
+
       // Créer la transaction initiale
       final transaction = await _createPaymentTransaction(
         userId: userId,

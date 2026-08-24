@@ -389,26 +389,10 @@ class PremiumSimulationNotifier extends StateNotifier<AsyncValue<void>> {
     required String userId,
     required bool isYearly,
   }) async {
-    state = const AsyncValue.loading();
-
-    try {
-      AppLogger.info('🧪 Notifier: Simulation Premium demandée');
-
-      final subscription = await _subscriptionService
-          .simulatePremiumSubscription(userId: userId, isYearly: isYearly);
-
-      // Rafraîchir tous les providers liés à l'abonnement
-      _ref.invalidate(userSubscriptionProvider);
-      _ref.invalidate(subscriptionNotifierProvider(userId));
-
-      AppLogger.info(
-        '✅ Notifier: Simulation Premium terminée - ${subscription.id}',
-      );
-      state = const AsyncValue.data(null);
-    } catch (e, stackTrace) {
-      AppLogger.info('❌ Notifier: Erreur simulation - $e');
-      state = AsyncValue.error(e, stackTrace);
-    }
+    const error =
+        'Activation Premium indisponible : intégration de paiement en attente.';
+    AppLogger.warning(error);
+    state = AsyncValue.error(error, StackTrace.current);
   }
 
   void reset() {

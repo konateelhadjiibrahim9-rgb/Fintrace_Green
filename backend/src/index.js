@@ -33,6 +33,12 @@ const aiRoutes = require('./routes/ai.routes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Les JWT historiques ne doivent jamais être signés avec une valeur par défaut
+// en production. Firebase ID tokens restent vérifiés par Firebase Admin.
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be configured in production');
+}
+
 // Trust proxy for Render/Cloudflare (trust 1 proxy hop)
 app.set('trust proxy', 1);
 

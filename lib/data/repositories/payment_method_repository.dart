@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fin_trace/data/models/payment_method_model.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
+import 'package:fin_trace/data/services/payment_integration_status.dart';
 
 class PaymentMethodRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -303,6 +304,14 @@ class PaymentMethodRepository {
     required double amount,
     required String description,
   }) async {
+    if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      return {
+        'success': false,
+        'message': const PaymentIntegrationUnavailableException(
+          'Le traitement des paiements',
+        ).toString(),
+      };
+    }
     try {
       await Future.delayed(const Duration(seconds: 2));
 

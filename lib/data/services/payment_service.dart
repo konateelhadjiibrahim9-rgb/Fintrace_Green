@@ -37,13 +37,15 @@ class PaymentService {
     required bool isYearly,
   }) async {
     try {
-      if (paymentMethod.type == PaymentMethodType.mobileMoney &&
-          !PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      // No premium payment may be recorded or completed locally. Provider
+      // adapters are present only as preparation until server-side, verified
+      // payment integrations are delivered.
+      if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
         return PaymentResult(
           success: false,
           status: PaymentStatus.failed,
           errorMessage: const PaymentIntegrationUnavailableException(
-            'Mobile Money',
+            'Les paiements Premium',
           ).toString(),
           transactionId: null,
         );

@@ -10,6 +10,7 @@ import 'mobile_money_api_service.dart';
 import 'bank_card_api_service.dart';
 import 'bank_transfer_service.dart';
 import 'cash_payment_service.dart';
+import 'payment_integration_status.dart';
 
 /// Service unifié qui orchestre tous les types de paiement pour les abonnements Premium
 /// Fournit une interface unique pour gérer Mobile Money, Cartes, Virements et Espèces
@@ -35,6 +36,18 @@ class UnifiedPaymentService {
     Map<String, dynamic>? metadata,
   }) async {
     try {
+      if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+        return UnifiedPaymentResult(
+          success: false,
+          paymentType: paymentMethod.type,
+          errorMessage: const PaymentIntegrationUnavailableException(
+            'Les paiements Premium',
+          ).toString(),
+          transactionId: null,
+          nextAction: null,
+        );
+      }
+
       // Calculer le montant total
       final baseAmount = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
       final vatAmount = baseAmount * PaymentConfig.vatRate;

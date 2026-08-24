@@ -45,7 +45,9 @@ class SyncService {
   /// Ajouter une transaction à la queue de sync
   Future<void> addToSyncQueue(TransactionModel transaction) async {
     try {
-      final key = 'transaction_${DateTime.now().millisecondsSinceEpoch}';
+      // L'ID local est stable : une reprise ou un double clic ne doit pas
+      // produire deux entrées destinées à la même transaction.
+      final key = 'transaction_${transaction.id}';
       final payload = jsonEncode(transaction.toSyncJson());
       await _syncBox.put(key, payload);
       AppLogger.info('Transaction added to sync queue: $key');

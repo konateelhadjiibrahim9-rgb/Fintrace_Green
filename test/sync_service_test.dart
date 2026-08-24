@@ -84,6 +84,28 @@ void main() {
       expect(syncService.getPendingTransactionEntries(), isEmpty);
     });
 
+    test('should deduplicate an offline transaction by its local ID', () async {
+      final transaction = TransactionModel(
+        id: 'offline-idempotent',
+        userId: 'user123',
+        accountId: 'acc-3',
+        title: 'Test retry',
+        description: 'Même événement local',
+        amount: 2000,
+        category: 'Test',
+        type: TransactionType.expense,
+        currency: 'XOF',
+        date: Timestamp.fromDate(DateTime.utc(2026, 1, 3)),
+        createdAt: Timestamp.fromDate(DateTime.utc(2026, 1, 3, 12)),
+      );
+
+      await syncService.clearSyncQueue();
+      await syncService.addToSyncQueue(transaction);
+      await syncService.addToSyncQueue(transaction);
+
+      expect(syncService.getPendingCount(), equals(1));
+    });
+
     test('should update last sync timestamp', () async {
       await syncService.setLastSync(DateTime.utc(2026, 2, 1, 12));
       final lastSync = syncService.getLastSync();

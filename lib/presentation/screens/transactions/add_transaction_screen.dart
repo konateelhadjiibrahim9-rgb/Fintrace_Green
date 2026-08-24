@@ -259,6 +259,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       if (mounted) {
         AppSnackbar.showError(context, 'Erreur: ${e.toString()}');
       }
+      return;
     }
 
     if (mounted) {

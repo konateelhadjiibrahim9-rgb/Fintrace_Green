@@ -146,6 +146,10 @@ class TransactionService {
     if (!userId || !title || !Number.isFinite(normalizedAmount) || normalizedAmount <= 0 || !['income', 'expense', 'transfer'].includes(type)) {
       throw new AppError('Données manquantes: userId, title, amount, type sont requis', 400, 'MISSING_DATA');
     }
+    if (!accountId) throw new AppError('accountId est requis', 400, 'MISSING_ACCOUNT');
+    if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) {
+      throw new AppError('Un compte de destination différent est requis', 400, 'INVALID_TRANSFER');
+    }
 
     const transactionRef = db.collection('transactions').doc();
     
@@ -170,32 +174,28 @@ class TransactionService {
     };
 
     await db.runTransaction(async (firestoreTransaction) => {
-      if (accountId) {
-        const mobileMoneyAccountRef = db.collection('mobile_money_accounts').doc(accountId);
-        const bankAccountRef = db.collection('bank_accounts').doc(accountId);
-        const [mobileMoneyAccount, bankAccount] = await Promise.all([
-          firestoreTransaction.get(mobileMoneyAccountRef),
-          firestoreTransaction.get(bankAccountRef),
-        ]);
-        const accountRef = mobileMoneyAccount.exists ? mobileMoneyAccountRef : bankAccountRef;
-        const accountDoc = mobileMoneyAccount.exists ? mobileMoneyAccount : bankAccount;
-
+      // Flutter stores canonical bank accounts below the user document. Each
+      // affected balance is read and updated in this same transaction as the
+      // immutable transaction record.
+      const deltas = { [accountId]: type === 'income' ? normalizedAmount : -normalizedAmount };
+      if (type === 'transfer') deltas[toAccountId] = normalizedAmount;
+      const accountRefs = Object.keys(deltas).map((id) =>
+        db.collection('users').doc(userId).collection('accounts').doc(id)
+      );
+      const accountDocs = await Promise.all(accountRefs.map((ref) => firestoreTransaction.get(ref)));
+      for (let index = 0; index < accountDocs.length; index += 1) {
+        const accountDoc = accountDocs[index];
+        const accountRef = accountRefs[index];
         if (!accountDoc.exists) throw new AppError('Compte introuvable', 404, 'ACCOUNT_NOT_FOUND');
         const accountData = accountDoc.data();
-        const accountUserId = accountData.userId || accountData.account?.userId;
-        if (accountUserId && accountUserId !== userId) {
+        if (accountData.userId && accountData.userId !== userId) {
           throw new AppError('Compte non autorisé', 403, 'ACCOUNT_FORBIDDEN');
         }
-        const currentBalance = Number(accountData.account?.balance ?? accountData.currentBalance ?? 0);
-        if ((type === 'expense' || type === 'transfer') && currentBalance < normalizedAmount) {
+        const newBalance = Number(accountData.currentBalance ?? 0) + deltas[accountRef.id];
+        if (newBalance < 0) {
           throw new AppError('Solde insuffisant pour cette transaction', 400, 'INSUFFICIENT_BALANCE');
         }
-        const newBalance = type === 'income' ? currentBalance + normalizedAmount : currentBalance - normalizedAmount;
-        firestoreTransaction.update(accountRef, accountData.account ? {
-          'account.balance': newBalance,
-          'account.lastSyncAt': now,
-          updatedAt: now,
-        } : { currentBalance: newBalance, updatedAt: now });
+        firestoreTransaction.update(accountRef, { currentBalance: newBalance, updatedAt: now });
       }
       firestoreTransaction.set(transactionRef, transactionData);
     });

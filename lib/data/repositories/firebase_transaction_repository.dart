@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/transaction_model.dart';
 import '../services/firebase_service.dart';
+import '../services/account_balance_ledger.dart';
 import '../../core/utils/app_logger.dart';
 
 class FirebaseTransactionRepository {
@@ -28,27 +29,9 @@ class FirebaseTransactionRepository {
         throw Exception('toAccountId est requis pour un transfert');
       }
 
-      final timestampDate = Timestamp.fromDate(date);
-      final now = Timestamp.now();
-
-      final docRef = await _firebaseService.firestore
-          .collection('transactions')
-          .add({
-            'userId': userId,
-            'accountId': accountId,
-            'toAccountId': toAccountId,
-            'title': title,
-            'description': description,
-            'amount': amount,
-            'type': type.name,
-            'category': category,
-            'source': source,
-            'date': timestampDate,
-            'createdAt': now,
-          });
-
+      final document = _firebaseService.firestore.collection('transactions').doc();
       final transaction = TransactionModel(
-        id: docRef.id,
+        id: document.id,
         userId: userId,
         accountId: accountId,
         toAccountId: toAccountId,
@@ -58,9 +41,11 @@ class FirebaseTransactionRepository {
         type: type,
         category: category,
         source: source,
-        date: timestampDate,
-        createdAt: now,
+        date: Timestamp.fromDate(date),
+        createdAt: Timestamp.now(),
       );
+
+      await _writeNewTransaction(document, transaction);
 
       AppLogger.info('✅ Transaction créée: ${transaction.id}');
       return transaction;
@@ -83,22 +68,13 @@ class FirebaseTransactionRepository {
       throw Exception('toAccountId est requis pour un transfert');
     }
 
-    // L'ID créé hors ligne devient l'ID Firestore. Une reprise après une
-    // réponse réseau perdue est donc idempotente et ne duplique pas le débit.
     final document = _firebaseService.firestore
         .collection('transactions')
         .doc(transaction.id);
-    final existing = await document.get();
-    if (!existing.exists) {
-      await document.set({
-        ...transaction.toFirestore(),
-        'createdAt': transaction.createdAt,
-        'sync': {
-          'status': 'synced',
-          'lastSyncAt': FieldValue.serverTimestamp(),
-        },
-      });
-    }
+    // The local ID is stable. Retrying the same queue item cannot debit the
+    // account twice because both the existence check and balance update share
+    // one Firestore transaction.
+    await _writeNewTransaction(document, transaction, isOfflineSync: true);
 
     return TransactionModel.fromFirestore(await document.get());
   }
@@ -138,10 +114,6 @@ class FirebaseTransactionRepository {
       if (category != null) {
         query = query.where('category', isEqualTo: category);
       }
-      if (accountId != null && accountId.trim().isNotEmpty) {
-        query = query.where('accountId', isEqualTo: accountId);
-      }
-
       query = query.limit(limit);
 
       final snapshot = await query.get();
@@ -193,7 +165,7 @@ class FirebaseTransactionRepository {
           .doc(transactionId)
           .get();
 
-      if (!doc.exists) {
+      if (!doc.exists || doc.data()?['userId'] != userId) {
         throw Exception('Transaction non trouvée');
       }
 
@@ -249,24 +221,40 @@ class FirebaseTransactionRepository {
         throw Exception('toAccountId est requis pour un transfert');
       }
 
-      final timestampDate = Timestamp.fromDate(date);
-      final now = Timestamp.now();
-
-      await _firebaseService.firestore
+      final document = _firebaseService.firestore
           .collection('transactions')
-          .doc(transactionId)
-          .update({
-            'accountId': accountId,
-            'toAccountId': toAccountId,
-            'title': title,
-            'description': description,
-            'amount': amount,
-            'type': type.name,
-            'category': category,
-            'source': source,
-            'date': timestampDate,
-            'updatedAt': now,
-          });
+          .doc(transactionId);
+      final updated = TransactionModel(
+        id: transactionId,
+        userId: userId,
+        accountId: accountId,
+        toAccountId: toAccountId,
+        title: title,
+        description: description,
+        amount: amount,
+        type: type,
+        category: category,
+        source: source,
+        date: Timestamp.fromDate(date),
+        createdAt: Timestamp.now(),
+      );
+      await _firebaseService.firestore.runTransaction((firestoreTransaction) async {
+        final existing = await firestoreTransaction.get(document);
+        if (!existing.exists || existing.data()?['userId'] != userId) {
+          throw Exception('Transaction non trouvée');
+        }
+        final previous = TransactionModel.fromFirestore(existing);
+        final deltas = AccountBalanceLedger.combine(
+          AccountBalanceLedger.reversedDeltasFor(previous),
+          AccountBalanceLedger.deltasFor(updated),
+        );
+        await _applyAccountDeltas(firestoreTransaction, userId, deltas);
+        firestoreTransaction.update(document, {
+          ...updated.toFirestore(),
+          'createdAt': previous.createdAt,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
 
       // Récupérer la transaction mise à jour
       return getTransaction(userId: userId, transactionId: transactionId);
@@ -282,10 +270,23 @@ class FirebaseTransactionRepository {
     required String transactionId,
   }) async {
     try {
-      await _firebaseService.firestore
+      final document = _firebaseService.firestore
           .collection('transactions')
-          .doc(transactionId)
-          .delete();
+          .doc(transactionId);
+      await _firebaseService.firestore.runTransaction((firestoreTransaction) async {
+        final existing = await firestoreTransaction.get(document);
+        if (!existing.exists || existing.data()?['userId'] != userId) {
+          throw Exception('Transaction non trouvée');
+        }
+        await _applyAccountDeltas(
+          firestoreTransaction,
+          userId,
+          AccountBalanceLedger.reversedDeltasFor(
+            TransactionModel.fromFirestore(existing),
+          ),
+        );
+        firestoreTransaction.delete(document);
+      });
 
       AppLogger.info('✅ Transaction supprimée: $transactionId');
     } catch (e) {
@@ -301,28 +302,26 @@ class FirebaseTransactionRepository {
     DateTime? endDate,
   }) async {
     try {
-      // Calculer le solde à partir des transactions uniquement
-      // (les soldes initiaux sont maintenant inclus comme transactions)
-      final transactions = await getTransactions(
-        userId: userId,
-        startDate: startDate,
-        endDate: endDate,
-      );
-
-      double transactionsBalance = 0;
-      for (var transaction in transactions) {
-        if (transaction.type == TransactionType.income) {
-          transactionsBalance += transaction.amount;
-        } else if (transaction.type == TransactionType.expense) {
-          transactionsBalance -= transaction.amount;
-        } else if (transaction.type == TransactionType.transfer) {
-          // Transfer is intra-user: net effect on total balance is 0
-        }
+      if (startDate != null || endDate != null) {
+        return _calculateTransactionNetFlow(
+          userId: userId,
+          startDate: startDate,
+          endDate: endDate,
+        );
       }
+      final accounts = await _firebaseService.firestore
+          .collection('users')
+          .doc(userId)
+          .collection('accounts')
+          .get();
+      final transactionsBalance = accounts.docs.fold<double>(
+        0,
+        (sum, account) => sum + ((account.data()['currentBalance'] as num?)?.toDouble() ?? 0),
+      );
 
       AppLogger.info(
         '💰 Solde total calculé: $transactionsBalance FCFA '
-        '(basé sur ${transactions.length} transactions)',
+        '(somme des soldes courants de ${accounts.docs.length} comptes)',
       );
 
       return transactionsBalance;
@@ -339,7 +338,7 @@ class FirebaseTransactionRepository {
     DateTime? endDate,
   }) async {
     try {
-      final transactions = await getTransactions(
+      final transactions = await _getAllTransactionsForBalance(
         userId: userId,
         startDate: startDate,
         endDate: endDate,
@@ -420,13 +419,21 @@ class FirebaseTransactionRepository {
     try {
       if (accountId.trim().isEmpty) return 0;
 
-      // Calculer le solde à partir des transactions uniquement
-      // (le solde initial est maintenant inclus comme transaction)
-      final all = await getTransactions(
+      if (startDate == null && endDate == null) {
+        final account = await _firebaseService.firestore
+            .collection('users')
+            .doc(userId)
+            .collection('accounts')
+            .doc(accountId)
+            .get();
+        if (!account.exists) throw Exception('Compte non trouvé');
+        return (account.data()?['currentBalance'] as num?)?.toDouble() ?? 0;
+      }
+
+      final all = await _getAllTransactionsForBalance(
         userId: userId,
         startDate: startDate,
         endDate: endDate,
-        limit: 500,
       );
 
       double transactionsBalance = 0;
@@ -459,6 +466,124 @@ class FirebaseTransactionRepository {
       AppLogger.error('❌ Erreur calcul solde compte', e);
       rethrow;
     }
+  }
+
+  /// Complete canonical ledger for calculations, budgets and reports.
+  /// UI lists should use [getTransactions] or [watchTransactions] with a
+  /// deliberate page limit instead of silently truncating financial totals.
+  Future<List<TransactionModel>> getAllTransactions({
+    required String userId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return _getAllTransactionsForBalance(
+      userId: userId,
+      startDate: startDate,
+      endDate: endDate,
+    );
+  }
+
+  Future<void> _writeNewTransaction(
+    DocumentReference<Map<String, dynamic>> document,
+    TransactionModel transaction, {
+    bool isOfflineSync = false,
+  }) async {
+    AccountBalanceLedger.deltasFor(transaction);
+    await _firebaseService.firestore.runTransaction((firestoreTransaction) async {
+      final existing = await firestoreTransaction.get(document);
+      if (existing.exists) {
+        final existingUserId = existing.data()?['userId'];
+        if (existingUserId != transaction.userId) {
+          throw Exception('ID de transaction déjà utilisé');
+        }
+        return;
+      }
+      await _applyAccountDeltas(
+        firestoreTransaction,
+        transaction.userId,
+        AccountBalanceLedger.deltasFor(transaction),
+      );
+      firestoreTransaction.set(document, {
+        ...transaction.toFirestore(),
+        if (isOfflineSync)
+          'sync': {
+            'status': 'synced',
+            'lastSyncAt': FieldValue.serverTimestamp(),
+          },
+      });
+    });
+  }
+
+  Future<void> _applyAccountDeltas(
+    Transaction firestoreTransaction,
+    String userId,
+    Map<String, double> deltas,
+  ) async {
+    final references = {
+      for (final accountId in deltas.keys)
+        accountId: _firebaseService.firestore
+            .collection('users')
+            .doc(userId)
+            .collection('accounts')
+            .doc(accountId),
+    };
+    final snapshots = await Future.wait(
+      references.values.map(firestoreTransaction.get),
+    );
+    final balances = <String, double>{};
+    for (var index = 0; index < snapshots.length; index++) {
+      final accountId = references.keys.elementAt(index);
+      final snapshot = snapshots[index];
+      if (!snapshot.exists || snapshot.data()?['userId'] != userId) {
+        throw Exception('Compte introuvable ou non autorisé: $accountId');
+      }
+      balances[accountId] =
+          (snapshot.data()?['currentBalance'] as num?)?.toDouble() ?? 0;
+    }
+    final updatedBalances = AccountBalanceLedger.apply(balances, deltas);
+    updatedBalances.forEach((accountId, balance) {
+      firestoreTransaction.update(references[accountId]!, {
+        'currentBalance': balance,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<List<TransactionModel>> _getAllTransactionsForBalance({
+    required String userId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    Query<Map<String, dynamic>> query = _firebaseService.firestore
+        .collection('transactions')
+        .where('userId', isEqualTo: userId);
+    if (startDate != null) {
+      query = query.where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(startDate));
+    }
+    if (endDate != null) {
+      query = query.where('date', isLessThanOrEqualTo: Timestamp.fromDate(endDate));
+    }
+    final snapshot = await query.get();
+    return snapshot.docs.map(TransactionModel.fromFirestore).toList();
+  }
+
+  Future<double> _calculateTransactionNetFlow({
+    required String userId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final transactions = await _getAllTransactionsForBalance(
+      userId: userId,
+      startDate: startDate,
+      endDate: endDate,
+    );
+    return transactions.fold<double>(0, (sum, transaction) {
+      return switch (transaction.type) {
+        TransactionType.income => sum + transaction.amount,
+        TransactionType.expense => sum - transaction.amount,
+        TransactionType.transfer => sum,
+      };
+    });
   }
 
   // Obtenir les transactions avec filtres avancés

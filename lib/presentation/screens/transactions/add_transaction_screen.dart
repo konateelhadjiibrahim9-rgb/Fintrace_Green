@@ -224,6 +224,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             await repository.createTransaction(
               userId: user.uid,
               accountId: accountId,
+              toAccountId: toAccountId,
               title: _titleController.text,
               description: _descriptionController.text,
               amount: double.parse(_amountController.text),

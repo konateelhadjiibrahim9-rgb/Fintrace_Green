@@ -10,6 +10,7 @@
     "diagnose": "node src/scripts/diagnoseAdmin.js",
     "test:admin": "node src/scripts/testAdminLogin.js",
     "reset:admin-password": "node src/scripts/resetAdminPassword.js",
+    "reconcile:balances": "node src/scripts/reconcileAccountBalances.js",
     "test": "jest --coverage"
   },
   "dependencies": {

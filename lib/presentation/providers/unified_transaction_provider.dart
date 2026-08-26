@@ -149,7 +149,7 @@ class UnifiedTransactionService {
   // Méthodes privées pour les comptes classiques
   Future<List<TransactionModel>> _getClassicTransactions(String userId) async {
     final repository = ref.read(firebaseTransactionRepositoryProvider);
-    return await repository.getTransactions(userId: userId);
+    return await repository.getAllTransactions(userId: userId);
   }
 
   Future<List<TransactionModel>> _getClassicAccountTransactions(

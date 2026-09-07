@@ -1,6 +1,25 @@
-const { getDb } = require('../config/firebase');
+const { getDb, validateFirebaseConfiguration } = require('../config/firebase');
 
-const applyChanges = process.argv.includes('--apply');
+const applyFlag = '--apply';
+const applyConfirmationVariable = 'FINTRACE_RECONCILE_CONFIRM';
+const applyConfirmationValue = 'I_UNDERSTAND_THIS_WRITES_TO_FIRESTORE';
+
+function resolveApplyMode(args = process.argv, environment = process.env) {
+  const applyRequested = args.includes(applyFlag);
+  const confirmationProvided = environment[applyConfirmationVariable];
+
+  if (applyRequested && confirmationProvided !== applyConfirmationValue) {
+    throw new Error(
+      `Mode écriture refusé. Utilisez ${applyFlag} et ${applyConfirmationVariable}=${applyConfirmationValue} après validation explicite de la simulation.`,
+    );
+  }
+
+  if (!applyRequested && confirmationProvided) {
+    console.warn(`Simulation conservée : ${applyConfirmationVariable} est ignorée sans ${applyFlag}.`);
+  }
+
+  return applyRequested;
+}
 
 function transactionDelta(transaction, accountId) {
   const amount = Number(transaction.amount) || 0;
@@ -16,7 +35,9 @@ function transactionDelta(transaction, accountId) {
   return 0;
 }
 
-async function reconcile() {
+async function reconcile({ applyChanges = resolveApplyMode() } = {}) {
+  // This fails closed before any Firestore access or possible batch write.
+  validateFirebaseConfiguration();
   const db = getDb();
   const users = await db.collection('users').get();
   let changed = 0;
@@ -54,7 +75,11 @@ async function reconcile() {
   console.log(`${applyChanges ? 'Réconciliation appliquée' : 'Simulation terminée'}: ${changed} compte(s) concerné(s).`);
 }
 
-reconcile().catch((error) => {
-  console.error('Réconciliation des soldes échouée:', error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  reconcile().catch((error) => {
+    console.error('Réconciliation des soldes échouée:', error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { reconcile, resolveApplyMode, transactionDelta };

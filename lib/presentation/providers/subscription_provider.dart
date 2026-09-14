@@ -12,15 +12,12 @@ import 'package:fin_trace/core/utils/app_logger.dart';
 final subscriptionServiceProvider = Provider<SubscriptionService>((ref) {
   return SubscriptionService();
 });
-
 final paymentServiceProvider = Provider<PaymentService>((ref) {
   return PaymentService();
 });
-
 final firebaseServiceProvider = Provider<FirebaseService>((ref) {
   return FirebaseService();
 });
-
 final subscriptionRepositoryProvider = Provider<SubscriptionRepository>((ref) {
   return SubscriptionRepository();
 });
@@ -61,7 +58,6 @@ final hasFeatureAccessProvider = FutureProvider.family<bool, String>((
     error: (error, stackTrace) => false,
   );
 });
-
 final isPremiumUserProvider = Provider<bool>((ref) {
   final userSubscriptionAsync = ref.watch(userSubscriptionProvider);
 
@@ -76,33 +72,9 @@ final canStartFreeTrialProvider = FutureProvider.family<bool, String>((
   ref,
   userId,
 ) async {
-  final subscriptionAsync = ref.watch(userSubscriptionProvider);
-
-  return subscriptionAsync.when(
-    data: (subscription) {
-      // L'utilisateur peut commencer un essai gratuit s'il n'a jamais eu d'abonnement
-      // ou si son essai gratuit a expiré depuis plus de 30 jours
-      if (subscription == null) return true;
-
-      if (subscription.status == SubscriptionStatus.trial) {
-        return false; // Déjà en essai
-      }
-
-      if (subscription.status == SubscriptionStatus.active) {
-        // Vérifier si l'utilisateur a déjà eu un essai
-        if (subscription.trialEndDate == null) return true;
-
-        final daysSinceTrial = DateTime.now()
-            .difference(subscription.trialEndDate!)
-            .inDays;
-        return daysSinceTrial > 30; // Peut refaire un essai après 30 jours
-      }
-
-      return false; // Premium ou enterprise ne peuvent pas commencer d'essai
-    },
-    loading: () => false,
-    error: (error, stackTrace) => false,
-  );
+  // Trial activation is a server-side entitlement decision. No trial
+  // connector is enabled in the current environment.
+  return false;
 });
 
 class SubscriptionNotifier
@@ -375,40 +347,4 @@ final accountLimitProvider = Provider<int?>((ref) {
     loading: () => null,
     error: (error, stackTrace) => null,
   );
-});
-
-// SIMULATION: Provider pour activer Premium sans paiement réel
-class PremiumSimulationNotifier extends StateNotifier<AsyncValue<void>> {
-  final SubscriptionService _subscriptionService;
-  final Ref _ref;
-
-  PremiumSimulationNotifier(this._subscriptionService, this._ref)
-    : super(const AsyncValue.data(null));
-
-  Future<void> simulatePremiumActivation({
-    required String userId,
-    required bool isYearly,
-  }) async {
-    const error =
-        'Activation Premium indisponible : intégration de paiement en attente.';
-    AppLogger.warning(error);
-    state = AsyncValue.error(error, StackTrace.current);
-  }
-
-  void reset() {
-    state = const AsyncValue.data(null);
-  }
-}
-
-// Provider pour la simulation de Premium
-final premiumSimulationNotifierProvider =
-    StateNotifierProvider<PremiumSimulationNotifier, AsyncValue<void>>((ref) {
-      final subscriptionService = ref.watch(subscriptionServiceProvider);
-      return PremiumSimulationNotifier(subscriptionService, ref);
-    });
-
-// Provider pour savoir si la simulation est en cours
-final isPremiumSimulationLoadingProvider = Provider<bool>((ref) {
-  final simulationState = ref.watch(premiumSimulationNotifierProvider);
-  return simulationState.isLoading;
 });

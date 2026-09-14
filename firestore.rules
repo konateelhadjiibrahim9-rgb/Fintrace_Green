@@ -125,13 +125,17 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
     }
     
-    // Payment Transactions - Collection globale
-    // SÉCURITÉ PRODUCTION: Lecture seule pour le client, écriture via backend uniquement
+    // Legacy paymentTransactions collection is intentionally retired. New
+    // payment records use payment_transactions below.
     match /paymentTransactions/{transactionId} {
+      allow read, write: if false;
+    }
+
+    // Canonical payment ledger. All writes are performed by the backend after
+    // a verified provider callback; the client may only read its own history.
+    match /payment_transactions/{transactionId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if false; // Écriture via backend Admin SDK uniquement
-      allow update: if false; // Mise à jour via backend Admin SDK uniquement
-      allow delete: if false; // Pas de suppression des transactions
+      allow create, update, delete: if false;
     }
 
     // CinetPay Transactions - Collection globale (paiements CinetPay)
@@ -159,11 +163,11 @@ service cloud.firestore {
       allow delete: if false; // Pas de suppression
     }
 
-    // Manual Payments - Collection globale (paiements manuels Mobile Money)
+    // Legacy manual payment requests are retained for historical inspection
+    // only. No client can create or mutate them.
     match /pending_payments/{paymentId} {
       allow read: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.adminId);
-      allow create: if request.auth != null
-        && request.auth.uid == request.resource.data.userId;
+      allow create: if false;
       allow update: if false; // Mise à jour via admin uniquement
       allow delete: if false; // Pas de suppression
     }

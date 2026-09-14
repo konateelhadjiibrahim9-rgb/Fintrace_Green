@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/subscription_model.dart';
 import 'package:fin_trace/data/models/payment_method_model.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
-import '../subscription/subscription_success_screen.dart';
 
 class OTPConfirmationScreen extends ConsumerStatefulWidget {
   final String transactionId;
@@ -446,75 +445,17 @@ class _OTPConfirmationScreenState extends ConsumerState<OTPConfirmationScreen> {
 
   void _confirmOTP() async {
     if (!_isOTPComplete()) return;
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      // Simulation de confirmation OTP - à remplacer par l'intégration réelle du service de paiement
-      await Future.delayed(const Duration(seconds: 2));
-
-      setState(() {
-        _isLoading = false;
-      });
-
-      // Navigation vers l'écran de succès
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) =>
-                SubscriptionSuccessScreen(isTrial: false, plan: widget.plan),
-          ),
-        );
-      }
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-      _showErrorDialog('Erreur: $e');
-    }
+    setState(() => _isLoading = false);
+    _showErrorDialog(
+      'La confirmation fournisseur est indisponible. Aucun paiement n’a été effectué.',
+    );
   }
 
   void _resendCode() async {
-    setState(() {
-      _isResending = true;
-    });
-
-    try {
-      // Simuler le renvoi du code
-      await Future.delayed(const Duration(seconds: 2));
-
-      setState(() {
-        _isResending = false;
-        _resendTimer = 60;
-      });
-
-      // Démarrer le compteur
-      _startResendTimer();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Code renvoyé avec succès'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      setState(() {
-        _isResending = false;
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur lors du renvoi: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+    setState(() => _isResending = false);
+    _showErrorDialog(
+      'Le renvoi OTP est indisponible tant que le connecteur fournisseur n’est pas intégré.',
+    );
   }
 
   void _startResendTimer() {

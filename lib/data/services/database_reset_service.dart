@@ -65,14 +65,10 @@ class DatabaseResetService {
         '✅ Méthodes de paiement supprimées: $paymentMethodsDeleted',
       );
 
-      // 7. Supprimer l'historique des paiements
-      final paymentHistoryDeleted = await _deleteCollection(
-        'users/$userId/paymentTransactions',
-      );
-      report.paymentHistoryDeleted = paymentHistoryDeleted;
-      AppLogger.info(
-        '✅ Historique de paiements supprimé: $paymentHistoryDeleted',
-      );
+      // 7. Le registre payment_transactions est canonique et immuable côté
+      // client. Une réinitialisation utilisateur ne peut pas le supprimer.
+      report.paymentHistoryDeleted = 0;
+      AppLogger.info('ℹ️ Historique de paiements conservé (registre auditable)');
 
       // 8. Supprimer les données utilisateur (préférences, etc.)
       await _deleteUserData(userId);

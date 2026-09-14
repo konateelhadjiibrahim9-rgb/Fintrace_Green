@@ -28,6 +28,7 @@ const uniquenessRoutes = require('./routes/uniqueness.routes');
 const sessionRoutes = require('./routes/session.routes');
 const completeVerificationRoutes = require('./routes/complete-verification.routes');
 const aiRoutes = require('./routes/ai.routes');
+const paymentsRoutes = require('./routes/payments.routes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -125,6 +126,7 @@ app.use('/api/mobile-money-verification', mobileMoneyVerificationRoutes);
 app.use('/api/uniqueness', uniquenessRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/payments', paymentsRoutes);
 
 // Error handling
 app.use(notFoundHandler);

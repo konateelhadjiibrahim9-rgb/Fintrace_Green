@@ -50,6 +50,18 @@ Pour un autre device, préciser son identifiant :
 .\scripts\run-isolated-flutter-integration.ps1 -Device windows
 ```
 
+Pour un AVD Android, utilisez son identifiant Flutter/ADB. Le runner sélectionne
+alors automatiquement `10.0.2.2`, qui est l’adresse de la machine Windows vue
+depuis Android Emulator :
+
+```powershell
+adb devices
+.\scripts\run-isolated-flutter-integration.ps1 -Device emulator-5554
+```
+
+Windows utilise `127.0.0.1`; Android Emulator utilise `10.0.2.2`. Aucun hôte
+arbitraire n’est accepté par le runner.
+
 Dans l’environnement validé, le SDK Firebase C++ `11.10.0` fourni par
 `firebase_core 2.32.0` contient encore `cmake_minimum_required(VERSION 3.1)`.
 CMake `4.3.1` le refuse. Si cette erreur apparaît après la génération du

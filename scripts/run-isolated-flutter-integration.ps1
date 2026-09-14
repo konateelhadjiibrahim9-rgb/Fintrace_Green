@@ -6,6 +6,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $productionProjectId = 'fintrace-green-pro'
 $emulatorProjectId = 'fintrace-green-emulator'
+$emulatorHost = if ($Device -match '^emulator-\d+$') {
+  '10.0.2.2'
+} elseif ($Device -in @('windows', 'chrome', 'edge')) {
+  '127.0.0.1'
+} else {
+  throw 'Device non supporté pour les tests Firebase isolés. Utilisez windows ou un AVD emulator-<port>.'
+}
 
 if ($emulatorProjectId -eq $productionProjectId) {
   throw 'Configuration de test invalide: le projet émulateur ne peut pas être la production.'
@@ -83,11 +90,12 @@ $testCommand = @(
   '--no-pub',
   '--dart-define=FINTRACE_ENV=test',
   '--dart-define=FINTRACE_USE_EMULATORS=true',
-  '--dart-define=FIREBASE_EMULATOR_HOST=127.0.0.1'
+  "--dart-define=FIREBASE_EMULATOR_HOST=$emulatorHost"
 ) -join ' '
 
 Write-Host "Cible Firebase: $emulatorProjectId (Emulator Suite local uniquement)"
 Write-Host "Projet de production explicitement interdit: $productionProjectId"
+Write-Host "Hôte Firebase Emulator utilisé par l'application: $emulatorHost"
 Write-Host "Configuration Firebase CLI isolée: $isolatedCliConfig"
 Write-Host "Cache Firebase CLI isolé: $isolatedCliCache"
 

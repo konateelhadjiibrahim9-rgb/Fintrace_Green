@@ -24,13 +24,19 @@ Suite. Ils ne doivent jamais cibler `fintrace-green-pro`.
 
 ## Prérequis
 
-1. Installer Firebase CLI et Java (requis par les émulateurs Firestore et
-   Storage).
+1. Installer Firebase CLI, Java 21 ou supérieur (requis par Firebase CLI
+   15.27.0 et les émulateurs Firestore
+   Storage) et CMake/Visual Studio (requis par le device Windows).
 2. Depuis la racine du dépôt, exécuter :
 
 ```powershell
 .\scripts\run-isolated-flutter-integration.ps1
 ```
+
+Le script isole également `XDG_CONFIG_HOME` et `FIREBASE_EMULATORS_PATH` dans les
+répertoires temporaires `fintrace-firebase-cli-emulator` et
+`fintrace-firebase-cli-emulator-cache`; il ne lit ni ne modifie la
+configuration Firebase utilisateur existante et ne copie aucun credential.
 
 Le script lance `firebase emulators:exec` avec
 `firebase.emulators.json`, force le projet `fintrace-green-emulator`, exécute
@@ -43,6 +49,31 @@ Pour un autre device, préciser son identifiant :
 ```powershell
 .\scripts\run-isolated-flutter-integration.ps1 -Device windows
 ```
+
+Dans l’environnement validé, le SDK Firebase C++ `11.10.0` fourni par
+`firebase_core 2.32.0` contient encore `cmake_minimum_required(VERSION 3.1)`.
+CMake `4.3.1` le refuse. Si cette erreur apparaît après la génération du
+cache, le contournement reproductible et temporaire est :
+
+```powershell
+$cmakeFile = '.\build\windows\x64\extracted\firebase_cpp_sdk_windows\CMakeLists.txt'
+(Get-Content -Raw -LiteralPath $cmakeFile).Replace(
+  'cmake_minimum_required(VERSION 3.1)',
+  'cmake_minimum_required(VERSION 3.5)'
+) | Set-Content -NoNewline -LiteralPath $cmakeFile
+```
+
+Ce fichier est généré, ignoré par Git et doit être restauré à `3.1` après la
+validation. Les erreurs C++ ultérieures des plugins historiques
+`firebase_auth 4.20.0` ou `local_auth_windows 1.0.11` avec un Visual Studio
+Insiders récent relèvent de la compatibilité du toolchain Windows ; elles ne
+doivent pas être contournées par une modification permanente du cache ou du
+code métier.
+
+`integration_test` ne prend actuellement pas en charge les devices Web dans
+la version Flutter utilisée. `-Device chrome` démarre bien les émulateurs
+locaux puis échoue explicitement avant le test ; Chrome ne constitue donc pas
+une validation de remplacement.
 
 Ne remplacez pas le projet passé par `--project` et ne lancez pas ce test avec
 les options Firebase générées pour la production.

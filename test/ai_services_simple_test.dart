@@ -201,6 +201,16 @@ void main() {
         expect(predictions['income']!.length, greaterThan(0));
         expect(predictions['savings']!.length, greaterThan(0));
       });
+
+      test('Normalise un revenu mensuel entier dans les prédictions par défaut',
+          () async {
+        final predictions = await predictionService.generatePredictions(
+          const [],
+          {'monthlyIncome': 150000},
+        );
+
+        expect(predictions['income']!.single.predictedAmount, 150000.0);
+      });
     });
 
     group('InsightsService Tests', () {

@@ -485,7 +485,10 @@ class PredictionService {
   Map<String, List<FinancialPrediction>> _getDefaultPredictions(
     Map<String, dynamic> userProfile,
   ) {
-    final monthlyIncome = userProfile['monthlyIncome'] ?? 150000.0;
+    final monthlyIncomeValue = userProfile['monthlyIncome'];
+    final monthlyIncome = monthlyIncomeValue is num
+        ? monthlyIncomeValue.toDouble()
+        : double.tryParse('$monthlyIncomeValue') ?? 150000.0;
 
     return {
       'spending': [

@@ -1,99 +1,224 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:flutter/material.dart';
+
+import 'package:fin_trace/core/config/firebase_environment.dart';
+import 'package:fin_trace/data/models/account_model.dart';
+import 'package:fin_trace/data/models/budget_model.dart';
+import 'package:fin_trace/data/models/transaction_model.dart';
+import 'package:fin_trace/data/repositories/account_repository.dart';
+import 'package:fin_trace/data/repositories/firebase_budget_repository.dart';
+import 'package:fin_trace/data/repositories/firebase_transaction_repository.dart';
+import 'package:fin_trace/data/services/firebase_service.dart';
+import 'package:fin_trace/data/services/sync_service.dart';
 import 'package:fin_trace/main.dart' as app;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  group('TC-AUTH-001: Inscription nouvel utilisateur', () {
-    testWidgets('Inscription complète avec vérification', (WidgetTester tester) async {
-      app.main();
-      await tester.pumpAndSettle();
+  testWidgets('parcours FinTrace complet sur Firebase Emulator Suite', (
+    tester,
+  ) async {
+    // This check happens before app.main() and therefore before any write.
+    FirebaseEnvironment.assertIsolatedIntegrationTest();
+    await app.main();
+    await tester.pump(const Duration(seconds: 1));
+    FirebaseEnvironment.verifyInitializedTarget();
 
-      // Étape 1: Vérifier page d'accueil
-      expect(find.text('Se connecter'), findsOneWidget);
+    final auth = FirebaseAuth.instance;
+    final firestore = FirebaseFirestore.instance;
+    final firebaseService = FirebaseService();
+    final accountRepository = AccountRepository(firestore: firestore);
+    final transactionRepository = FirebaseTransactionRepository();
+    final budgetRepository = FirebaseBudgetRepository();
+    final syncService = SyncService();
 
-      // Étape 2: Tap "S'inscrire"
-      await tester.tap(find.text("S'inscrire"));
-      await tester.pumpAndSettle();
+    final suffix = DateTime.now().microsecondsSinceEpoch;
+    final email = 'integration-$suffix@fintrace-emulator.test';
+    const password = 'FintraceTest123!';
+    User? user;
+    String? accountId;
+    String? incomeId;
+    String? expenseId;
+    String? offlineId;
+    String? budgetId;
 
-      // Étape 3: Remplir formulaire
-      await tester.enterText(find.byKey(const Key('email_field')), 'test.free@fintrace.green');
-      await tester.enterText(find.byKey(const Key('password_field')), 'Test123!');
-      await tester.enterText(find.byKey(const Key('phone_field')), '+22507070707');
-      await tester.enterText(find.byKey(const Key('name_field')), 'Test User');
-      
-      await tester.pumpAndSettle();
+    try {
+      // Auth and user profile are created only in the local emulator.
+      final credential = await auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+        final authenticatedUser = credential.user;
+        if (authenticatedUser == null) {
+          throw StateError('L’émulateur Auth n’a pas retourné d’utilisateur.');
+        }
+        user = authenticatedUser;
+        final userId = authenticatedUser.uid;
+      await firebaseService.createUser(
+        uid: userId,
+        userData: {
+          'email': email,
+          'fullName': 'FinTrace Emulator Test',
+          'emailVerified': false,
+          'phoneVerified': false,
+          'verificationStatus': 'pending',
+        },
+      );
 
-      // Étape 6: Tap "Créer mon compte"
-      await tester.tap(find.text('Créer mon compte'));
-      await tester.pumpAndSettle();
+      // A Mobile Money account with a zero opening balance must not create
+      // an automatic financial transaction.
+      final createdAccountId = 'mobile-money-$suffix';
+      accountId = createdAccountId;
+      final account = AccountModel(
+        id: createdAccountId,
+        userId: userId,
+        name: 'Mobile Money Emulator',
+        type: 'MOBILE_MONEY',
+        initialBalance: 0,
+        currentBalance: 0,
+        currency: 'XOF',
+        isDefault: true,
+        color: '#1F77F2',
+        icon: '📱',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await accountRepository.createAccount(account);
 
-      // Vérification dashboard
-      expect(find.text('Dashboard'), findsOneWidget);
-    });
-  });
+      final openingTransactions = await firestore
+          .collection('transactions')
+          .where('userId', isEqualTo: userId)
+          .where('accountId', isEqualTo: createdAccountId)
+          .get();
+      expect(openingTransactions.docs, isEmpty);
 
-  group('TC-TRANS-001: Ajouter transaction (Free)', () {
-    testWidgets('Créer transaction dépense', (WidgetTester tester) async {
-      // Setup: Se connecter
-      app.main();
-      await tester.pumpAndSettle();
-      
-      // Étape 1: Tap "+" pour nouvelle transaction
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pumpAndSettle();
+      final income = await transactionRepository.createTransaction(
+        userId: userId,
+        accountId: createdAccountId,
+        title: 'Revenu de test',
+        description: 'Registre canonique Emulator Suite',
+        amount: 1700000,
+        type: TransactionType.income,
+        category: 'Revenu',
+        source: 'integration-test',
+        date: DateTime.now(),
+      );
+      incomeId = income.id;
 
-      // Étape 2: Sélectionner type Dépense
-      await tester.tap(find.text('Dépense'));
-      await tester.pumpAndSettle();
+      final afterIncome = await accountRepository.getAccountById(
+        userId,
+        createdAccountId,
+      );
+      expect(afterIncome?.currentBalance, 1700000);
 
-      // Étape 3: Saisir montant
-      await tester.enterText(find.byKey(const Key('amount_field')), '5000');
-      await tester.pumpAndSettle();
+      final expense = await transactionRepository.createTransaction(
+        userId: userId,
+        accountId: createdAccountId,
+        title: 'Dépense de test',
+        description: 'Vérification du débit atomique',
+        amount: 250000,
+        type: TransactionType.expense,
+        category: 'Alimentation',
+        source: 'integration-test',
+        date: DateTime.now(),
+      );
+      expenseId = expense.id;
 
-      // Étape 4: Sélectionner catégorie
-      await tester.tap(find.text('Alimentation'));
-      await tester.pumpAndSettle();
+      final afterExpense = await accountRepository.getAccountById(
+        userId,
+        createdAccountId,
+      );
+      expect(afterExpense?.currentBalance, 1450000);
+      expect(
+        await transactionRepository.calculateBalance(userId: userId),
+        1450000,
+      );
 
-      // Étape 5: Description
-      await tester.enterText(find.byKey(const Key('description_field')), 'Marché');
-      await tester.pumpAndSettle();
+      final createdBudgetId = 'budget-$suffix';
+      budgetId = createdBudgetId;
+      await budgetRepository.createBudget(
+        BudgetModel(
+          id: createdBudgetId,
+          userId: userId,
+          category: 'Alimentation',
+          limitAmount: 500000,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+      );
+      final budgets = await budgetRepository.getBudgetsByUserId(userId);
+      expect(budgets.map((budget) => budget.id), contains(createdBudgetId));
 
-      // Étape 6: Enregistrer
-      await tester.tap(find.text('Enregistrer'));
-      await tester.pumpAndSettle();
+      // Exercise the offline queue and stable-ID replay. Replaying the same
+      // item must not create a second ledger entry or debit the account twice.
+      await syncService.clearSyncQueue();
+      final createdOfflineId = 'offline-$suffix';
+      offlineId = createdOfflineId;
+      final offlineTransaction = TransactionModel(
+        id: createdOfflineId,
+        userId: userId,
+        accountId: accountId,
+        title: 'Transaction hors ligne',
+        description: 'Synchronisation isolée',
+        amount: 5000,
+        type: TransactionType.expense,
+        category: 'Autre',
+        source: 'offline',
+        date: Timestamp.now(),
+        createdAt: Timestamp.now(),
+      );
+      await syncService.addToSyncQueue(offlineTransaction);
+      expect(syncService.getPendingCount(), 1);
+      await transactionRepository.createOfflineTransaction(
+        transaction: offlineTransaction,
+      );
+      await transactionRepository.createOfflineTransaction(
+        transaction: offlineTransaction,
+      );
+      expect(syncService.getPendingCount(), 1);
+      await syncService.markAsSynced('transaction_$createdOfflineId');
+      expect(syncService.getPendingCount(), 0);
 
-      // Vérification
-      expect(find.text('5000 FCFA'), findsOneWidget);
-    });
-  });
-
-  group('TC-BUDGET-001: Créer budget (Free)', () {
-    testWidgets('Créer budget mensuel', (WidgetTester tester) async {
-      app.main();
-      await tester.pumpAndSettle();
-
-      // Étape 1: Onglet Budget
-      await tester.tap(find.text('Budget'));
-      await tester.pumpAndSettle();
-
-      // Étape 2: Tap "+ Nouveau budget"
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pumpAndSettle();
-
-      // Étape 3-7: Remplir formulaire
-      await tester.enterText(find.byKey(const Key('budget_name')), 'Courses');
-      await tester.enterText(find.byKey(const Key('budget_amount')), '50000');
-      await tester.pumpAndSettle();
-
-      // Étape 8: Enregistrer
-      await tester.tap(find.text('Enregistrer'));
-      await tester.pumpAndSettle();
-
-      // Vérification
-      expect(find.text('Courses'), findsOneWidget);
-    });
+      final afterSync = await accountRepository.getAccountById(
+        userId,
+        createdAccountId,
+      );
+      expect(afterSync?.currentBalance, 1445000);
+    } finally {
+      // Cleanup is best-effort; emulators:exec also discards the emulator
+      // process and its in-memory data after this test completes.
+      await syncService.clearSyncQueue();
+      if (user != null) {
+        final userId = user.uid;
+        if (offlineId != null) {
+          await transactionRepository.deleteTransaction(
+            userId: userId,
+            transactionId: offlineId,
+          );
+        }
+        if (expenseId != null) {
+          await transactionRepository.deleteTransaction(
+            userId: userId,
+            transactionId: expenseId,
+          );
+        }
+        if (incomeId != null) {
+          await transactionRepository.deleteTransaction(
+            userId: userId,
+            transactionId: incomeId,
+          );
+        }
+        if (budgetId != null) {
+          await budgetRepository.deleteBudget(userId, budgetId);
+        }
+        if (accountId != null) {
+          await accountRepository.deleteAccount(userId, accountId);
+        }
+        await firestore.collection('users').doc(userId).delete();
+        await user.delete();
+      }
+    }
   });
 }

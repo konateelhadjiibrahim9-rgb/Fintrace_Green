@@ -13,6 +13,8 @@ let auth;
 let storage;
 let messaging;
 
+const PRODUCTION_PROJECT_ID = 'fintrace-green-pro';
+
 function configurationError(message) {
   return new Error(`Configuration Firebase invalide : ${message}`);
 }
@@ -26,8 +28,32 @@ function createCredential(serviceAccount, source) {
   }
 }
 
+function assertTestProjectIsolated(projectId, credentialProjectId = projectId) {
+  if (!projectId || projectId === PRODUCTION_PROJECT_ID) {
+    throw configurationError(
+      'un environnement de test exige FIREBASE_PROJECT_ID dédié, différent de la production.',
+    );
+  }
+  if (
+    credentialProjectId === PRODUCTION_PROJECT_ID ||
+    credentialProjectId !== projectId
+  ) {
+    throw configurationError(
+      'les credentials locaux doivent correspondre au projet Firebase de test et non à la production.',
+    );
+  }
+}
+
 function getFirebaseCredentialConfiguration() {
-  const projectId = process.env.FIREBASE_PROJECT_ID || 'fintrace-green-pro';
+  const isTestEnvironment =
+    process.env.NODE_ENV === 'test' || process.env.FINTRACE_ENV === 'test';
+  const projectId = process.env.FIREBASE_PROJECT_ID;
+
+  // A backend test process must fail closed. It must never inherit the
+  // historical production fallback or silently write to the live project.
+  if (isTestEnvironment) assertTestProjectIsolated(projectId);
+
+  const effectiveProjectId = projectId || PRODUCTION_PROJECT_ID;
   const keyFilePath = path.join(__dirname, '..', '..', 'serviceAccountKey.json');
 
   if (fs.existsSync(keyFilePath)) {
@@ -40,6 +66,10 @@ function getFirebaseCredentialConfiguration() {
 
     if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
       throw configurationError('serviceAccountKey.json doit contenir project_id, client_email et private_key.');
+    }
+
+    if (isTestEnvironment) {
+      assertTestProjectIsolated(effectiveProjectId, serviceAccount.project_id);
     }
 
     return {
@@ -60,8 +90,8 @@ function getFirebaseCredentialConfiguration() {
   }
 
   return {
-    credential: createCredential({ projectId, clientEmail, privateKey }, 'des variables d’environnement'),
-    projectId,
+    credential: createCredential({ projectId: effectiveProjectId, clientEmail, privateKey }, 'des variables d’environnement'),
+    projectId: effectiveProjectId,
     source: 'variables d’environnement',
   };
 }
@@ -127,4 +157,6 @@ module.exports = {
   getStorage,
   getMessaging,
   validateFirebaseConfiguration,
+  getFirebaseCredentialConfiguration,
+  assertTestProjectIsolated,
 };

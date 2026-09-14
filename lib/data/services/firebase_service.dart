@@ -1,16 +1,15 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'firebase_options.dart';
+import '../../core/config/firebase_environment.dart';
 import '../../core/utils/app_logger.dart';
 
 class FirebaseService {
   static final FirebaseService _instance = FirebaseService._internal();
 
-  late final FirebaseAuth _auth;
-  late final FirebaseFirestore _firestore;
-  late final FirebaseStorage _storage;
+  late FirebaseAuth _auth;
+  late FirebaseFirestore _firestore;
+  late FirebaseStorage _storage;
 
   factory FirebaseService() {
     return _instance;
@@ -31,9 +30,7 @@ class FirebaseService {
   // Initialize Firebase
   Future<void> initialize() async {
     try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
+      await FirebaseEnvironment.initialize();
 
       _auth = FirebaseAuth.instance;
       _firestore = FirebaseFirestore.instance;
@@ -157,9 +154,11 @@ class FirebaseService {
     required Map<String, dynamic> transactionData,
   }) async {
     try {
-      await _firestore
-          .collection('transactions')
-          .add({...transactionData, 'userId': userId, 'createdAt': FieldValue.serverTimestamp()});
+      await _firestore.collection('transactions').add({
+        ...transactionData,
+        'userId': userId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
       AppLogger.info('✅ Transaction added for user: $userId');
     } catch (e) {
       AppLogger.error('❌ Error adding transaction', e);

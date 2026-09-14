@@ -922,6 +922,38 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
     );
   }
 
+  /// Affiche uniquement le statut d'un essai déjà accordé par le serveur.
+  ///
+  /// Ce composant ne déclenche aucune activation et ne remplace pas la
+  /// vérification serveur des droits Premium.
+  Widget buildTrialBanner(SubscriptionModel subscription) {
+    final trialEndDate = subscription.trialEndDate;
+    if (!subscription.isInTrial || trialEndDate == null) {
+      return const SizedBox.shrink();
+    }
+
+    final remaining = trialEndDate.difference(DateTime.now());
+    final remainingDays = remaining.inDays;
+    final remainingHours = remaining.inHours.remainder(24);
+    final remainingText = remainingDays > 0
+        ? '$remainingDays jour${remainingDays > 1 ? 's' : ''} et '
+            '$remainingHours heure${remainingHours > 1 ? 's' : ''}'
+        : '$remainingHours heure${remainingHours > 1 ? 's' : ''}';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      color: Colors.amber.shade50,
+      child: ListTile(
+        leading: Icon(Icons.celebration, color: Colors.amber.shade800),
+        title: const Text('Essai Premium actif'),
+        subtitle: Text(
+          'Il reste $remainingText · fin le '
+          '${DateFormat('dd/MM/yyyy').format(trialEndDate)}',
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleCancelSubscription() async {
     final confirmed = await showDialog<bool>(
       context: context,

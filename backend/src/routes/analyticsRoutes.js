@@ -22,6 +22,10 @@ router.get('/revenue', (req, res, next) => {
   analyticsController.getRevenue(req, res, next);
 });
 
+router.get('/timeseries', (req, res, next) => {
+  analyticsController.getTimeSeries(req, res, next);
+});
+
 // System health
 router.get('/system-health', (req, res, next) => {
   analyticsController.getSystemHealth(req, res, next);

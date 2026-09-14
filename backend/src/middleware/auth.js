@@ -2,6 +2,21 @@ const jwt = require('jsonwebtoken');
 const { getAuth, getDb } = require('../config/firebase');
 const { AppError } = require('./errorHandler');
 const logger = require('../utils/logger');
+const { resolveAuthorization } = require('./adminAuthorization');
+
+async function loadAuthorization(uid) {
+  const db = getDb();
+  const userDoc = await db.collection('users').doc(uid).get();
+  if (!userDoc.exists) {
+    throw new AppError('Profil utilisateur introuvable', 403, 'USER_PROFILE_REQUIRED');
+  }
+
+  const authorization = resolveAuthorization(userDoc.data());
+  if (!authorization.isActive) {
+    throw new AppError('Compte suspendu ou inactif', 403, 'ACCOUNT_INACTIVE');
+  }
+  return authorization;
+}
 
 async function authenticateUser(req, res, next) {
   try {
@@ -12,59 +27,36 @@ async function authenticateUser(req, res, next) {
 
     const token = authHeader.split(' ')[1];
 
-    // Try JWT first (for legacy admin tokens), then Firebase token (for Firebase Auth)
+    // A token only authenticates an identity. Roles and account status are
+    // always loaded server-side from the Firebase profile, including for
+    // legacy JWTs, so a stale token cannot retain admin access.
+    let decoded;
     try {
       const jwtSecret = process.env.JWT_SECRET;
       if (!jwtSecret) {
         throw new Error('JWT_SECRET is not configured');
       }
-      const decoded = jwt.verify(token, jwtSecret);
-      logger.info(`[authenticateUser] JWT validé - UID: ${decoded.uid}, role: ${decoded.role}`);
-      req.user = {
-        uid: decoded.uid,
-        email: decoded.email,
-        role: decoded.role || 'user',
-        isAdmin: decoded.role === 'admin' || decoded.role === 'superadmin' || decoded.role === 'super_admin',
-      };
-      return next();
+      decoded = jwt.verify(token, jwtSecret);
     } catch (jwtError) {
       logger.debug(`[authenticateUser] JWT non utilisé ou invalide, tentative Firebase Auth...`);
       // Not a JWT token, try Firebase
     }
 
-    // Verify Firebase Auth token
-    logger.debug(`[authenticateUser] Tentative vérification Firebase token...`);
-    const decodedFirebase = await getAuth().verifyIdToken(token);
-    const uid = decodedFirebase.uid;
-    const email = decodedFirebase.email;
-    logger.info(`[authenticateUser] Firebase token validé - UID: ${uid}`);
-
-    // Fetch user role from Firestore to determine if admin
-    let role = 'user';
-    let isAdmin = false;
-    
-    try {
-      const db = getDb();
-      const userDoc = await db.collection('users').doc(uid).get();
-      
-      if (userDoc.exists) {
-        const userData = userDoc.data();
-        role = userData.role || 'user';
-        isAdmin = ['admin', 'superadmin', 'super_admin'].includes(role);
-      }
-    } catch (firestoreError) {
-      logger.warn(`[authenticateUser] Failed to fetch user role from Firestore: ${firestoreError.message}`);
-      // Continue with default role 'user'
+    if (!decoded) {
+      logger.debug('[authenticateUser] Tentative vérification Firebase token...');
+      decoded = await getAuth().verifyIdToken(token);
     }
+
+    const uid = decoded.uid;
+    const authorization = await loadAuthorization(uid);
 
     req.user = {
       uid,
-      email,
-      role,
-      isAdmin,
+      email: decoded.email,
+      ...authorization,
     };
-    
-    logger.info(`[authenticateUser] Firebase token validé - UID: ${uid}, role: ${role}, isAdmin: ${isAdmin}`);
+
+    logger.info(`[authenticateUser] utilisateur autorisé - UID: ${uid}, role: ${authorization.role}, isAdmin: ${authorization.isAdmin}`);
     next();
   } catch (error) {
     console.error('ERREUR DANS AUTHENTICATE USER:', error);
@@ -83,7 +75,7 @@ function requireAdmin(req, res, next) {
 }
 
 function requireSuperAdmin(req, res, next) {
-  if (!req.user || (req.user.role !== 'superadmin' && req.user.role !== 'super_admin')) {
+  if (!req.user || !req.user.isSuperAdmin) {
     return next(new AppError('Accès réservé au super administrateur', 403, 'SUPERADMIN_REQUIRED'));
   }
   next();
@@ -95,4 +87,5 @@ module.exports = {
   requireSuperAdmin,
   authMiddleware: authenticateUser,
   adminMiddleware: requireAdmin,
+  loadAuthorization,
 };

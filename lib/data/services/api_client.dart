@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../../core/config/app_config.dart';
 import '../../core/utils/app_logger.dart';
 
 class ApiClient {
@@ -11,7 +12,7 @@ class ApiClient {
   }
 
   ApiClient._internal() {
-    final baseUrl = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000/api';
+    final baseUrl = dotenv.env['API_BASE_URL'] ?? AppConfig.apiBaseUrl;
     final timeout = int.tryParse(dotenv.env['API_TIMEOUT'] ?? '30') ?? 30;
 
     _dio = Dio(

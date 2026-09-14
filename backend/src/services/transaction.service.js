@@ -54,7 +54,10 @@ class TransactionService {
     // operational ledger while that provider integration remains disabled.
     let query = db.collection('transactions');
     if (userId) query = query.where('userId', '==', userId);
-    const snapshot = await query.limit(5000).get();
+    // The admin API paginates after filtering. A fixed Firestore limit here
+    // silently omitted historical ledger entries and made global analytics
+    // incorrect once the instance grew beyond 5,000 transactions.
+    const snapshot = await query.get();
     allTransactions = snapshot.docs.map(normalizeTransaction);
 
     // Sort in-memory (date fields can be Timestamp/string)
@@ -108,7 +111,9 @@ class TransactionService {
     let totalIncome = 0, totalExpense = 0, totalTransfers = 0, count = 0;
     const categoryBreakdown = {};
     const dailyVolume = {};
-    const snapshot = await db.collection('transactions').limit(5000).get();
+    // Analytics must use the whole canonical ledger; the client never reads
+    // this collection directly.
+    const snapshot = await db.collection('transactions').get();
     for (const txDoc of snapshot.docs) {
       const tx = normalizeTransaction(txDoc);
       const txDate = toDate(tx.date);

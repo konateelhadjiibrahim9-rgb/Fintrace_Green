@@ -22,7 +22,7 @@ services:
       - key: PORT
         value: 10000
       - key: FIREBASE_PROJECT_ID
-        value: fintracegreen-e803a
+        value: fintrace-green-pro
       # Required: Set in Render Dashboard
       - key: FIREBASE_CLIENT_EMAIL
         sync: false

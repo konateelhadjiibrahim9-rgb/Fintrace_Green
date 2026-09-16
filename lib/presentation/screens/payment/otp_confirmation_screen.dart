@@ -458,17 +458,6 @@ class _OTPConfirmationScreenState extends ConsumerState<OTPConfirmationScreen> {
     );
   }
 
-  void _startResendTimer() {
-    Future.delayed(const Duration(seconds: 1), () {
-      if (mounted && _resendTimer > 0) {
-        setState(() {
-          _resendTimer--;
-        });
-        _startResendTimer();
-      }
-    });
-  }
-
   void _showErrorDialog(String message) {
     showDialog(
       context: context,

@@ -1,7 +1,6 @@
 import '../../core/utils/app_logger.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:math' as math;
 
 /// Service de recommandations IA basé sur TensorFlow Lite
@@ -13,10 +12,8 @@ class AiRecommendationService {
 
   Interpreter? _classifier;
   Interpreter? _esgPredictor;
-  List<String>? _labels;
   
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
@@ -31,20 +28,6 @@ class AiRecommendationService {
       // car le modèle .tflite n'est pas encore entraîné
       _classifier = null; // Sera chargé depuis assets/models/transaction_classifier.tflite
       
-      // Charger les labels
-      _labels = [
-        'Transport',
-        'Alimentation',
-        'Énergie',
-        'Shopping',
-        'Logement',
-        'Santé',
-        'Éducation',
-        'Divertissement',
-        'Voyage',
-        'Autres'
-      ];
-
       _isInitialized = true;
       AppLogger.info('✅ Service IA TFLite initialisé');
     } catch (e) {

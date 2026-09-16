@@ -265,7 +265,7 @@ class FirebaseTransactionRepository {
       });
 
       // Récupérer la transaction mise à jour
-      return getTransaction(userId: userId, transactionId: transactionId);
+      return await getTransaction(userId: userId, transactionId: transactionId);
     } catch (e) {
       AppLogger.error('❌ Erreur mise à jour transaction', e);
       rethrow;
@@ -311,7 +311,7 @@ class FirebaseTransactionRepository {
   }) async {
     try {
       if (startDate != null || endDate != null) {
-        return _calculateTransactionNetFlow(
+        return await _calculateTransactionNetFlow(
           userId: userId,
           startDate: startDate,
           endDate: endDate,

@@ -6,7 +6,6 @@ import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:intl_phone_field/phone_number.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
-import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 
 class PhoneAuthScreen extends ConsumerStatefulWidget {
   const PhoneAuthScreen({super.key});

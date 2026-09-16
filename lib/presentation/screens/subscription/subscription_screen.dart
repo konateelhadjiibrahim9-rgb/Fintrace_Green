@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/subscription_model.dart';
 import 'package:fin_trace/presentation/providers/subscription_provider.dart';
-import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/widgets/common/loading_widget.dart';
 import '../payment/payment_method_selection_screen.dart';
 

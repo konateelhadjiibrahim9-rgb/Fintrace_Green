@@ -1,7 +1,6 @@
 import '../../core/utils/app_logger.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:math' as math;
 
 /// Service de recommandations IA basé sur TensorFlow Lite
 /// Analyse les transactions pour générer des conseils ESG personnalisés

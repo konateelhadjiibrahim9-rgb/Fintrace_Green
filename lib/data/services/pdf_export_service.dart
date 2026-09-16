@@ -8,7 +8,6 @@ import 'dart:io';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
-import 'package:flutter/material.dart';
 
 /// Service de génération de documents PDF
 /// Génère des rapports financiers et ESG avec mise en forme professionnelle
@@ -27,7 +26,7 @@ class PdfExportService {
 
       // Récupérer les données
       final userDoc = await _firestore.collection('users').doc(userId).get();
-      final userData = userDoc.data() as Map<String, dynamic>? ?? {};
+      final userData = userDoc.data() ?? {};
 
       final transactionsQuery = await _firestore
           .collection('transactions')
@@ -35,14 +34,14 @@ class PdfExportService {
           .where('date', isGreaterThanOrEqualTo: DateTime(month.year, month.month, 1))
           .where('date', isLessThan: DateTime(month.year, month.month + 1, 1))
           .get();
-      final transactions = transactionsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final transactions = transactionsQuery.docs.map((doc) => doc.data()).toList();
 
       final budgetsQuery = await _firestore
           .collection('users')
           .doc(userId)
           .collection('budgets')
           .get();
-      final budgets = budgetsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final budgets = budgetsQuery.docs.map((doc) => doc.data()).toList();
 
       final pdf = pw.Document();
 
@@ -100,7 +99,7 @@ class PdfExportService {
 
       // Récupérer les données
       final userDoc = await _firestore.collection('users').doc(userId).get();
-      final userData = userDoc.data() as Map<String, dynamic>? ?? {};
+      final userData = userDoc.data() ?? {};
       final esgScore = userData['esgScore'] as Map<String, dynamic>? ?? {};
       final carbonScore = esgScore['carbon'] as double? ?? 50.0;
 
@@ -110,7 +109,7 @@ class PdfExportService {
           .where('date', isGreaterThanOrEqualTo: startDate)
           .where('date', isLessThan: endDate)
           .get();
-      final transactions = transactionsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final transactions = transactionsQuery.docs.map((doc) => doc.data()).toList();
 
       final categoryImpact = <String, double>{};
       final monthlyData = <String, double>{};
@@ -178,7 +177,7 @@ class PdfExportService {
 
       // Récupérer les données
       final userDoc = await _firestore.collection('users').doc(userId).get();
-      final userData = userDoc.data() as Map<String, dynamic>? ?? {};
+      final userData = userDoc.data() ?? {};
       final esgScore = userData['esgScore'] as Map<String, dynamic>? ?? {};
 
       final transactionsQuery = await _firestore
@@ -187,7 +186,7 @@ class PdfExportService {
           .orderBy('date', descending: true)
           .limit(30)
           .get();
-      final transactions = transactionsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final transactions = transactionsQuery.docs.map((doc) => doc.data()).toList();
 
       double totalRevenus = 0;
       double totalDepenses = 0;

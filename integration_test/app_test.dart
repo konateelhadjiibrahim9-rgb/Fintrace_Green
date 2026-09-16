@@ -283,7 +283,7 @@ void main() {
         expect(
           (await accountRepository.getAccountById(
             otherUserId,
-            otherAccountId!,
+            otherAccountId,
           ))?.currentBalance,
           0,
         );
@@ -299,7 +299,7 @@ void main() {
                 transactionId: otherTransaction.id,
               );
             }
-            await accountRepository.deleteAccount(otherUserId, otherAccountId!);
+            await accountRepository.deleteAccount(otherUserId, otherAccountId);
           }
           await firestore.collection('users').doc(otherUserId).delete();
           await otherUser.delete();

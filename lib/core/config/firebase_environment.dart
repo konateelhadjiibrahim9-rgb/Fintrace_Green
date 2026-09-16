@@ -108,9 +108,18 @@ abstract final class FirebaseEnvironment {
       );
     }
 
-    final app = Firebase.apps.isEmpty
-        ? await Firebase.initializeApp(options: options)
-        : Firebase.app();
+    late final FirebaseApp app;
+    try {
+      app = Firebase.apps.isEmpty
+          ? await Firebase.initializeApp(options: options)
+          : Firebase.app();
+    } on FirebaseException catch (error) {
+      // Android may auto-create the native default app from google-services
+      // before the Dart Firebase registry has observed it. Reuse that app
+      // instead of attempting a second initialization.
+      if (error.code != 'duplicate-app' || Firebase.apps.isEmpty) rethrow;
+      app = Firebase.app();
+    }
 
     _verifyInitializedTarget(app);
     if (isTest) {

@@ -50,12 +50,12 @@ void main() {
         email: email,
         password: password,
       );
-        final authenticatedUser = credential.user;
-        if (authenticatedUser == null) {
-          throw StateError('L’émulateur Auth n’a pas retourné d’utilisateur.');
-        }
-        user = authenticatedUser;
-        final userId = authenticatedUser.uid;
+      final authenticatedUser = credential.user;
+      if (authenticatedUser == null) {
+        throw StateError('L’émulateur Auth n’a pas retourné d’utilisateur.');
+      }
+      user = authenticatedUser;
+      final userId = authenticatedUser.uid;
       await firebaseService.createUser(
         uid: userId,
         userData: {
@@ -106,6 +106,41 @@ void main() {
         date: DateTime.now(),
       );
       incomeId = income.id;
+
+      // Replaying the same transaction ID must be a no-op for the ledger and
+      // the materialized account balance.
+      final replayedIncome = await transactionRepository
+          .createOfflineTransaction(transaction: income);
+      expect(replayedIncome.id, income.id);
+      expect(
+        (await accountRepository.getAccountById(
+          userId,
+          createdAccountId,
+        ))?.currentBalance,
+        1700000,
+      );
+
+      // A client cannot turn the create-only marker into an update bypass.
+      await expectLater(
+        firestore.collection('transactions').doc(income.id).set({
+          '_fintraceCreateAttempt': true,
+        }, SetOptions(merge: true)),
+        throwsA(isA<FirebaseException>()),
+      );
+
+      // A normal edit removes the internal marker and remains authorized.
+      await transactionRepository.updateTransaction(
+        userId: userId,
+        transactionId: income.id,
+        accountId: createdAccountId,
+        title: 'Revenu de test modifié',
+        description: income.description,
+        amount: income.amount,
+        type: income.type,
+        category: income.category,
+        source: income.source,
+        date: income.date.toDate(),
+      );
 
       final afterIncome = await accountRepository.getAccountById(
         userId,
@@ -186,6 +221,94 @@ void main() {
         createdAccountId,
       );
       expect(afterSync?.currentBalance, 1445000);
+
+      // A transaction ID owned by another user must not be replayable. The
+      // second user has an account so the repository reaches the protected
+      // ledger write, while the failed transaction must leave that account at
+      // its original balance.
+      User? otherUser;
+      String? otherAccountId;
+      try {
+        final otherEmail = 'integration-other-$suffix@fintrace-emulator.test';
+        final otherCredential = await auth.createUserWithEmailAndPassword(
+          email: otherEmail,
+          password: password,
+        );
+        otherUser = otherCredential.user;
+        if (otherUser == null) {
+          throw StateError('Le second utilisateur de test est introuvable.');
+        }
+        final otherUserId = otherUser.uid;
+        await firebaseService.createUser(
+          uid: otherUserId,
+          userData: {
+            'email': otherEmail,
+            'fullName': 'FinTrace Other Emulator Test',
+            'emailVerified': false,
+            'phoneVerified': false,
+            'verificationStatus': 'pending',
+          },
+        );
+        otherAccountId = 'other-account-$suffix';
+        await accountRepository.createAccount(
+          AccountModel(
+            id: otherAccountId,
+            userId: otherUserId,
+            name: 'Other Emulator Account',
+            type: 'BANK',
+            initialBalance: 0,
+            currentBalance: 0,
+            currency: 'XOF',
+            isDefault: true,
+            color: '#1F77F2',
+            icon: '🏦',
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        );
+
+        final crossUserReplay = offlineTransaction.copyWith(
+          userId: otherUserId,
+          accountId: otherAccountId,
+          // A credit reaches the protected transaction write without
+          // requiring an opening balance on the foreign account.
+          type: TransactionType.income,
+        );
+        await expectLater(
+          transactionRepository.createOfflineTransaction(
+            transaction: crossUserReplay,
+          ),
+          throwsA(isA<FirebaseException>()),
+        );
+        expect(
+          (await accountRepository.getAccountById(
+            otherUserId,
+            otherAccountId!,
+          ))?.currentBalance,
+          0,
+        );
+      } finally {
+        if (otherUser != null) {
+          final otherUserId = otherUser.uid;
+          if (otherAccountId != null) {
+            final otherTransactions = await transactionRepository
+                .getAllTransactions(userId: otherUserId);
+            for (final otherTransaction in otherTransactions) {
+              await transactionRepository.deleteTransaction(
+                userId: otherUserId,
+                transactionId: otherTransaction.id,
+              );
+            }
+            await accountRepository.deleteAccount(otherUserId, otherAccountId!);
+          }
+          await firestore.collection('users').doc(otherUserId).delete();
+          await otherUser.delete();
+          await auth.signInWithEmailAndPassword(
+            email: email,
+            password: password,
+          );
+        }
+      }
     } finally {
       // Cleanup is best-effort; emulators:exec also discards the emulator
       // process and its in-memory data after this test completes.

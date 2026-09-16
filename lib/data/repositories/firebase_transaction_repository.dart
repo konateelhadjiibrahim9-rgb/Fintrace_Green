@@ -5,6 +5,11 @@ import '../services/account_balance_ledger.dart';
 import '../../core/utils/app_logger.dart';
 
 class FirebaseTransactionRepository {
+  // This field is intentionally only used to distinguish a create attempt
+  // from a legitimate transaction update in Firestore rules. Its presence
+  // never grants access; update rules explicitly reject it.
+  static const _creationMarkerField = '_fintraceCreateAttempt';
+
   final FirebaseService _firebaseService = FirebaseService();
 
   // Créer une transaction
@@ -252,6 +257,9 @@ class FirebaseTransactionRepository {
         firestoreTransaction.update(document, {
           ...updated.toFirestore(),
           'createdAt': previous.createdAt,
+          // A legitimate edit must remove the create-only marker so the
+          // update rule can distinguish it from an idempotent replay.
+          _creationMarkerField: FieldValue.delete(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
@@ -489,29 +497,51 @@ class FirebaseTransactionRepository {
     bool isOfflineSync = false,
   }) async {
     AccountBalanceLedger.deltasFor(transaction);
-    await _firebaseService.firestore.runTransaction((firestoreTransaction) async {
-      final existing = await firestoreTransaction.get(document);
-      if (existing.exists) {
-        final existingUserId = existing.data()?['userId'];
-        if (existingUserId != transaction.userId) {
-          throw Exception('ID de transaction déjà utilisé');
-        }
-        return;
-      }
-      await _applyAccountDeltas(
-        firestoreTransaction,
-        transaction.userId,
-        AccountBalanceLedger.deltasFor(transaction),
-      );
-      firestoreTransaction.set(document, {
-        ...transaction.toFirestore(),
-        if (isOfflineSync)
-          'sync': {
-            'status': 'synced',
-            'lastSyncAt': FieldValue.serverTimestamp(),
-          },
+    final data = {
+      ...transaction.toFirestore(),
+      // Firestore's Flutter transaction API has no create-only operation.
+      // The rules reject this marker on updates, so a replay cannot overwrite
+      // the ledger document or apply its balance delta a second time.
+      _creationMarkerField: true,
+      if (isOfflineSync)
+        'sync': {
+          'status': 'synced',
+          'lastSyncAt': FieldValue.serverTimestamp(),
+        },
+    };
+
+    try {
+      await _firebaseService.firestore.runTransaction((firestoreTransaction) async {
+        // All reads happen before writes. The account reads and balance update
+        // remain in the same transaction as the ledger write.
+        await _applyAccountDeltas(
+          firestoreTransaction,
+          transaction.userId,
+          AccountBalanceLedger.deltasFor(transaction),
+        );
+        firestoreTransaction.set(document, data);
       });
-    });
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') {
+        rethrow;
+      }
+
+      // A replay of an existing document is rejected by the update rule
+      // because [data] contains the create-only marker. Reading after the
+      // failed atomic write is allowed only for the document owner. A missing
+      // document or another user's document never becomes readable here.
+      try {
+        final existing = await document.get();
+        if (existing.exists &&
+            existing.data()?['userId'] == transaction.userId) {
+          return;
+        }
+      } on FirebaseException {
+        // Preserve the original permission error, including cross-user
+        // conflicts and failures unrelated to an existing transaction.
+      }
+      throw error;
+    }
   }
 
   Future<void> _applyAccountDeltas(

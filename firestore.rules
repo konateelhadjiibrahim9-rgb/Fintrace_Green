@@ -187,7 +187,11 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
       allow update: if request.auth != null
         && request.auth.uid == resource.data.userId
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        // A create/replay write carries this marker. Rejecting it on update
+        // makes the client-side set operation create-only without allowing
+        // reads of missing documents or writes to another user's ledger.
+        && !request.resource.data.keys().hasAny(['_fintraceCreateAttempt']);
       allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
     }
     

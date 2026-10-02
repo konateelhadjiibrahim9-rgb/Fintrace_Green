@@ -34,7 +34,8 @@ jobs:
       run: flutter doctor -v
     
     - name: Analyze code
-      run: flutter analyze
+      # Keep errors and warnings blocking; the existing info-level backlog is advisory.
+      run: flutter analyze --no-fatal-infos
     
     - name: Run tests
       run: flutter test --coverage

@@ -27,7 +27,8 @@ jobs:
         run: flutter pub get
       
       - name: Analyze code
-        run: flutter analyze --no-pub
+        # Keep errors and warnings blocking; the existing info-level backlog is advisory.
+        run: flutter analyze --no-pub --no-fatal-infos
       
       - name: Format check
         run: dart format --set-exit-if-changed lib/

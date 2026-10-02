@@ -14,6 +14,8 @@ const authRoutes = require('./routes/auth.routes');
 const adminRoutes = require('./routes/admin.routes');
 const usersRoutes = require('./routes/users.routes');
 const transactionsRoutes = require('./routes/transactions.routes');
+const budgetsRoutes = require('./routes/budgets.routes');
+const savingsGoalsRoutes = require('./routes/savings-goals.routes');
 const subscriptionsRoutes = require('./routes/subscriptions.routes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const esgRoutes = require('./routes/esgRoutes');
@@ -27,8 +29,11 @@ const mobileMoneyVerificationRoutes = require('./routes/mobileMoneyVerification.
 const uniquenessRoutes = require('./routes/uniqueness.routes');
 const sessionRoutes = require('./routes/session.routes');
 const completeVerificationRoutes = require('./routes/complete-verification.routes');
-const aiRoutes = require('./routes/ai.routes');
+  const aiRoutes = require('./routes/ai.routes');
+  const recurringTransactionRoutes = require('./routes/recurring-transactions.routes');
+  const transactionRuleRoutes = require('./routes/transaction-rules.routes');
 const paymentsRoutes = require('./routes/payments.routes');
+const notificationsRoutes = require('./routes/notifications.routes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -70,7 +75,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Idempotency-Key'],
   preflightContinue: false,
   optionsSuccessStatus: 204,
 };
@@ -112,6 +117,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/transactions', transactionsRoutes);
+app.use('/api/budgets', budgetsRoutes);
+app.use('/api/savings-goals', savingsGoalsRoutes);
 app.use('/api/subscriptions', subscriptionsRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/esg', esgRoutes);
@@ -125,8 +132,11 @@ app.use('/api/verification', completeVerificationRoutes);
 app.use('/api/mobile-money-verification', mobileMoneyVerificationRoutes);
 app.use('/api/uniqueness', uniquenessRoutes);
 app.use('/api/sessions', sessionRoutes);
-app.use('/api/ai', aiRoutes);
+  app.use('/api/ai', aiRoutes);
+  app.use('/api/recurring-transactions', recurringTransactionRoutes);
+  app.use('/api/transaction-rules', transactionRuleRoutes);
 app.use('/api/payments', paymentsRoutes);
+app.use('/api/notifications', notificationsRoutes);
 
 // Error handling
 app.use(notFoundHandler);

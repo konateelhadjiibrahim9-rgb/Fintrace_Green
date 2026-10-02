@@ -81,18 +81,9 @@ class ReportRepository {
 
   /// Save report to Firestore
   Future<void> saveReport(ReportModel report) async {
-    try {
-      await _firestore
-          .collection('users')
-          .doc(report.userId)
-          .collection('reports')
-          .doc(report.id)
-          .set(report.toJson());
-      AppLogger.info('Report saved: ${report.id}');
-    } catch (e) {
-      AppLogger.error('Error saving report', e, StackTrace.current);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'Les rapports dérivés sont générés et persistés exclusivement par le backend.',
+    );
   }
 
   /// Get all reports for user
@@ -136,18 +127,9 @@ class ReportRepository {
 
   /// Delete report
   Future<void> deleteReport(String userId, String reportId) async {
-    try {
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('reports')
-          .doc(reportId)
-          .delete();
-      AppLogger.info('Report deleted: $reportId');
-    } catch (e) {
-      AppLogger.error('Error deleting report', e, StackTrace.current);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'La suppression des rapports dérivés est gérée exclusivement par le backend.',
+    );
   }
 
   /// Stream reports for user

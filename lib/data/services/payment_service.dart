@@ -1,6 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/payment_method_model.dart'
     show PaymentMethodModel, PaymentMethodType, PaymentStatus;
+import '../repositories/payment_method_repository.dart';
 import 'payment_integration_status.dart';
 
 /// Client-side payment facade.
@@ -14,10 +14,8 @@ class PaymentService {
   factory PaymentService() => _instance;
   PaymentService._internal();
 
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  CollectionReference get _paymentMethodsCollection =>
-      _firestore.collection('paymentMethods');
+  final PaymentMethodRepository _paymentMethodRepository =
+      PaymentMethodRepository();
 
   Future<PaymentResult> processSubscriptionPayment({
     required String userId,
@@ -55,20 +53,7 @@ class PaymentService {
   }
 
   Future<List<PaymentMethodModel>> getUserPaymentMethods(String userId) async {
-    try {
-      final snapshot = await _paymentMethodsCollection
-          .where('userId', isEqualTo: userId)
-          .where('isActive', isEqualTo: true)
-          .orderBy('isDefault', descending: true)
-          .orderBy('createdAt', descending: true)
-          .get();
-
-      return snapshot.docs
-          .map((doc) => PaymentMethodModel.fromFirestore(doc))
-          .toList();
-    } catch (_) {
-      return [];
-    }
+    return _paymentMethodRepository.getUserPaymentMethods(userId);
   }
 
   Future<PaymentMethodModel> addPaymentMethod({
@@ -78,13 +63,9 @@ class PaymentService {
     required bool isDefault,
     Map<String, dynamic>? additionalData,
   }) async {
-    if (isDefault) {
-      await _unsetDefaultPaymentMethods(userId);
-    }
-
     final now = DateTime.now();
     final paymentMethod = PaymentMethodModel(
-      id: _paymentMethodsCollection.doc().id,
+      id: '',
       userId: userId,
       type: type,
       name: name,
@@ -102,32 +83,11 @@ class PaymentService {
       accountNumber: additionalData?['accountNumber'],
       accountHolderName: additionalData?['accountHolderName'],
     );
-
-    await _paymentMethodsCollection
-        .doc(paymentMethod.id)
-        .set(paymentMethod.toFirestore());
-    return paymentMethod;
-  }
-
-  Future<void> _unsetDefaultPaymentMethods(String userId) async {
-    final snapshot = await _paymentMethodsCollection
-        .where('userId', isEqualTo: userId)
-        .where('isDefault', isEqualTo: true)
-        .get();
-
-    for (final doc in snapshot.docs) {
-      await doc.reference.update({
-        'isDefault': false,
-        'updatedAt': Timestamp.fromDate(DateTime.now()),
-      });
-    }
+    return _paymentMethodRepository.addPaymentMethod(paymentMethod);
   }
 
   Future<void> deletePaymentMethod(String paymentMethodId) async {
-    await _paymentMethodsCollection.doc(paymentMethodId).update({
-      'isActive': false,
-      'updatedAt': Timestamp.fromDate(DateTime.now()),
-    });
+    await _paymentMethodRepository.deletePaymentMethod(paymentMethodId);
   }
 }
 

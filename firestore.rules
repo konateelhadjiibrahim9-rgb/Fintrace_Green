@@ -2,273 +2,296 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // ========================================
-    // HELPER FUNCTIONS
-    // ========================================
-    
-    // Fonction pour vérifier si l'utilisateur est Premium
-    function isPremiumUser(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data.isPremium == true;
+    function signedIn() {
+      return request.auth != null;
     }
-    
-    // Fonction pour vérifier si l'utilisateur est Admin
-    // Vérifie si l'UID existe dans users (avec role admin), admins, ou admin_users
+
+    function owner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Administration remains a controlled server/admin concern. These checks
+    // are only used for the existing admin read surfaces; all admin writes are
+    // performed with the Admin SDK.
     function isAdmin(auth) {
       return auth != null && (
-        get(/databases/$(database)/documents/users/$(auth.uid)).data.role in ['admin', 'superadmin', 'super_admin'] ||
+        get(/databases/$(database)/documents/users/$(auth.uid)).data.role
+          in ['admin', 'superadmin', 'super_admin'] ||
         exists(/databases/$(database)/documents/admins/$(auth.uid)) ||
         exists(/databases/$(database)/documents/admin_users/$(auth.uid))
       );
     }
-    
-    // ========================================
-    // USERS - Données utilisateur
-    // ========================================
-    match /users/{userId} {
-      // Utilisateur peut lire/écrire ses propres données
-      // Admins peuvent lire toutes les données utilisateurs
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin(request.auth));
-      // Les rôles et droits commerciaux sont exclusivement gérés par le backend.
-      // Sans cette restriction, un utilisateur pouvait s'accorder admin/premium.
-      allow create: if request.auth != null
-        && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny([
-          'role', 'isAdmin', 'isPremium', 'subscription', 'permissions',
-          'adminId', 'admin', 'superAdmin', 'superadmin'
+
+    // ----------------------------------------------------------------------
+    // User profile and personal, non-financial preferences
+    // ----------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if owner(uid);
+
+      allow create: if owner(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'displayName', 'phoneNumber',
+          'profileImage', 'profilePhoto', 'photoUrl', 'photoUpdatedAt',
+          'currency', 'language', 'notificationsEnabled', 'fcmToken',
+          'fcmTokenUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && (!request.resource.data.keys().hasAny(['uid'])
+            || request.resource.data.uid == uid);
+
+      allow update: if owner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'fullName', 'displayName', 'phoneNumber', 'profileImage',
+          'profilePhoto', 'photoUrl', 'photoUpdatedAt', 'currency',
+          'language', 'notificationsEnabled', 'fcmToken',
+          'fcmTokenUpdatedAt', 'updatedAt'
         ]);
-      allow update: if request.auth != null
-        && request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'role', 'isAdmin', 'isPremium', 'subscription', 'permissions',
-          'adminId', 'admin', 'superAdmin', 'superadmin'
-        ]);
-      allow delete: if request.auth != null && request.auth.uid == userId;
-      
-      // Transactions - sous-collection de l'utilisateur
-      match /transactions/{transactionId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Account deletion is managed by the authenticated backend flow.
+      allow delete: if false;
+
+      match /accounts/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
       }
-      
-      // Budgets - sous-collection de l'utilisateur  
-      match /budgets/{budgetId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /mobileMoneyAccounts/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
       }
-      
-      // Accounts - sous-collection de l'utilisateur
-      match /accounts/{accountId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /mobileMoneyTransactions/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
       }
-      
-      // Invoices - sous-collection de l'utilisateur
-      match /invoices/{invoiceId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /transactions/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
       }
-      
-      // Savings Goals - sous-collection de l'utilisateur
-      match /savings_goals/{savingId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /budgets/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
       }
-      
-      // Recurring Transactions - sous-collection de l'utilisateur
-      match /recurring_transactions/{recurringId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /savings_goals/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
       }
-      
-      // Bills - sous-collection de l'utilisateur
-      match /bills/{billId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /recurring_transactions/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
       }
-      
-      // Utilities - sous-collection de l'utilisateur
-      match /utilities/{utilityId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /transactionRules/{id} {
+        allow read: if owner(uid);
+        allow create: if owner(uid)
+          && request.resource.data.userId == uid
+          && request.resource.data.keys().hasOnly([
+            'id', 'userId', 'name', 'description', 'targetField',
+            'condition', 'conditionValue', 'transactionType',
+            'targetCategory', 'targetTags', 'action', 'priority',
+            'isActive', 'notes', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'description', 'targetField', 'condition',
+            'conditionValue', 'transactionType', 'targetCategory',
+            'targetTags', 'action', 'priority', 'isActive', 'notes',
+            'updatedAt'
+          ]);
+        allow delete: if owner(uid) && resource.data.userId == uid;
       }
-      
-      // Mobile Money Accounts - sous-collection de l'utilisateur
-      match /mobileMoneyAccounts/{accountId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /invoices/{id} {
+        allow read: if owner(uid);
+        allow create: if owner(uid)
+          && request.resource.data.userId == uid
+          && request.resource.data.id == id
+          && request.resource.data.status == 'PENDING'
+          && request.resource.data.keys().hasOnly([
+            'id', 'userId', 'accountId', 'title', 'description', 'amount',
+            'category', 'dueDate', 'status', 'createdAt'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'accountId', 'title', 'description', 'amount', 'category',
+            'dueDate'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && resource.data.status == 'PENDING'
+          && request.resource.data.status == 'PAID'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'paidAt', 'paymentNote'
+          ]);
+        allow delete: if owner(uid) && resource.data.userId == uid;
       }
-      
-      // Mobile Money Transactions - sous-collection de l'utilisateur
-      match /mobileMoneyTransactions/{transactionId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /settings/{id} {
+        allow read: if owner(uid);
+        allow create: if owner(uid)
+          && id == 'preferences'
+          && request.resource.data.userId == uid
+          && request.resource.data.keys().hasOnly([
+            'userId', 'themeMode', 'languageCode', 'currencyDisplay',
+            'dateFormat', 'enableBiometric', 'enableNotifications',
+            'enableDataBackup', 'autoBackup', 'autoBackupFrequencyDays',
+            'enableOfflineMode', 'shareAnonymousAnalytics'
+          ]);
+        allow create: if owner(uid)
+          && id.matches('backup_.*')
+          && request.resource.data.userId == uid
+          && request.resource.data.keys().hasOnly([
+            'userId', 'themeMode', 'languageCode', 'currencyDisplay',
+            'dateFormat', 'enableBiometric', 'enableNotifications',
+            'enableDataBackup', 'autoBackup', 'autoBackupFrequencyDays',
+            'enableOfflineMode', 'shareAnonymousAnalytics', 'backupDate'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'themeMode', 'languageCode', 'currencyDisplay', 'dateFormat',
+            'enableBiometric', 'enableNotifications', 'enableDataBackup',
+            'autoBackup', 'autoBackupFrequencyDays', 'enableOfflineMode',
+            'shareAnonymousAnalytics'
+          ]);
+        allow delete: if owner(uid) && resource.data.userId == uid;
       }
-    }
-    
-    // Subscriptions - Collection globale
-    match /subscriptions/{subscriptionId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      // Création et changement de plan uniquement après validation serveur d'un paiement.
-      allow create, update: if false;
-      allow delete: if false; // Ne pas autoriser la suppression
-    }
-    
-    // Partners - Collection globale (lecture publique pour utilisateurs authentifiés)
-    match /partners/{partnerId} {
-      allow read: if request.auth != null;
-      allow write: if false; // Seuls les admins peuvent modifier (via console)
-    }
-    
-    // Partner Redemptions - Collection globale
-    match /partnerRedemptions/{redemptionId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update, delete: if false; // Pas de modification après création
-    }
-    
-    // Payment Methods - Collection globale
-    match /paymentMethods/{paymentMethodId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
-    }
-    
-    // Legacy paymentTransactions collection is intentionally retired. New
-    // payment records use payment_transactions below.
-    match /paymentTransactions/{transactionId} {
-      allow read, write: if false;
+
+      match /activityLogs/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /reports/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /exports/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /carbon_footprints/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /userSessions/{id} {
+        allow read, write: if false;
+      }
+
+      match /notifications/{id} {
+        allow read: if owner(uid);
+        allow create, delete: if false;
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isRead']);
+      }
     }
 
-    // Canonical payment ledger. All writes are performed by the backend after
-    // a verified provider callback; the client may only read its own history.
-    match /payment_transactions/{transactionId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+    // ----------------------------------------------------------------------
+    // Personal reads of server-owned global records
+    // ----------------------------------------------------------------------
+    match /transactions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /paymentMethods/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /subscriptions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow create, update: if false;
+      allow delete: if false;
+    }
+
+    match /payment_transactions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
       allow create, update, delete: if false;
     }
 
-    // CinetPay Transactions - Collection globale (paiements CinetPay)
-    // SÉCURITÉ PRODUCTION: Lecture seule pour le client, écriture via backend uniquement
-    match /cinetpay_transactions/{transactionId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if false; // Écriture via backend Admin SDK uniquement
-      allow update: if false; // Mise à jour via webhook/backend uniquement
-      allow delete: if false; // Pas de suppression
+    match /cinetpay_transactions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow create, update, delete: if false;
     }
 
-    // Referral Codes - Collection globale (codes de parrainage)
-    match /referral_codes/{code} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if false; // Pas de modification après création
-      allow delete: if false; // Pas de suppression
+    match /partnerRedemptions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
     }
 
-    // Referrals - Collection globale (relations de parrainage)
-    match /referrals/{referralId} {
-      allow read: if request.auth != null && (request.auth.uid == resource.data.referrerId || request.auth.uid == resource.data.refereeId);
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.refereeId;
-      allow update: if false; // Pas de modification après création
-      allow delete: if false; // Pas de suppression
+    // Partner catalog is a read-only authenticated product surface. Redemptions
+    // remain server-owned above.
+    match /partners/{id} {
+      allow read: if signedIn();
+      allow write: if false;
     }
 
-    // Legacy manual payment requests are retained for historical inspection
-    // only. No client can create or mutate them.
-    match /pending_payments/{paymentId} {
-      allow read: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.adminId);
-      allow create: if false;
-      allow update: if false; // Mise à jour via admin uniquement
-      allow delete: if false; // Pas de suppression
-    }
-
-    // Archived Payments - Collection globale (paiements archivés)
-    match /archived_payments/{paymentId} {
-      allow read: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.adminId);
-      allow create: if false; // Création via admin uniquement
-      allow update: if false; // Pas de modification
-      allow delete: if false; // Pas de suppression
-    }
-
-    // Transactions - Collection globale (pour calcul ESG)
-    // SÉCURITÉ PRODUCTION: Lecture/écriture pour l'utilisateur sur ses propres transactions
-    match /transactions/{transactionId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      allow update: if request.auth != null
-        && request.auth.uid == resource.data.userId
-        && request.resource.data.userId == request.auth.uid
-        // A create/replay write carries this marker. Rejecting it on update
-        // makes the client-side set operation create-only without allowing
-        // reads of missing documents or writes to another user's ledger.
-        && !request.resource.data.keys().hasAny(['_fintraceCreateAttempt']);
-      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
-    }
-    
-    // AI Insights - Collection globale (Premium)
-    match /aiInsights/{insightId} {
-      allow read: if request.auth != null 
-        && request.auth.uid == resource.data.userId 
-        && isPremiumUser(request.auth.uid);
-      allow create: if request.auth != null 
-        && request.auth.uid == request.resource.data.userId 
-        && isPremiumUser(request.auth.uid);
-      allow update: if request.auth != null 
-        && request.auth.uid == resource.data.userId 
-        && isPremiumUser(request.auth.uid);
-      allow delete: if request.auth != null 
-        && request.auth.uid == resource.data.userId 
-        && isPremiumUser(request.auth.uid);
-    }
-    
-    // Financial Predictions - Collection globale (Premium)
-    match /financialPredictions/{predictionId} {
-      allow read: if request.auth != null 
-        && request.auth.uid == resource.data.userId 
-        && isPremiumUser(request.auth.uid);
-      allow create: if request.auth != null 
-        && request.auth.uid == request.resource.data.userId 
-        && isPremiumUser(request.auth.uid);
-      allow update: if request.auth != null 
-        && request.auth.uid == resource.data.userId 
-        && isPremiumUser(request.auth.uid);
-      allow delete: if false;
-    }
-    
-    // ========================================
-    // ADMINS - Comptes administrateurs
-    // Accessible via Firebase Admin SDK (backend) et lecture par admins authentifiés
-    // ========================================
-    match /admins/{adminId} {
+    // ----------------------------------------------------------------------
+    // Admin-controlled records: reads are restricted to verified admins and
+    // all writes remain Admin SDK/backend-only.
+    // ----------------------------------------------------------------------
+    match /admins/{id} {
       allow read: if isAdmin(request.auth);
-      allow write: if false; // Écriture via Admin SDK uniquement
+      allow write: if false;
     }
-    
-    // ========================================
-    // ADMIN USERS - Collection alternative pour admins
-    // ========================================
-    match /admin_users/{adminId} {
+
+    match /admin_users/{id} {
       allow read: if isAdmin(request.auth);
-      allow write: if false; // Écriture via Admin SDK uniquement
+      allow write: if false;
     }
-    
-    // ========================================
-    // ADMIN AUDIT LOGS - Journal d'audit
-    // Accessible uniquement via Firebase Admin SDK (backend)
-    // ========================================
-    match /admin_audit_logs/{logId} {
+
+    match /admin_audit_logs/{id} {
       allow read, write: if false;
     }
-    
-    // ========================================
-    // ACTIVITY LOGS - Journaux d'activité
-    // ========================================
-    match /activity_logs/{logId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null
-        && request.auth.uid == request.resource.data.userId;
-    }
-    
-    // ========================================
-    // HEALTH CHECK - Vérification système (backend only)
-    // ========================================
-    match /_health_check/{docId} {
-      allow read, write: if false;
-    }
-    
-    // ========================================
-    // DEFAULT - Tout refuser par défaut
-    // ========================================
+
+    // ----------------------------------------------------------------------
+    // Explicitly backend-only or retired global collections
+    // ----------------------------------------------------------------------
+    match /accounts/{id} { allow read, write: if false; }
+    match /mobileMoneyAccounts/{id} { allow read, write: if false; }
+    match /mobileMoneyTransactions/{id} { allow read, write: if false; }
+    match /budgets/{id} { allow read, write: if false; }
+    match /savings_goals/{id} { allow read, write: if false; }
+    match /paymentTransactions/{id} { allow read, write: if false; }
+    match /cinetpayTransactions/{id} { allow read, write: if false; }
+    match /aiInsights/{id} { allow read, write: if false; }
+    match /financialPredictions/{id} { allow read, write: if false; }
+    match /userSessions/{id} { allow read, write: if false; }
+    match /reports/{id} { allow read, write: if false; }
+    match /exports/{id} { allow read, write: if false; }
+    match /carbon_footprints/{id} { allow read, write: if false; }
+    match /activity_logs/{id} { allow read, write: if false; }
+    match /transaction_rules/{id} { allow read, write: if false; }
+    match /referral_codes/{id} { allow read, write: if false; }
+    match /referrals/{id} { allow read, write: if false; }
+    match /pending_payments/{id} { allow read, write: if false; }
+    match /archived_payments/{id} { allow read, write: if false; }
+    match /api_subscriptions/{id} { allow read, write: if false; }
+    match /api_keys/{id} { allow read, write: if false; }
+    match /api_usage/{id} { allow read, write: if false; }
+    match /promo_codes/{id} { allow read, write: if false; }
+    match /esg_benchmarks/{id} { allow read, write: if false; }
+    match /esg_scores/{id} { allow read, write: if false; }
+    match /_health_check/{id} { allow read, write: if false; }
+
+    // Deny-by-default: no unlisted path can become writable through an
+    // additive match elsewhere in this file.
     match /{document=**} {
       allow read, write: if false;
     }

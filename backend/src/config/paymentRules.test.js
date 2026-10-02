@@ -22,7 +22,9 @@ describe('Firestore payment schema protection', () => {
 
   test('keeps the canonical payment ledger backend-write-only', () => {
     const block = blockFor('payment_transactions');
-    expect(block).toContain("allow read: if request.auth != null && request.auth.uid == resource.data.userId;");
+    expect(block).toMatch(
+      /allow read: if (signedIn\(\) && )?request\.auth\.uid == resource\.data\.userId;/,
+    );
     expect(block).toContain('allow create, update, delete: if false;');
   });
 

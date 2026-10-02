@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/utils/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 
@@ -163,28 +163,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
         final mmTransactionRepository = MobileMoneyTransactionRepository();
         await mmTransactionRepository.createTransaction(transaction);
-
-        // Mettre à jour le solde
-        AppLogger.info(
-          '💰 Mise à jour solde - Solde actuel: ${mmAccount.currentBalance}',
-        );
-        AppLogger.info(
-          '💰 Type transaction: $_selectedType, Montant: ${double.parse(_amountController.text)}',
-        );
-
-        final newBalance = _calculateNewBalance(
-          mmAccount.currentBalance,
-          _selectedType,
-          double.parse(_amountController.text),
-        );
-
-        AppLogger.info('💰 Nouveau solde calculé: $newBalance');
-
-        await mmRepository.updateAccount(
-          mmAccount.copyWith(currentBalance: newBalance),
-        );
-
-        AppLogger.info('✅ Solde mis à jour dans Firestore');
+        // The backend commits the Mobile Money transaction and account
+        // balance atomically. Flutter must not issue a second balance write.
 
         // Forcer le rafraîchissement du StreamProvider Mobile Money
         ref.invalidate(mobileMoneyAccountsProvider(user.uid));
@@ -653,7 +633,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                                   AppLogger.info(
                                     '🔄 Début création compte Mobile Money...',
                                   );
-                                  final firestore = FirebaseFirestore.instance;
                                   final now = DateTime.now();
 
                                   // Récupérer l'utilisateur connecté
@@ -699,19 +678,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                                   );
 
                                   AppLogger.info(
-                                    '💾 Écriture dans Firestore avec modèle...',
+                                    '💾 Création via le backend sécurisé...',
                                   );
-                                  final docRef = firestore
-                                      .collection('users')
-                                      .doc(userId)
-                                      .collection('mobileMoneyAccounts')
-                                      .doc();
-
-                                  final accountWithId = mobileMoneyAccount
-                                      .copyWith(id: docRef.id);
-                                  await docRef.set(accountWithId.toJson());
+                                  final accountRepository =
+                                      MobileMoneyAccountRepository();
+                                  final createdAccount = await accountRepository
+                                      .createAccount(mobileMoneyAccount);
                                   AppLogger.info(
-                                    '✅ Données écrites avec ID: ${docRef.id}',
+                                    '✅ Compte créé avec ID: ${createdAccount.id}',
                                   );
 
                                   // Forcer le rafraîchissement du StreamProvider

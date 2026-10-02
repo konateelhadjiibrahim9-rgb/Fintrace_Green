@@ -79,7 +79,7 @@ class RecurringTransactionNotifier extends StateNotifier<AsyncValue<void>> {
   Future<void> deleteRecurringTransaction(String id) async {
     state = const AsyncValue.loading();
     try {
-      await _repository.delete(id);
+      await _repository.delete(userId, id);
       state = const AsyncValue.data(null);
       AppLogger.info('✅ Transaction récurrente supprimée: $id');
     } catch (e, st) {

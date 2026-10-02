@@ -93,11 +93,6 @@ class TransactionPipeline {
       // 5. Générer des recommandations
       final recommendations = await _aiService.generateRecommendations(esgScore);
 
-      // 6. Mettre à jour le score ESG si userId est disponible
-      if (userId != null) {
-        await _aiService.updateUserEsgScore(userId, esgScore);
-      }
-
       final result = {
         'transactionId': transaction['id'],
         'category': category,

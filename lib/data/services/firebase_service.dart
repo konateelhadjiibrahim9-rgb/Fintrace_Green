@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../../core/config/firebase_environment.dart';
 import '../../core/utils/app_logger.dart';
+import 'api_client.dart';
 
 class FirebaseService {
   static final FirebaseService _instance = FirebaseService._internal();
@@ -107,14 +108,33 @@ class FirebaseService {
   // Firestore Methods
   Future<void> createUser({
     required String uid,
-    required Map<String, dynamic> userData,
+    required String email,
+    required String fullName,
+    String? profileImage,
+    String? phoneNumber,
+    String? displayName,
+    String? photoUrl,
+    String? currency,
+    String? language,
+    bool? notificationsEnabled,
   }) async {
     try {
-      await _firestore.collection('users').doc(uid).set({
-        ...userData,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      final payload = <String, dynamic>{
+        'email': email,
+        'fullName': fullName,
+        if (profileImage != null) 'profileImage': profileImage,
+        if (phoneNumber != null) 'phoneNumber': phoneNumber,
+        if (displayName != null) 'displayName': displayName,
+        if (photoUrl != null) 'photoUrl': photoUrl,
+        if (currency != null) 'currency': currency,
+        if (language != null) 'language': language,
+        if (notificationsEnabled != null)
+          'notificationsEnabled': notificationsEnabled,
+      };
+
+      payload['createdAt'] = FieldValue.serverTimestamp();
+      payload['updatedAt'] = FieldValue.serverTimestamp();
+      await _firestore.collection('users').doc(uid).set(payload);
       AppLogger.info('✅ User document created: $uid');
     } catch (e) {
       AppLogger.error('❌ Error creating user document', e);
@@ -134,13 +154,38 @@ class FirebaseService {
 
   Future<void> updateUser({
     required String uid,
-    required Map<String, dynamic> data,
+    String? fullName,
+    String? displayName,
+    String? profileImage,
+    String? profilePhoto,
+    String? phoneNumber,
+    String? photoUrl,
+    String? currency,
+    String? language,
+    bool? notificationsEnabled,
+    String? fcmToken,
+    bool removeFcmToken = false,
   }) async {
     try {
-      await _firestore.collection('users').doc(uid).update({
-        ...data,
+      final data = <String, dynamic>{
+        if (fullName != null) 'fullName': fullName,
+        if (displayName != null) 'displayName': displayName,
+        if (profileImage != null) 'profileImage': profileImage,
+        if (profilePhoto != null) 'profilePhoto': profilePhoto,
+        if (phoneNumber != null) 'phoneNumber': phoneNumber,
+        if (photoUrl != null) 'photoUrl': photoUrl,
+        if (currency != null) 'currency': currency,
+        if (language != null) 'language': language,
+        if (notificationsEnabled != null)
+          'notificationsEnabled': notificationsEnabled,
+        if (fcmToken != null) 'fcmToken': fcmToken,
+        if (removeFcmToken) 'fcmToken': FieldValue.delete(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+
+      if (data.length == 1) return;
+
+      await _firestore.collection('users').doc(uid).update(data);
       AppLogger.info('✅ User updated: $uid');
     } catch (e) {
       AppLogger.error('❌ Error updating user', e);
@@ -148,18 +193,26 @@ class FirebaseService {
     }
   }
 
-  // Transactions Collection
+  // Legacy compatibility entry point. Mutations are routed through the
+  // authenticated backend so quota, ledger and idempotency cannot be bypassed.
   Future<void> addTransaction({
     required String userId,
     required Map<String, dynamic> transactionData,
   }) async {
     try {
-      await _firestore.collection('transactions').add({
-        ...transactionData,
-        'userId': userId,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      AppLogger.info('✅ Transaction added for user: $userId');
+      final idempotencyKey = transactionData['idempotencyKey']?.toString();
+      if (idempotencyKey == null || idempotencyKey.isEmpty) {
+        throw ArgumentError('idempotencyKey est requis pour une transaction.');
+      }
+      await ApiClient().post(
+        '/transactions',
+        data: {
+          ...transactionData,
+          'idempotencyKey': idempotencyKey,
+        },
+        options: await ApiClient().authenticatedOptions(),
+      );
+      AppLogger.info('✅ Transaction routed through backend for user: $userId');
     } catch (e) {
       AppLogger.error('❌ Error adding transaction', e);
       rethrow;

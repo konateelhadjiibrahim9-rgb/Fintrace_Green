@@ -6,11 +6,16 @@ import 'package:integration_test/integration_test.dart';
 import 'package:fin_trace/core/config/firebase_environment.dart';
 import 'package:fin_trace/data/models/account_model.dart';
 import 'package:fin_trace/data/models/budget_model.dart';
+import 'package:fin_trace/data/models/mobile_money_provider.dart';
+import 'package:fin_trace/data/models/mobile_money_transaction.dart';
 import 'package:fin_trace/data/models/transaction_model.dart';
 import 'package:fin_trace/data/repositories/account_repository.dart';
 import 'package:fin_trace/data/repositories/firebase_budget_repository.dart';
 import 'package:fin_trace/data/repositories/firebase_transaction_repository.dart';
+import 'package:fin_trace/data/repositories/mobile_money_account_repository.dart';
+import 'package:fin_trace/data/repositories/mobile_money_transaction_repository.dart';
 import 'package:fin_trace/data/services/firebase_service.dart';
+import 'package:fin_trace/data/services/database_reset_service.dart';
 import 'package:fin_trace/data/services/sync_service.dart';
 import 'package:fin_trace/main.dart' as app;
 
@@ -30,9 +35,12 @@ void main() {
     final firestore = FirebaseFirestore.instance;
     final firebaseService = FirebaseService();
     final accountRepository = AccountRepository(firestore: firestore);
+    final mobileMoneyAccountRepository = MobileMoneyAccountRepository();
     final transactionRepository = FirebaseTransactionRepository();
+    final mobileMoneyTransactionRepository = MobileMoneyTransactionRepository();
     final budgetRepository = FirebaseBudgetRepository();
     final syncService = SyncService();
+    final resetService = DatabaseResetService(firestore: firestore);
 
     final suffix = DateTime.now().microsecondsSinceEpoch;
     final email = 'integration-$suffix@fintrace-emulator.test';
@@ -58,27 +66,23 @@ void main() {
       final userId = authenticatedUser.uid;
       await firebaseService.createUser(
         uid: userId,
-        userData: {
-          'email': email,
-          'fullName': 'FinTrace Emulator Test',
-          'emailVerified': false,
-          'phoneVerified': false,
-          'verificationStatus': 'pending',
-        },
+        email: email,
+        fullName: 'FinTrace Emulator Test',
       );
 
       // A Mobile Money account with a zero opening balance must not create
       // an automatic financial transaction.
-      final createdAccountId = 'mobile-money-$suffix';
-      accountId = createdAccountId;
+      final createdMobileMoneyAccountId = 'mobile-money-$suffix';
       final account = AccountModel(
-        id: createdAccountId,
+        id: createdMobileMoneyAccountId,
         userId: userId,
         name: 'Mobile Money Emulator',
         type: 'MOBILE_MONEY',
         initialBalance: 0,
         currentBalance: 0,
         currency: 'XOF',
+        provider: 'wave',
+        phoneNumber: '+2250700000000',
         isDefault: true,
         color: '#1F77F2',
         icon: '📱',
@@ -88,11 +92,84 @@ void main() {
       await accountRepository.createAccount(account);
 
       final openingTransactions = await firestore
-          .collection('transactions')
+          .collection('users')
+          .doc(userId)
+          .collection('mobileMoneyTransactions')
           .where('userId', isEqualTo: userId)
-          .where('accountId', isEqualTo: createdAccountId)
+          .where('mobileMoneyAccountId', isEqualTo: createdMobileMoneyAccountId)
           .get();
       expect(openingTransactions.docs, isEmpty);
+
+      // Mobile Money transactions use their dedicated DTO/repository and must
+      // never resolve the Mobile Money account in users/{uid}/accounts.
+      final mobileMoneyDeposit = MobileMoneyTransaction(
+        id: 'mobile-deposit-$suffix',
+        userId: userId,
+        mobileMoneyAccountId: createdMobileMoneyAccountId,
+        provider: MobileMoneyProvider.wave,
+        externalId: 'mobile-deposit-external-$suffix',
+        type: MobileMoneyTransactionType.deposit,
+        status: MobileMoneyTransactionStatus.completed,
+        amount: 1700000,
+        currency: 'XOF',
+        description: 'Dépôt Mobile Money de test',
+        transactionDate: DateTime.now(),
+        createdAt: DateTime.now(),
+      );
+      final createdMobileMoneyTransaction = await mobileMoneyTransactionRepository
+          .createTransaction(mobileMoneyDeposit);
+      final replayedMobileMoneyTransaction =
+          await mobileMoneyTransactionRepository.createTransaction(
+            mobileMoneyDeposit,
+          );
+      expect(replayedMobileMoneyTransaction.id, createdMobileMoneyTransaction.id);
+      expect(
+        (await mobileMoneyAccountRepository.getAccount(
+          userId,
+          createdMobileMoneyAccountId,
+        ))?.currentBalance,
+        1700000,
+      );
+
+      final mobileMoneyPayment = mobileMoneyDeposit.copyWith(
+        id: 'mobile-payment-$suffix',
+        externalId: 'mobile-payment-external-$suffix',
+        type: MobileMoneyTransactionType.payment,
+        amount: 250000,
+        description: 'Paiement Mobile Money de test',
+      );
+      await mobileMoneyTransactionRepository.createTransaction(
+        mobileMoneyPayment,
+      );
+      expect(
+        (await mobileMoneyAccountRepository.getAccount(
+          userId,
+          createdMobileMoneyAccountId,
+        ))?.currentBalance,
+        1450000,
+      );
+
+      // The generic TransactionModel/repository contract is the bank DTO.
+      // Keep a distinct bank account for income/expense/offline scenarios;
+      // a Mobile Money id must never be resolved in users/{uid}/accounts.
+      final createdAccountId = 'bank-$suffix';
+      accountId = createdAccountId;
+      await accountRepository.createAccount(
+        AccountModel(
+          id: createdAccountId,
+          userId: userId,
+          name: 'Bank Emulator',
+          type: 'BANK',
+          initialBalance: 0,
+          currentBalance: 0,
+          currency: 'XOF',
+          isDefault: true,
+          color: '#1F77F2',
+          icon: '🏦',
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+      );
 
       final income = await transactionRepository.createTransaction(
         userId: userId,
@@ -112,6 +189,33 @@ void main() {
       final replayedIncome = await transactionRepository
           .createOfflineTransaction(transaction: income);
       expect(replayedIncome.id, income.id);
+      expect(
+        (await accountRepository.getAccountById(
+          userId,
+          createdAccountId,
+        ))?.currentBalance,
+        1700000,
+      );
+
+      // The same idempotency key must reject only a genuinely changed
+      // payload. Temporal values are canonicalized by the backend, while
+      // amount, account and millisecond-level date changes remain conflicts.
+      for (final changedIncome in <TransactionModel>[
+        income.copyWith(amount: income.amount + 1),
+        income.copyWith(accountId: 'different-account-$suffix'),
+        income.copyWith(
+          date: Timestamp.fromDate(
+            income.date.toDate().add(const Duration(milliseconds: 1)),
+          ),
+        ),
+      ]) {
+        await expectLater(
+          transactionRepository.createOfflineTransaction(
+            transaction: changedIncome,
+          ),
+          throwsA(isA<StateError>()),
+        );
+      }
       expect(
         (await accountRepository.getAccountById(
           userId,
@@ -206,12 +310,27 @@ void main() {
       );
       await syncService.addToSyncQueue(offlineTransaction);
       expect(syncService.getPendingCount(), 1);
-      await transactionRepository.createOfflineTransaction(
-        transaction: offlineTransaction,
+      final concurrentRetries = await Future.wait([
+        transactionRepository.createOfflineTransaction(
+          transaction: offlineTransaction,
+        ),
+        transactionRepository.createOfflineTransaction(
+          transaction: offlineTransaction,
+        ),
+      ]);
+      expect(
+        concurrentRetries.map((transaction) => transaction.id),
+        everyElement(createdOfflineId),
       );
       await transactionRepository.createOfflineTransaction(
         transaction: offlineTransaction,
       );
+      final offlineLedger = await firestore
+          .collection('transactions')
+          .where('userId', isEqualTo: userId)
+          .where('id', isEqualTo: createdOfflineId)
+          .get();
+      expect(offlineLedger.docs, hasLength(1));
       expect(syncService.getPendingCount(), 1);
       await syncService.markAsSynced('transaction_$createdOfflineId');
       expect(syncService.getPendingCount(), 0);
@@ -241,13 +360,8 @@ void main() {
         final otherUserId = otherUser.uid;
         await firebaseService.createUser(
           uid: otherUserId,
-          userData: {
-            'email': otherEmail,
-            'fullName': 'FinTrace Other Emulator Test',
-            'emailVerified': false,
-            'phoneVerified': false,
-            'verificationStatus': 'pending',
-          },
+          email: otherEmail,
+          fullName: 'FinTrace Other Emulator Test',
         );
         otherAccountId = 'other-account-$suffix';
         await accountRepository.createAccount(
@@ -278,7 +392,7 @@ void main() {
           transactionRepository.createOfflineTransaction(
             transaction: crossUserReplay,
           ),
-          throwsA(isA<FirebaseException>()),
+          throwsA(isA<StateError>()),
         );
         expect(
           (await accountRepository.getAccountById(
@@ -301,7 +415,7 @@ void main() {
             }
             await accountRepository.deleteAccount(otherUserId, otherAccountId);
           }
-          await firestore.collection('users').doc(otherUserId).delete();
+          await resetService.resetUserDatabase(otherUserId);
           await otherUser.delete();
           await auth.signInWithEmailAndPassword(
             email: email,
@@ -315,31 +429,7 @@ void main() {
       await syncService.clearSyncQueue();
       if (user != null) {
         final userId = user.uid;
-        if (offlineId != null) {
-          await transactionRepository.deleteTransaction(
-            userId: userId,
-            transactionId: offlineId,
-          );
-        }
-        if (expenseId != null) {
-          await transactionRepository.deleteTransaction(
-            userId: userId,
-            transactionId: expenseId,
-          );
-        }
-        if (incomeId != null) {
-          await transactionRepository.deleteTransaction(
-            userId: userId,
-            transactionId: incomeId,
-          );
-        }
-        if (budgetId != null) {
-          await budgetRepository.deleteBudget(userId, budgetId);
-        }
-        if (accountId != null) {
-          await accountRepository.deleteAccount(userId, accountId);
-        }
-        await firestore.collection('users').doc(userId).delete();
+        await resetService.resetUserDatabase(userId);
         await user.delete();
       }
     }

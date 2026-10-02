@@ -5,6 +5,9 @@ class BudgetModel {
   final String userId;
   final String category;
   final double limitAmount;
+  /// Existing documents without this field are treated as active for
+  /// backward-compatible quota enforcement.
+  final String status;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -13,6 +16,7 @@ class BudgetModel {
     required this.userId,
     required this.category,
     required this.limitAmount,
+    this.status = 'active',
     required this.createdAt,
     required this.updatedAt,
   });
@@ -23,6 +27,7 @@ class BudgetModel {
       'userId': userId,
       'category': category,
       'limitAmount': limitAmount,
+      'status': status,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -34,6 +39,7 @@ class BudgetModel {
       userId: json['userId'] ?? '',
       category: json['category'] ?? '',
       limitAmount: (json['limitAmount'] ?? 0).toDouble(),
+      status: json['status'] as String? ?? 'active',
       createdAt: json['createdAt'] is Timestamp
           ? (json['createdAt'] as Timestamp).toDate()
           : DateTime.parse(
@@ -52,6 +58,7 @@ class BudgetModel {
     String? userId,
     String? category,
     double? limitAmount,
+    String? status,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -60,6 +67,7 @@ class BudgetModel {
       userId: userId ?? this.userId,
       category: category ?? this.category,
       limitAmount: limitAmount ?? this.limitAmount,
+      status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

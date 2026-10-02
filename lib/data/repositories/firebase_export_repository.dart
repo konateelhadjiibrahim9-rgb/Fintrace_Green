@@ -69,14 +69,9 @@ class FirebaseExportRepository {
 
   /// Crée un nouvel export et retourne l'ID
   Future<String> createExport(String userId, ExportModel export) async {
-    final docRef = _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('exports')
-        .doc();
-
-    await docRef.set(export.copyWith(id: docRef.id).toJson());
-    return docRef.id;
+    throw UnsupportedError(
+      'Les exports persistés sont créés exclusivement par le backend.',
+    );
   }
 
   /// Met à jour un export
@@ -85,21 +80,15 @@ class FirebaseExportRepository {
     String exportId,
     Map<String, dynamic> updates,
   ) async {
-    await _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('exports')
-        .doc(exportId)
-        .update(updates);
+    throw UnsupportedError(
+      'Les résultats d’export sont mis à jour exclusivement par le backend.',
+    );
   }
 
   /// Supprime un export
   Future<void> deleteExport(String userId, String exportId) async {
-    await _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('exports')
-        .doc(exportId)
-        .delete();
+    throw UnsupportedError(
+      'La suppression des exports persistés est gérée exclusivement par le backend.',
+    );
   }
 }

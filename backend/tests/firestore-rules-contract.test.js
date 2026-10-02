@@ -4,7 +4,7 @@ const path = require('path');
 const rulesPath = path.join(__dirname, '..', '..', 'firestore.rules');
 const rules = fs.readFileSync(rulesPath, 'utf8');
 const transactionBlock = rules.match(
-  /match \/transactions\/\{transactionId\} \{([\s\S]*?)\n\s*\}\s*\n\s*\/\/ AI Insights/,
+  /^    match \/transactions\/\{[^}]+\} \{([\s\S]*?)\n\s*\}/m,
 );
 
 describe('Firestore transaction rules contract', () => {
@@ -15,20 +15,19 @@ describe('Firestore transaction rules contract', () => {
     );
   });
 
-  test('rejects create-marker rewrites without allowing missing-document reads', () => {
+  test('keeps the canonical ledger backend-write-only', () => {
     expect(transactionBlock).not.toBeNull();
     const block = transactionBlock[1];
 
-    expect(block).toContain(
-      "!request.resource.data.keys().hasAny(['_fintraceCreateAttempt'])",
-    );
-    expect(block).not.toMatch(/!exists\s*\(/);
+    expect(block).toContain('allow read: if signedIn()');
+    expect(block).toContain('allow write: if false;');
+    expect(block).not.toContain('allow create:');
+    expect(block).not.toContain('allow update:');
+    expect(block).not.toContain('allow delete:');
   });
 
-  test('keeps transaction creation bound to the authenticated owner', () => {
+  test('does not expose a client create path for the ledger', () => {
     expect(transactionBlock).not.toBeNull();
-    expect(transactionBlock[1]).toContain(
-      'request.auth.uid == request.resource.data.userId',
-    );
+    expect(transactionBlock[1]).not.toContain('request.resource.data.userId');
   });
 });

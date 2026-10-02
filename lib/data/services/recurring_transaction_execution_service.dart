@@ -1,16 +1,16 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import '../models/recurring_transaction_model.dart';
 import '../models/transaction_model.dart';
 import '../repositories/firebase_transaction_repository.dart';
 import '../repositories/account_repository.dart';
+import '../repositories/recurring_transaction_repository.dart';
 import '../../core/utils/app_logger.dart';
 
 /// Service pour gérer l'auto-création des transactions récurrentes
 class RecurringTransactionExecutionService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseTransactionRepository _transactionRepository =
       FirebaseTransactionRepository();
   final AccountRepository _accountRepository = AccountRepository();
+  final RecurringTransactionRepository _recurringRepository =
+      RecurringTransactionRepository();
 
   /// Exécuter les transactions récurrentes dues pour un utilisateur
   Future<List<TransactionModel>> executeRecurringTransactions({
@@ -28,22 +28,13 @@ class RecurringTransactionExecutionService {
       }
 
       // Récupérer tous les modèles récurrents actifs
-      final recurringRef = _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('recurringTransactions');
-
-      final snapshot = await recurringRef
-          .where('isEnabled', isEqualTo: true)
-          .get();
-
       final createdTransactions = <TransactionModel>[];
       final now = DateTime.now();
 
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final recurring = RecurringTransactionModel.fromJson(data, doc.id);
+      final recurringTransactions = await _recurringRepository
+          .getActiveByUserId(userId);
 
+      for (final recurring in recurringTransactions) {
         // Vérifier si elle doit s'exécuter
         if (!recurring.shouldExecuteToday()) {
           continue;
@@ -71,10 +62,11 @@ class RecurringTransactionExecutionService {
             newRemainingCount--;
           }
 
-          await recurringRef.doc(doc.id).update({
-            'lastExecutedAt': FieldValue.serverTimestamp(),
-            'remainingCount': newRemainingCount,
-          });
+          await _recurringRepository.markExecuted(
+            userId,
+            recurring.id,
+            newRemainingCount,
+          );
 
           AppLogger.info('✅ Transaction récurrente créée: ${recurring.title}');
         } catch (e) {
@@ -91,35 +83,6 @@ class RecurringTransactionExecutionService {
       return createdTransactions;
     } catch (e) {
       AppLogger.error('❌ Erreur exécution transactions récurrentes', e);
-      rethrow;
-    }
-  }
-
-  /// Vérifier et exécuter les transactions récurrentes pour tous les utilisateurs
-  /// À appeler via Cloud Function ou service de tâche planifiée
-  Future<void> checkAndExecuteAllRecurringTransactions() async {
-    try {
-      AppLogger.info('🔍 Vérification de toutes les transactions récurrentes');
-
-      final usersRef = _firestore.collection('users');
-      final usersSnapshot = await usersRef.get();
-
-      int totalCreated = 0;
-      for (var userDoc in usersSnapshot.docs) {
-        final userId = userDoc.id;
-        try {
-          final created = await executeRecurringTransactions(userId: userId);
-          totalCreated += created.length;
-        } catch (e) {
-          AppLogger.error('Erreur pour utilisateur $userId', e);
-        }
-      }
-
-      AppLogger.info(
-        '✅ Total de $totalCreated transactions récurrentes créées',
-      );
-    } catch (e) {
-      AppLogger.error('❌ Erreur vérification globale', e);
       rethrow;
     }
   }

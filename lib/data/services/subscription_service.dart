@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/utils/app_logger.dart';
 import '../models/subscription_model.dart';
@@ -98,24 +97,9 @@ class SubscriptionService {
   Future<Map<String, dynamic>> getSubscriptionStats() async => {};
 
   Future<String> generateReferralCode(String userId) async {
-    final code = _generateRandomCode(8);
-    await _firestore.collection('referral_codes').doc(code).set({
-      'userId': userId,
-      'code': code,
-      'createdAt': Timestamp.fromDate(DateTime.now()),
-      'used': false,
-    });
-    await _firestore.collection('users').doc(userId).update({
-      'referralCode': code,
-    });
-    return code;
-  }
-
-  String _generateRandomCode(int length) {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    final random = math.Random();
-    return List.generate(length, (_) => chars[random.nextInt(chars.length)])
-        .join();
+    throw UnsupportedError(
+      'Les codes de parrainage sont générés exclusivement par le backend.',
+    );
   }
 
   /// Referral rewards require an atomic server-side entitlement operation.

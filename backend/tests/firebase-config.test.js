@@ -40,4 +40,15 @@ describe('Firebase configuration safety', () => {
       /credentials locaux doivent correspondre au projet Firebase de test/,
     );
   });
+
+  test('fails closed when test mode is not routed to the Emulator Suite', () => {
+    process.env.NODE_ENV = 'test';
+    process.env.FINTRACE_ENV = 'test';
+    process.env.FIREBASE_PROJECT_ID = 'fintrace-green-emulator';
+    const firebaseConfig = require('../src/config/firebase');
+
+    expect(() => firebaseConfig.getFirebaseCredentialConfiguration()).toThrow(
+      /backend de test doit utiliser Firebase Local Emulator Suite/,
+    );
+  });
 });

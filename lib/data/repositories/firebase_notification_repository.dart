@@ -1,27 +1,64 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
 import 'package:fin_trace/data/models/notification_model.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 
 class FirebaseNotificationRepository {
   final FirebaseFirestore _firestore;
+  final ApiClient _apiClient;
 
-  FirebaseNotificationRepository({required FirebaseFirestore firestore})
-    : _firestore = firestore;
+  FirebaseNotificationRepository({
+    required FirebaseFirestore firestore,
+    ApiClient? apiClient,
+  }) : _firestore = firestore,
+       _apiClient = apiClient ?? ApiClient();
 
-  // Create notification
+  void _assertOwner(String userId) {
+    if (FirebaseAuth.instance.currentUser?.uid != userId) {
+      throw StateError(
+        'Une notification ne peut être modifiée que par son propriétaire.',
+      );
+    }
+  }
+
+  // Notification documents are created by the authenticated backend only.
+  // This client method is a network facade; it never writes Firestore.
   Future<String> createNotification(
     String userId,
     NotificationModel notification,
   ) async {
     try {
-      final docRef = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('notifications')
-          .add(notification.toJson());
+      _assertOwner(userId);
+      final response = await _apiClient.post(
+        '/notifications',
+        data: {
+          'type': notification.type.name,
+          'title': notification.title,
+          'message': notification.message,
+          if (notification.description != null)
+            'description': notification.description,
+          if (notification.dataJson != null) 'dataJson': notification.dataJson,
+          'channels': notification.channels
+              .map((channel) => channel.name)
+              .toList(),
+        },
+        options: await _apiClient.authenticatedOptions(),
+      );
 
-      AppLogger.info('Notification créée: ${docRef.id}');
-      return docRef.id;
+      final body = response.data;
+      if (body is! Map || body['success'] != true || body['data'] is! Map) {
+        throw StateError('Réponse de création de notification invalide.');
+      }
+      final data = Map<String, dynamic>.from(body['data'] as Map);
+      final notificationId = data['notificationId'] as String?;
+      if (notificationId == null || notificationId.isEmpty) {
+        throw StateError(
+          'La réponse ne contient pas l’identifiant de notification.',
+        );
+      }
+      AppLogger.info('Notification créée par le backend: $notificationId');
+      return notificationId;
     } catch (e, stackTrace) {
       AppLogger.error(
         'Erreur lors de la création de notification',
@@ -138,6 +175,7 @@ class FirebaseNotificationRepository {
   // Mark as read
   Future<void> markAsRead(String userId, String notificationId) async {
     try {
+      _assertOwner(userId);
       await _firestore
           .collection('users')
           .doc(userId)
@@ -155,6 +193,7 @@ class FirebaseNotificationRepository {
   // Mark all as read
   Future<void> markAllAsRead(String userId) async {
     try {
+      _assertOwner(userId);
       final snapshot = await _firestore
           .collection('users')
           .doc(userId)
@@ -175,52 +214,16 @@ class FirebaseNotificationRepository {
 
   // Delete notification
   Future<void> deleteNotification(String userId, String notificationId) async {
-    try {
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('notifications')
-          .doc(notificationId)
-          .delete();
-
-      AppLogger.info('Notification supprimée: $notificationId');
-    } catch (e, stackTrace) {
-      AppLogger.error(
-        'Erreur lors de la suppression de notification',
-        e,
-        stackTrace,
-      );
-      rethrow;
-    }
+    throw UnsupportedError(
+      'La suppression des notifications est réservée au backend/système.',
+    );
   }
 
   // Delete expired notifications
   Future<int> deleteExpiredNotifications(String userId) async {
-    try {
-      final now = DateTime.now();
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('notifications')
-          .where('expiresAt', isLessThan: Timestamp.fromDate(now))
-          .get();
-
-      int count = 0;
-      for (final doc in snapshot.docs) {
-        await doc.reference.delete();
-        count++;
-      }
-
-      AppLogger.info('$count notifications expirées supprimées');
-      return count;
-    } catch (e, stackTrace) {
-      AppLogger.error(
-        'Erreur lors de la suppression des notifications expirées',
-        e,
-        stackTrace,
-      );
-      return 0;
-    }
+    throw UnsupportedError(
+      'Le nettoyage des notifications est réservé au backend/système.',
+    );
   }
 
   // Get notifications by type

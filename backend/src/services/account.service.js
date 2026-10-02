@@ -2,6 +2,7 @@ const { getDb } = require('../config/firebase');
 const admin = require('firebase-admin');
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
+const quotaService = require('./quota.service');
 
 function toDate(val) {
   if (!val) return null;
@@ -19,6 +20,37 @@ function toDate(val) {
     return Number.isNaN(d.getTime()) ? null : d;
   }
   return null;
+}
+
+function isMobileMoneyType(type) {
+  return String(type || '').toUpperCase() === 'MOBILE_MONEY' ||
+    String(type || '').toLowerCase() === 'mobilemoney';
+}
+
+function accountCollectionName(isMobileMoney) {
+  return isMobileMoney ? 'mobileMoneyAccounts' : 'accounts';
+}
+
+function serializeUserAccount(data, isMobileMoney) {
+  const record = { ...data };
+  for (const key of ['createdAt', 'updatedAt', 'lastSyncDate']) {
+    if (record[key]) record[key] = toDate(record[key])?.toISOString() || null;
+  }
+  return {
+    ...record,
+    accountType: isMobileMoney ? 'mobileMoney' : 'bank',
+    type: isMobileMoney ? 'MOBILE_MONEY' : record.type,
+    currentBalance: Number(record.currentBalance || 0),
+  };
+}
+
+function incrementTransactionQuota(transaction, context, now) {
+  if (!context.entitlement.isPremium) {
+    transaction.set(context.transactionQuotaRef, {
+      transactionCreates: admin.firestore.FieldValue.increment(1),
+      updatedAt: now,
+    }, { merge: true });
+  }
 }
 
 class AccountService {
@@ -54,8 +86,8 @@ class AccountService {
           // Mapper les champs vers le format unifié
           name: data.provider ? `Compte ${data.provider}` : 'Compte Mobile Money',
           type: 'MOBILE_MONEY',
-          initialBalance: data.balance || 0,
-          currentBalance: data.balance || 0,
+          initialBalance: data.currentBalance ?? data.balance ?? 0,
+          currentBalance: data.currentBalance ?? data.balance ?? 0,
           currency: data.currency || 'XOF',
           bankName: data.provider,
           accountNumber: data.phoneNumber,
@@ -94,8 +126,8 @@ class AccountService {
             accountType: 'mobileMoney',
             name: data.provider ? `Compte ${data.provider}` : 'Compte Mobile Money',
             type: 'MOBILE_MONEY',
-            initialBalance: data.balance || 0,
-            currentBalance: data.balance || 0,
+            initialBalance: data.currentBalance ?? data.balance ?? 0,
+            currentBalance: data.currentBalance ?? data.balance ?? 0,
             currency: data.currency || 'XOF',
             bankName: data.provider,
             accountNumber: data.phoneNumber,
@@ -158,8 +190,8 @@ class AccountService {
         accountType: 'mobileMoney',
         name: data.provider ? `Compte ${data.provider}` : 'Compte Mobile Money',
         type: 'MOBILE_MONEY',
-        initialBalance: data.balance || 0,
-        currentBalance: data.balance || 0,
+        initialBalance: data.currentBalance ?? data.balance ?? 0,
+        currentBalance: data.currentBalance ?? data.balance ?? 0,
         currency: data.currency || 'XOF',
         bankName: data.provider,
         accountNumber: data.phoneNumber,
@@ -302,6 +334,320 @@ class AccountService {
     throw new AppError('Compte introuvable', 404, 'ACCOUNT_NOT_FOUND');
   }
 
+  /**
+   * User-facing account creation. The account and its optional opening ledger
+   * entry are committed in one Firestore transaction. A zero opening balance
+   * deliberately creates no ledger entry and consumes no transaction quota.
+   */
+  async createUserAccount(userId, data) {
+    const db = getDb();
+    const now = admin.firestore.Timestamp.now();
+    const isMobileMoney = isMobileMoneyType(data.type || data.accountType);
+    const initialBalance = Number(data.initialBalance ?? data.currentBalance ?? 0);
+    if (!userId || !Number.isFinite(initialBalance) || initialBalance < 0) {
+      throw new AppError('Données de compte invalides', 400, 'INVALID_ACCOUNT');
+    }
+    if (isMobileMoney) {
+      if (!data.provider || !data.phoneNumber) {
+        throw new AppError('Provider et numéro Mobile Money requis', 400, 'INVALID_ACCOUNT');
+      }
+    } else if (!data.name || !data.type) {
+      throw new AppError('Nom et type de compte requis', 400, 'INVALID_ACCOUNT');
+    }
+
+    const idempotencyKey = quotaService.requireIdempotencyKey(data.idempotencyKey);
+    const collection = db.collection('users').doc(userId).collection(
+      accountCollectionName(isMobileMoney),
+    );
+    const accountRef = data.id ? collection.doc(String(data.id)) : collection.doc();
+    const payload = {
+      id: accountRef.id,
+      accountType: isMobileMoney ? 'mobileMoney' : 'bank',
+      name: data.name || data.accountName || '',
+      type: data.type || 'MOBILE_MONEY',
+      provider: data.provider || null,
+      phoneNumber: data.phoneNumber || null,
+      initialBalance,
+      currency: data.currency || 'XOF',
+      bankName: data.bankName || null,
+      accountNumber: data.accountNumber || null,
+      isDefault: Boolean(data.isDefault),
+      color: data.color || (isMobileMoney ? '#FF6B35' : '#1F77F2'),
+      icon: data.icon || (isMobileMoney ? '📱' : '💰'),
+    };
+    let outcome;
+
+    await db.runTransaction(async (transaction) => {
+      const context = await quotaService.loadMutationContext(transaction, {
+        db,
+        userId,
+        idempotencyKey,
+        operation: 'account.create',
+        payload,
+        needsTransactionQuota: initialBalance > 0,
+        now: now.toDate(),
+      });
+      if (context.replay) {
+        outcome = { replayed: true, value: context.result };
+        return;
+      }
+
+      const existing = await transaction.get(accountRef);
+      if (existing.exists) {
+        throw new AppError('Un identifiant de compte existe déjà', 409, 'ACCOUNT_EXISTS');
+      }
+      if (initialBalance > 0) quotaService.assertTransactionQuota(context);
+
+      const siblingSnapshot = payload.isDefault
+        ? await transaction.get(collection.where('isDefault', '==', true))
+        : null;
+      if (siblingSnapshot) {
+        for (const sibling of siblingSnapshot.docs) {
+          transaction.update(sibling.reference, { isDefault: false, updatedAt: now });
+        }
+      }
+
+      const record = isMobileMoney
+        ? {
+            id: accountRef.id,
+            userId,
+            provider: data.provider,
+            phoneNumber: data.phoneNumber,
+            accountName: data.accountName || data.name || `Compte ${data.provider}`,
+            isActive: data.isActive ?? true,
+            currentBalance: initialBalance,
+            currency: data.currency || 'XOF',
+            isDefault: Boolean(data.isDefault),
+            color: data.color || '#FF6B35',
+            icon: data.icon || '📱',
+            createdAt: now,
+            updatedAt: now,
+          }
+        : {
+            id: accountRef.id,
+            userId,
+            name: data.name,
+            type: data.type,
+            initialBalance,
+            currentBalance: initialBalance,
+            currency: data.currency || 'XOF',
+            bankName: data.bankName || null,
+            accountNumber: data.accountNumber || null,
+            isDefault: Boolean(data.isDefault),
+            color: data.color || '#1F77F2',
+            icon: data.icon || '💰',
+            createdAt: now,
+            updatedAt: now,
+          };
+      transaction.create(accountRef, record);
+
+      if (initialBalance > 0) {
+        const ledgerId = `account_init_${accountRef.id}`;
+        if (isMobileMoney) {
+          const ledgerRef = db.collection('users').doc(userId)
+            .collection('mobileMoneyTransactions').doc(ledgerId);
+          transaction.create(ledgerRef, {
+            id: ledgerId,
+            userId,
+            mobileMoneyAccountId: accountRef.id,
+            provider: data.provider,
+            externalId: `INITIAL_${accountRef.id}`,
+            type: 'deposit',
+            status: 'completed',
+            amount: initialBalance,
+            currency: data.currency || 'XOF',
+            description: 'Solde initial',
+            counterparty: 'Création du compte',
+            transactionDate: now,
+            imported: false,
+            createdAt: now,
+          });
+        } else {
+          const ledgerRef = db.collection('transactions').doc(ledgerId);
+          transaction.create(ledgerRef, {
+            id: ledgerId,
+            userId,
+            accountId: accountRef.id,
+            toAccountId: null,
+            title: `Solde initial - ${data.name}`,
+            description: `Solde initial du compte ${data.name}`,
+            amount: initialBalance,
+            type: 'income',
+            category: 'Solde initial',
+            source: 'Initialisation',
+            currency: data.currency || 'XOF',
+            date: now,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+        incrementTransactionQuota(transaction, context, now);
+      }
+
+      const result = serializeUserAccount(record, isMobileMoney);
+      quotaService.recordOperation(transaction, context, result, now);
+      outcome = { replayed: false, value: result };
+    });
+    return outcome.value;
+  }
+
+  async updateUserAccount(userId, accountId, data) {
+    const db = getDb();
+    const now = admin.firestore.Timestamp.now();
+    const idempotencyKey = quotaService.requireIdempotencyKey(data.idempotencyKey);
+    for (const protectedField of ['currentBalance', 'initialBalance', 'balance']) {
+      if (data[protectedField] !== undefined) {
+        throw new AppError('Le solde est modifiable uniquement par une transaction', 400, 'ACCOUNT_BALANCE_SERVER_ONLY');
+      }
+    }
+    const payload = { accountId, ...data, idempotencyKey: undefined };
+    let outcome;
+
+    await db.runTransaction(async (transaction) => {
+      const context = await quotaService.loadMutationContext(transaction, {
+        db,
+        userId,
+        idempotencyKey,
+        operation: 'account.update',
+        payload,
+        now: now.toDate(),
+      });
+      if (context.replay) {
+        outcome = { replayed: true, value: context.result };
+        return;
+      }
+
+      const userRef = db.collection('users').doc(userId);
+      const bankRef = userRef.collection('accounts').doc(accountId);
+      const mmRef = userRef.collection('mobileMoneyAccounts').doc(accountId);
+      const [bankDoc, mmDoc] = await Promise.all([
+        transaction.get(bankRef),
+        transaction.get(mmRef),
+      ]);
+      const isMobileMoney = !bankDoc.exists && mmDoc.exists;
+      const ref = isMobileMoney ? mmRef : bankRef;
+      const existing = isMobileMoney ? mmDoc : bankDoc;
+      if (!existing.exists) throw new AppError('Compte introuvable', 404, 'ACCOUNT_NOT_FOUND');
+
+      const allowedFields = isMobileMoney
+        ? ['accountName', 'provider', 'phoneNumber', 'isActive', 'currency', 'isDefault', 'color', 'icon', 'lastSyncDate', 'lastSyncError']
+        : ['name', 'type', 'currency', 'bankName', 'accountNumber', 'isDefault', 'color', 'icon'];
+      const updates = {};
+      for (const field of allowedFields) {
+        if (data[field] !== undefined) {
+          updates[field] = field === 'lastSyncDate'
+            ? (data[field] ? admin.firestore.Timestamp.fromDate(new Date(data[field])) : null)
+            : data[field];
+        }
+      }
+      if (data.isDefault === true) {
+        const siblings = await transaction.get(
+          userRef.collection(accountCollectionName(isMobileMoney)).where('isDefault', '==', true),
+        );
+        for (const sibling of siblings.docs) {
+          if (sibling.id !== accountId) transaction.update(sibling.reference, { isDefault: false, updatedAt: now });
+        }
+      }
+      updates.updatedAt = now;
+      transaction.update(ref, updates);
+      const result = serializeUserAccount({ ...existing.data(), ...updates, id: accountId, userId }, isMobileMoney);
+      quotaService.recordOperation(transaction, context, result, now);
+      outcome = { replayed: false, value: result };
+    });
+    return outcome.value;
+  }
+
+  async deleteUserAccount(userId, accountId, idempotencyKeyValue) {
+    const db = getDb();
+    const now = admin.firestore.Timestamp.now();
+    const idempotencyKey = quotaService.requireIdempotencyKey(idempotencyKeyValue);
+    let outcome;
+
+    await db.runTransaction(async (transaction) => {
+      const context = await quotaService.loadMutationContext(transaction, {
+        db,
+        userId,
+        idempotencyKey,
+        operation: 'account.delete',
+        payload: { accountId },
+        now: now.toDate(),
+      });
+      if (context.replay) {
+        outcome = { replayed: true, value: context.result };
+        return;
+      }
+
+      const userRef = db.collection('users').doc(userId);
+      const bankRef = userRef.collection('accounts').doc(accountId);
+      const mmRef = userRef.collection('mobileMoneyAccounts').doc(accountId);
+      const [bankDoc, mmDoc] = await Promise.all([
+        transaction.get(bankRef),
+        transaction.get(mmRef),
+      ]);
+      const isMobileMoney = !bankDoc.exists && mmDoc.exists;
+      const existing = isMobileMoney ? mmDoc : bankDoc;
+      const ref = isMobileMoney ? mmRef : bankRef;
+      if (!existing.exists) throw new AppError('Compte introuvable', 404, 'ACCOUNT_NOT_FOUND');
+
+      const linked = isMobileMoney
+        ? await transaction.get(userRef.collection('mobileMoneyTransactions').where('mobileMoneyAccountId', '==', accountId).limit(1))
+        : await Promise.all([
+            transaction.get(db.collection('transactions').where('userId', '==', userId).where('accountId', '==', accountId).limit(1)),
+            transaction.get(db.collection('transactions').where('userId', '==', userId).where('toAccountId', '==', accountId).limit(1)),
+          ]);
+      const hasLinkedTransactions = Array.isArray(linked)
+        ? linked.some((snapshot) => !snapshot.empty)
+        : !linked.empty;
+      if (hasLinkedTransactions) {
+        throw new AppError('Supprimez ou réaffectez les transactions liées avant de supprimer ce compte', 409, 'ACCOUNT_HAS_TRANSACTIONS');
+      }
+
+      const result = { id: accountId, deleted: true };
+      transaction.delete(ref);
+      quotaService.recordOperation(transaction, context, result, now);
+      outcome = { replayed: false, value: result };
+    });
+    return outcome.value;
+  }
+
+  async resetUserFinancialData(userId) {
+    if (!userId) throw new AppError('Utilisateur requis', 400, 'MISSING_USER');
+    const db = getDb();
+    const userRef = db.collection('users').doc(userId);
+
+    const deleteQuery = async (query) => {
+      let deleted = 0;
+      while (true) {
+        const snapshot = await query.limit(450).get();
+        if (snapshot.empty) break;
+        const batch = db.batch();
+        snapshot.docs.forEach((doc) => batch.delete(doc.ref));
+        await batch.commit();
+        deleted += snapshot.size;
+        if (snapshot.size < 450) break;
+      }
+      return deleted;
+    };
+
+    const report = {
+      success: true,
+      accountsDeleted: await deleteQuery(userRef.collection('accounts')),
+      mobileMoneyAccountsDeleted: await deleteQuery(userRef.collection('mobileMoneyAccounts')),
+      transactionsDeleted: await deleteQuery(db.collection('transactions').where('userId', '==', userId)),
+      mobileMoneyTransactionsDeleted: await deleteQuery(userRef.collection('mobileMoneyTransactions')),
+      savingsGoalsDeleted: await deleteQuery(userRef.collection('savings_goals')),
+      budgetsDeleted: await deleteQuery(userRef.collection('budgets')),
+      legacyTransactionsDeleted: await deleteQuery(userRef.collection('transactions')),
+      paymentHistoryDeleted: 0,
+    };
+
+    await userRef.set({
+      preferences: {},
+      lastResetAt: admin.firestore.Timestamp.now(),
+    }, { merge: true });
+    return report;
+  }
+
   async getAccountStats(userId) {
     const db = getDb();
     const userRef = db.collection('users').doc(userId);
@@ -326,7 +672,7 @@ class AccountService {
     const mmSnapshot = await userRef.collection('mobileMoneyAccounts').get();
     mmSnapshot.docs.forEach(doc => {
       const data = doc.data();
-      const balance = data.balance || 0;
+      const balance = data.currentBalance ?? data.balance ?? 0;
       const currency = data.currency || 'XOF';
       totalBalance += balance;
       mmCount++;

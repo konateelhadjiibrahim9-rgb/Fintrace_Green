@@ -1,6 +1,9 @@
 import '../../core/utils/app_logger.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../repositories/account_repository.dart';
+import '../repositories/firebase_transaction_repository.dart';
+import '../models/transaction_model.dart';
 
 /// Service de peuplement démo pour générer instantanément un historique de transactions
 /// Permet de créer des données de démonstration pour illustrer la puissance de l'IA et de l'interface ESG
@@ -11,6 +14,9 @@ class DemoSeederService {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final AccountRepository _accountRepository = AccountRepository();
+  final FirebaseTransactionRepository _transactionRepository =
+      FirebaseTransactionRepository();
 
   /// Génère 10 transactions variées pour la démo
   /// Transactions "vertes", "neutres" et "à risque" avec valeurs ESG calculées
@@ -30,15 +36,27 @@ class DemoSeederService {
       // Transactions variées avec valeurs ESG calculées
       final transactions = _generateDemoTransactions(userId, now);
 
-      // Injection en batch pour performance
-      final batch = _firestore.batch();
-      
-      for (final transaction in transactions) {
-        final docRef = _firestore.collection('transactions').doc();
-        batch.set(docRef, transaction);
+      final account = await _accountRepository.getDefaultAccount(userId);
+      if (account == null) {
+        AppLogger.error('❌ Aucun compte bancaire par défaut pour la démo');
+        return false;
       }
 
-      await batch.commit();
+      // Demo data still uses the canonical backend transaction path. This
+      // keeps quota, balance and ledger invariants identical to normal data.
+      for (final transaction in transactions) {
+        await _transactionRepository.createTransaction(
+          userId: userId,
+          accountId: account.id,
+          title: transaction['description'] as String? ?? 'Transaction démo',
+          description: transaction['description'] as String? ?? '',
+          amount: (transaction['amount'] as num).toDouble(),
+          type: TransactionType.expense,
+          category: transaction['category'] as String? ?? 'Autre',
+          source: 'demo',
+          date: (transaction['date'] as Timestamp).toDate(),
+        );
+      }
 
       AppLogger.info('✅ ${transactions.length} transactions démo injectées avec succès');
       return true;
@@ -218,15 +236,16 @@ class DemoSeederService {
       final snapshot = await _firestore
           .collection('transactions')
           .where('userId', isEqualTo: currentUser.uid)
+          .where('source', isEqualTo: 'demo')
           .get();
 
-      final batch = _firestore.batch();
-      
       for (final doc in snapshot.docs) {
-        batch.delete(doc.reference);
+        await _transactionRepository.deleteTransaction(
+          userId: currentUser.uid,
+          transactionId: doc.id,
+          idempotencyKey: 'demo-delete-${doc.id}',
+        );
       }
-
-      await batch.commit();
 
       AppLogger.info('✅ ${snapshot.docs.length} transactions supprimées');
       return true;

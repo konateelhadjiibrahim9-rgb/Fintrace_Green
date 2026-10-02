@@ -1,29 +1,52 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:fin_trace/data/services/firebase_service.dart';
 import 'package:fin_trace/data/models/mobile_money_account.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 
 class MobileMoneyAccountRepository {
   final FirebaseService _firebaseService = FirebaseService();
+  final ApiClient _apiClient = ApiClient();
+
+  Future<Options> _authorizedOptions() => _apiClient.authenticatedOptions();
+
+  Map<String, dynamic> _responseData(Response<dynamic> response) {
+    final body = response.data;
+    if (body is Map && body['success'] == true && body['data'] is Map) {
+      return Map<String, dynamic>.from(body['data'] as Map);
+    }
+    throw StateError('Réponse compte Mobile Money backend invalide.');
+  }
 
   Future<MobileMoneyAccount> createAccount(MobileMoneyAccount account) async {
     try {
-      final docRef = _firebaseService.firestore
-          .collection('users')
-          .doc(account.userId)
-          .collection('mobileMoneyAccounts')
-          .doc();
-
-      final now = DateTime.now();
-      final newAccount = account.copyWith(
-        id: docRef.id,
-        createdAt: now,
-        updatedAt: now,
+      final accountId = account.id.trim().isEmpty
+          ? 'mm-${DateTime.now().microsecondsSinceEpoch}'
+          : account.id;
+      final response = await _apiClient.post(
+        '/accounts/me',
+        data: {
+          'id': accountId,
+          'accountType': 'mobileMoney',
+          'provider': account.provider.code,
+          'phoneNumber': account.phoneNumber,
+          'accountName': account.accountName,
+          'initialBalance': account.currentBalance,
+          'currency': account.currency,
+          'isActive': account.isActive,
+          'isDefault': account.isDefault,
+          'color': account.color,
+          'icon': account.icon,
+        },
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key': 'account-create-$accountId',
+          },
+        ),
       );
-
-      await docRef.set(newAccount.toJson());
-      AppLogger.info('Compte Mobile Money créé: ${newAccount.id}');
-      return newAccount;
+      return MobileMoneyAccount.fromJson(_responseData(response));
     } catch (e, st) {
       AppLogger.error('Erreur création compte Mobile Money', e, st);
       rethrow;
@@ -32,14 +55,26 @@ class MobileMoneyAccountRepository {
 
   Future<void> updateAccount(MobileMoneyAccount account) async {
     try {
-      final updatedAccount = account.copyWith(updatedAt: DateTime.now());
-
-      await _firebaseService.firestore
-          .collection('users')
-          .doc(account.userId)
-          .collection('mobileMoneyAccounts')
-          .doc(account.id)
-          .update(updatedAccount.toJson());
+      await _apiClient.put(
+        '/accounts/me/${account.id}',
+        data: {
+          'accountName': account.accountName,
+          'provider': account.provider.code,
+          'phoneNumber': account.phoneNumber,
+          'isActive': account.isActive,
+          'currency': account.currency,
+          'isDefault': account.isDefault,
+          'color': account.color,
+          'icon': account.icon,
+        },
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key':
+                'account-update-${account.id}-${account.updatedAt.microsecondsSinceEpoch}',
+          },
+        ),
+      );
 
       AppLogger.info('Compte Mobile Money mis à jour: ${account.id}');
     } catch (e, st) {
@@ -50,12 +85,15 @@ class MobileMoneyAccountRepository {
 
   Future<void> deleteAccount(String userId, String accountId) async {
     try {
-      await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
-          .collection('mobileMoneyAccounts')
-          .doc(accountId)
-          .delete();
+      await _apiClient.delete(
+        '/accounts/me/$accountId',
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key': 'account-delete-$userId-$accountId',
+          },
+        ),
+      );
 
       AppLogger.info('Compte Mobile Money supprimé: $accountId');
     } catch (e, st) {
@@ -151,7 +189,7 @@ class MobileMoneyAccountRepository {
       };
 
       if (lastSyncDate != null) {
-        updates['lastSyncDate'] = Timestamp.fromDate(lastSyncDate);
+        updates['lastSyncDate'] = lastSyncDate.toIso8601String();
       }
 
       if (lastSyncError != null) {
@@ -160,12 +198,17 @@ class MobileMoneyAccountRepository {
         updates['lastSyncError'] = null;
       }
 
-      await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
-          .collection('mobileMoneyAccounts')
-          .doc(accountId)
-          .update(updates);
+      await _apiClient.put(
+        '/accounts/me/$accountId',
+        data: updates,
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key':
+                'account-sync-$accountId-${lastSyncDate?.microsecondsSinceEpoch ?? 'clear'}',
+          },
+        ),
+      );
 
       AppLogger.info('Statut sync mis à jour pour compte: $accountId');
     } catch (e, st) {

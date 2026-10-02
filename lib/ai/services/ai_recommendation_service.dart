@@ -177,45 +177,6 @@ class AiRecommendationService {
     }
   }
 
-  /// Met à jour le score ESG de l'utilisateur dans Firestore
-  Future<void> updateUserEsgScore(String userId, double score) async {
-    try {
-      AppLogger.info('📝 Mise à jour score ESG utilisateur $userId: $score');
-
-      await _firestore.collection('users').doc(userId).update({
-        'esgScore': {
-          'total': score,
-          'carbon': _calculateCarbonScore(score),
-          'social': _calculateSocialScore(score),
-          'governance': _calculateGovernanceScore(score),
-        },
-        'esgScoreUpdatedAt': FieldValue.serverTimestamp(),
-      });
-
-      AppLogger.info('✅ Score ESG mis à jour');
-    } catch (e) {
-      AppLogger.error('❌ Erreur mise à jour score ESG: $e');
-    }
-  }
-
-  /// Calcule le score carbone (sous-score ESG)
-  double _calculateCarbonScore(double totalScore) {
-    // Pour l'instant, une approximation simple
-    return totalScore * 0.4;
-  }
-
-  /// Calcule le score social (sous-score ESG)
-  double _calculateSocialScore(double totalScore) {
-    // Pour l'instant, une approximation simple
-    return totalScore * 0.3;
-  }
-
-  /// Calcule le score de gouvernance (sous-score ESG)
-  double _calculateGovernanceScore(double totalScore) {
-    // Pour l'instant, une approximation simple
-    return totalScore * 0.3;
-  }
-
   /// Analyse une transaction et génère un conseil écologique
   Future<Map<String, dynamic>> analyzeTransaction(Map<String, dynamic> transaction) async {
     try {

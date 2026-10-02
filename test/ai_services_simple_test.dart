@@ -43,6 +43,26 @@ void main() {
         expect(recommendations.first.actionSteps, isNotEmpty);
       });
 
+      test('Accepte les montants entiers issus de données persistées', () async {
+        final recommendations = await recommendationService
+            .generateRecommendations(
+              {'monthlyIncome': 150000},
+              [
+                {'amount': 80000, 'category': 'food', 'date': '2024-04-01'},
+              ],
+            );
+        final insights = await insightsService.generateInsights(
+          {'monthlyIncome': 150000},
+          [
+            {'amount': 80000, 'category': 'food', 'date': '2024-04-01'},
+          ],
+          {},
+        );
+
+        expect(recommendations, isNotEmpty);
+        expect(insights, isNotEmpty);
+      });
+
       test('Calcul du potentiel d\'épargne', () {
         final recommendations = [
           FinancialRecommendation(
@@ -183,6 +203,30 @@ void main() {
         expect(predictions.containsKey('spending'), isTrue);
         expect(predictions.containsKey('income'), isTrue);
         expect(predictions.containsKey('savings'), isTrue);
+      });
+
+      test('Gère une seule valeur dans une tendance sans réduire une liste vide',
+          () async {
+        final historicalData = [
+          {'amount': 50000, 'type': 'expense', 'date': '2024-04-01'},
+          ...List.generate(
+            6,
+            (_) => {
+              'amount': 150000,
+              'type': 'income',
+              'date': '2024-04-01',
+            },
+          ),
+        ];
+
+        final predictions = await predictionService.generatePredictions(
+          historicalData.cast<Map<String, dynamic>>(),
+          {'monthlyIncome': 150000},
+        );
+
+        expect(predictions['spending'], isNotEmpty);
+        expect(predictions['income'], isNotEmpty);
+        expect(predictions['savings'], isNotEmpty);
       });
 
       test('Prédictions par défaut avec données insuffisantes', () async {

@@ -1,21 +1,44 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 import '../models/transaction_rule_model.dart';
 
 /// Repository pour gérer les règles de transactions dans Firestore
 class FirebaseTransactionRuleRepository {
   final FirebaseFirestore _firestore;
+  final ApiClient _apiClient = ApiClient();
 
   FirebaseTransactionRuleRepository(this._firestore);
 
   String _rulesCollectionPath(String userId) =>
       'users/$userId/transactionRules';
 
+  Map<String, dynamic> _metadataPayload(TransactionRuleModel rule) {
+    return {
+      'id': rule.id,
+      'userId': rule.userId,
+      'name': rule.name,
+      'description': rule.description,
+      'targetField': rule.targetField,
+      'condition': rule.condition.name,
+      'conditionValue': rule.conditionValue,
+      'transactionType': rule.transactionType.name,
+      'targetCategory': rule.targetCategory,
+      'targetTags': rule.targetTags,
+      'action': rule.action.name,
+      'priority': rule.priority,
+      'isActive': rule.isActive,
+      'notes': rule.notes,
+      'createdAt': Timestamp.fromDate(rule.createdAt),
+      'updatedAt': Timestamp.fromDate(rule.updatedAt),
+    };
+  }
+
   /// Créer une nouvelle règle de transaction
   Future<String> createRule(TransactionRuleModel rule) async {
     try {
       final docRef = await _firestore
           .collection(_rulesCollectionPath(rule.userId))
-          .add(rule.toJson());
+          .add(_metadataPayload(rule));
       return docRef.id;
     } catch (e) {
       throw Exception('Erreur création règle: $e');
@@ -107,10 +130,14 @@ class FirebaseTransactionRuleRepository {
   /// Mettre à jour une règle de transaction
   Future<void> updateRule(TransactionRuleModel rule) async {
     try {
+      final payload = _metadataPayload(rule)
+        ..remove('id')
+        ..remove('userId')
+        ..remove('createdAt');
       await _firestore
           .collection(_rulesCollectionPath(rule.userId))
           .doc(rule.id)
-          .update(rule.toJson());
+          .update(payload);
     } catch (e) {
       throw Exception('Erreur mise à jour règle: $e');
     }
@@ -131,13 +158,10 @@ class FirebaseTransactionRuleRepository {
   /// Incrémenter le compteur d'exécution d'une règle
   Future<void> incrementExecutionCount(String userId, String ruleId) async {
     try {
-      await _firestore
-          .collection(_rulesCollectionPath(userId))
-          .doc(ruleId)
-          .update({
-            'executionCount': FieldValue.increment(1),
-            'updatedAt': Timestamp.now(),
-          });
+      await _apiClient.post(
+        '/transaction-rules/$ruleId/execution',
+        options: await _apiClient.authenticatedOptions(),
+      );
     } catch (e) {
       throw Exception('Erreur incrémentation exécutions: $e');
     }

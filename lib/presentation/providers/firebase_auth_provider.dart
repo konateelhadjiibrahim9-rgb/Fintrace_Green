@@ -75,19 +75,12 @@ class FirebaseAuthNotifier extends StateNotifier<AsyncValue<User?>> {
         password: password,
       );
 
-      // Créer un document utilisateur dans Firestore avec statut de vérification
+      // Le bootstrap client ne persiste que le profil de base. Les champs de
+      // vérification, rôles, Premium et sécurité restent côté Auth/backend.
       await _firebaseService.createUser(
         uid: credential.user!.uid,
-        userData: {
-          'email': email,
-          'fullName': fullName,
-          'profileImage': null,
-          'phoneNumber': null,
-          // Champs de vérification OTP
-          'emailVerified': false,
-          'phoneVerified': false,
-          'verificationStatus': 'pending', // pending, verified
-        },
+        email: email,
+        fullName: fullName,
       );
 
       state = AsyncValue.data(credential.user);

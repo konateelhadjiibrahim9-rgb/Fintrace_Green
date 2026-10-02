@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "rules": "backend/tests/fixtures/firestore-lock.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    }
+  }
+}

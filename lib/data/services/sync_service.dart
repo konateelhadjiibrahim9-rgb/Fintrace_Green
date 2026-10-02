@@ -56,6 +56,12 @@ class SyncService {
     }
   }
 
+  /// Stable key reused for every retry of the same offline command.
+  /// The quota is deliberately not touched while the item is only local.
+  String idempotencyKeyFor(TransactionModel transaction) {
+    return 'offline-transaction:${transaction.userId}:${transaction.id}';
+  }
+
   /// Récupérer les transactions en attente de sync avec leur clé Hive
   List<MapEntry<String, TransactionModel>> getPendingTransactionEntries() {
     try {

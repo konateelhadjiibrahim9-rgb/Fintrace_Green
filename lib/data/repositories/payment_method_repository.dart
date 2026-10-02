@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:fin_trace/data/models/payment_method_model.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 import 'package:fin_trace/data/services/payment_integration_status.dart';
 
 /// Repository for user-owned payment method metadata and read-only history.
@@ -9,12 +11,46 @@ import 'package:fin_trace/data/services/payment_integration_status.dart';
 /// creates or mutates a payment transaction from Flutter.
 class PaymentMethodRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final ApiClient _apiClient = ApiClient();
 
   CollectionReference get _paymentMethodsCollection =>
       _firestore.collection('paymentMethods');
 
   CollectionReference get _paymentTransactionsCollection =>
       _firestore.collection('payment_transactions');
+
+  Future<Options> _authorizedOptions() => _apiClient.authenticatedOptions();
+
+  Map<String, dynamic> _responseData(Response<dynamic> response) {
+    final body = response.data;
+    if (body is Map && body['success'] == true && body['data'] is Map) {
+      return Map<String, dynamic>.from(body['data'] as Map);
+    }
+    throw StateError('Réponse moyen de paiement backend invalide.');
+  }
+
+  Map<String, dynamic> _apiPayload(PaymentMethodModel method) {
+    return {
+      'type': method.type.name,
+      'name': method.name,
+      'isDefault': method.isDefault,
+      if (method.mobileMoneyProvider != null)
+        'mobileMoneyProvider': method.mobileMoneyProvider!.name,
+      // The backend stores only masked identifiers. No card number, CVV,
+      // token or unmasked account number is ever sent from Flutter.
+      if (method.phoneNumber != null) 'phoneNumber': method.phoneNumber,
+      if (method.cardLastFourDigits != null)
+        'cardLastFourDigits': method.cardLastFourDigits,
+      if (method.cardBrand != null) 'cardBrand': method.cardBrand,
+      if (method.cardHolderName != null)
+        'cardHolderName': method.cardHolderName,
+      if (method.bankName != null) 'bankName': method.bankName,
+      if (method.accountNumber != null)
+        'accountNumber': method.accountNumber,
+      if (method.accountHolderName != null)
+        'accountHolderName': method.accountHolderName,
+    };
+  }
 
   Future<List<PaymentMethodModel>> getUserPaymentMethods(String userId) async {
     try {
@@ -76,53 +112,39 @@ class PaymentMethodRepository {
   Future<PaymentMethodModel> addPaymentMethod(
     PaymentMethodModel paymentMethod,
   ) async {
-    if (paymentMethod.isDefault) {
-      await _unsetAllDefaultPaymentMethods(paymentMethod.userId);
-    }
-    final docRef = await _paymentMethodsCollection.add(
-      paymentMethod.toFirestore(),
+    final response = await _apiClient.post(
+      '/payments/methods/user',
+      data: _apiPayload(paymentMethod),
+      options: await _authorizedOptions(),
     );
-    return paymentMethod.copyWith(id: docRef.id);
+    return PaymentMethodModel.fromJson(_responseData(response));
   }
 
   Future<void> updatePaymentMethod(PaymentMethodModel paymentMethod) async {
-    if (paymentMethod.isDefault) {
-      await _unsetAllDefaultPaymentMethods(paymentMethod.userId);
-    }
-    await _paymentMethodsCollection.doc(paymentMethod.id).update(
-      paymentMethod.copyWith(updatedAt: DateTime.now()).toFirestore(),
+    final response = await _apiClient.put(
+      '/payments/methods/user/${paymentMethod.id}',
+      data: _apiPayload(paymentMethod),
+      options: await _authorizedOptions(),
     );
+    _responseData(response);
   }
 
   Future<void> deletePaymentMethod(String paymentMethodId) async {
-    await _paymentMethodsCollection.doc(paymentMethodId).update({
-      'isActive': false,
-      'updatedAt': Timestamp.fromDate(DateTime.now()),
-    });
+    await _apiClient.delete(
+      '/payments/methods/user/$paymentMethodId',
+      options: await _authorizedOptions(),
+    );
   }
 
   Future<void> setDefaultPaymentMethod(
     String userId,
     String paymentMethodId,
   ) async {
-    await _unsetAllDefaultPaymentMethods(userId);
-    await _paymentMethodsCollection.doc(paymentMethodId).update({
-      'isDefault': true,
-      'updatedAt': Timestamp.fromDate(DateTime.now()),
-    });
-  }
-
-  Future<void> _unsetAllDefaultPaymentMethods(String userId) async {
-    final snapshot = await _paymentMethodsCollection
-        .where('userId', isEqualTo: userId)
-        .where('isDefault', isEqualTo: true)
-        .get();
-    for (final doc in snapshot.docs) {
-      await doc.reference.update({
-        'isDefault': false,
-        'updatedAt': Timestamp.fromDate(DateTime.now()),
-      });
-    }
+    final response = await _apiClient.post(
+      '/payments/methods/user/$paymentMethodId/default',
+      options: await _authorizedOptions(),
+    );
+    _responseData(response);
   }
 
   Future<PaymentTransaction> createPaymentTransaction({

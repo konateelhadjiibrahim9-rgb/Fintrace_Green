@@ -9,7 +9,6 @@ import 'package:fin_trace/data/models/mobile_money_provider.dart';
 import 'package:fin_trace/presentation/providers/mobile_money_provider.dart';
 import 'package:fin_trace/presentation/providers/account_provider.dart';
 import 'package:fin_trace/presentation/providers/transaction_provider.dart';
-import 'package:fin_trace/presentation/providers/savings_goal_provider.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
 
 /// Provider pour le service unifié de transactions
@@ -141,8 +140,9 @@ class UnifiedTransactionService {
         break;
 
       case AccountType.mobileMoney:
-        await _updateMobileMoneyAccountBalance(userId, accountId, newBalance);
-        break;
+        throw UnsupportedError(
+          'Le solde Mobile Money doit être modifié par une transaction backend.',
+        );
     }
   }
 
@@ -273,45 +273,6 @@ class UnifiedTransactionService {
 
     final repository = ref.read(mobileMoneyTransactionRepositoryProvider);
     await repository.createTransaction(transaction);
-
-    // Mettre à jour le solde du compte
-    final currentBalance = account.currentBalance;
-    double newBalance;
-
-    switch (type) {
-      case TransactionType.income:
-        newBalance = currentBalance + amount;
-        break;
-      case TransactionType.expense:
-        newBalance = currentBalance - amount;
-        break;
-      case TransactionType.transfer:
-        newBalance = currentBalance - amount;
-        break;
-    }
-
-    await _updateMobileMoneyAccountBalance(userId, accountId, newBalance);
-  }
-
-  Future<void> _updateMobileMoneyAccountBalance(
-    String userId,
-    String accountId,
-    double newBalance,
-  ) async {
-    final accountsAsync = ref.read(mobileMoneyAccountsProvider(userId));
-    final accounts = accountsAsync.when(
-      data: (data) => data,
-      loading: () => <MobileMoneyAccount>[],
-      error: (error, stackTrace) => <MobileMoneyAccount>[],
-    );
-    final account = accounts.firstWhere(
-      (a) => a.id == accountId,
-      orElse: () => throw Exception('Compte Mobile Money non trouvé'),
-    );
-
-    final updatedAccount = account.copyWith(currentBalance: newBalance);
-    final repository = ref.read(mobileMoneyAccountRepositoryProvider);
-    await repository.updateAccount(updatedAccount);
   }
 
   MobileMoneyTransactionType _convertTransactionTypeToMobileMoney(
@@ -327,7 +288,10 @@ class UnifiedTransactionService {
     }
   }
 
-  /// Calcule le solde total unifié (comptes bancaires + Mobile Money + Épargnes)
+  /// Calcule le patrimoine comptable (comptes bancaires + Mobile Money).
+  ///
+  /// Les objectifs d'épargne sont des affectations internes de ces comptes.
+  /// Leur [currentAmount] ne constitue donc jamais un actif supplémentaire.
   Future<double> calculateTotalBalance(String userId) async {
     try {
       AppLogger.info('🔄 Calcul solde total unifié pour $userId...');
@@ -350,23 +314,12 @@ class UnifiedTransactionService {
       }
       AppLogger.info('💰 Solde Mobile Money total: $mmBalance FCFA');
 
-      // 3. Récupérer les montants des objectifs d'épargne
-      final savingsRepository = ref.read(savingsGoalRepositoryProvider);
-      final savingsGoals = await savingsRepository.getByUserId(userId);
-
-      double totalSavings = 0;
-      for (var goal in savingsGoals) {
-        totalSavings += goal.currentAmount;
-        AppLogger.info(
-          '🏦 Épargne: ${goal.name} - Montant: ${goal.currentAmount} FCFA',
-        );
-      }
-      AppLogger.info('🏦 Total épargnes: $totalSavings FCFA');
-
-      // 4. Calculer le patrimoine total (tous les comptes + épargnes)
-      final totalBalance = bankBalance + mmBalance + totalSavings;
+      // Les objectifs d'épargne ne sont pas ajoutés : ils représentent une
+      // ventilation d'un montant déjà présent dans un compte source.
+      final totalBalance = bankBalance + mmBalance;
       AppLogger.info(
-        '🎯 Patrimoine total: $totalBalance FCFA (Banque: $bankBalance + MM: $mmBalance + Épargnes: $totalSavings)',
+        '🎯 Patrimoine total: $totalBalance FCFA '
+        '(Banque: $bankBalance + MM: $mmBalance)',
       );
 
       return totalBalance;
@@ -591,7 +544,9 @@ class UnifiedTransaction {
       id: transaction.id,
       userId: transaction.userId,
       accountId: transaction.accountId ?? '',
-      accountType: AccountType.bank,
+      accountType: transaction.accountType == TransactionAccountType.mobileMoney
+          ? AccountType.mobileMoney
+          : AccountType.bank,
       title: transaction.title,
       amount: transaction.amount,
       type: transaction.type,
@@ -655,6 +610,9 @@ class UnifiedTransaction {
       id: id,
       userId: userId,
       accountId: accountId,
+      accountType: accountType == AccountType.mobileMoney
+          ? TransactionAccountType.mobileMoney
+          : TransactionAccountType.bank,
       title: title,
       description: description ?? '',
       amount: amount,

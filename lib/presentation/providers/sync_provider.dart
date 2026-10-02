@@ -115,6 +115,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
         try {
           await _transactionRepository.createOfflineTransaction(
             transaction: entry.value,
+            idempotencyKey: _syncService.idempotencyKeyFor(entry.value),
           );
           await _syncService.markAsSynced(entry.key);
           AppLogger.info('Transaction synced: ${entry.key}');

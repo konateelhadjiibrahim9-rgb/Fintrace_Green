@@ -324,7 +324,7 @@ final transactionLimitProvider = Provider<int?>((ref) {
   return userSubscriptionAsync.when(
     data: (subscription) {
       if (subscription?.tier == SubscriptionTier.free) {
-        return 50; // Limite de 50 transactions par mois pour le plan gratuit
+        return 10; // Limite de 10 créations de transactions par mois
       }
       return null; // Illimité pour les plans payants
     },

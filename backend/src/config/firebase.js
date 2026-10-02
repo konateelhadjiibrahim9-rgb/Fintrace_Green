@@ -48,10 +48,30 @@ function getFirebaseCredentialConfiguration() {
   const isTestEnvironment =
     process.env.NODE_ENV === 'test' || process.env.FINTRACE_ENV === 'test';
   const projectId = process.env.FIREBASE_PROJECT_ID;
+  const useEmulators = isTestEnvironment
+    && Boolean(process.env.FIRESTORE_EMULATOR_HOST)
+    && Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST);
 
   // A backend test process must fail closed. It must never inherit the
   // historical production fallback or silently write to the live project.
   if (isTestEnvironment) assertTestProjectIsolated(projectId);
+
+  if (isTestEnvironment && !useEmulators) {
+    throw configurationError(
+      'le backend de test doit utiliser Firebase Local Emulator Suite.',
+    );
+  }
+
+  // The local Emulator Suite does not require a service-account credential.
+  // Fail closed on the project id and use the Admin SDK's emulator routing
+  // instead of ever loading a production key during isolated tests.
+  if (useEmulators) {
+    return {
+      credential: null,
+      projectId,
+      source: 'Firebase Emulator Suite',
+    };
+  }
 
   const effectiveProjectId = projectId || PRODUCTION_PROJECT_ID;
   const keyFilePath = path.join(__dirname, '..', '..', 'serviceAccountKey.json');
@@ -105,10 +125,12 @@ function initializeFirebase() {
 
   try {
     const { credential, projectId, source } = getFirebaseCredentialConfiguration();
-    admin.initializeApp({
-      credential,
+    const options = {
+      projectId,
       storageBucket: `${projectId}.firebasestorage.app`,
-    });
+    };
+    if (credential) options.credential = credential;
+    admin.initializeApp(options);
 
     db = admin.firestore();
     auth = admin.auth();

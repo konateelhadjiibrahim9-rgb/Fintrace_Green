@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+enum SavingsGoalSourceAccountType { bank, mobileMoney }
+
 class SavingsGoalModel {
   final String id;
   final String userId;
@@ -15,6 +17,9 @@ class SavingsGoalModel {
   final DateTime updatedAt;
   final List<String> sourceAccountIds; // Comptes sources pour les contributions
   final String? targetAccountId; // Compte de destination (optionnel)
+  // Technical idempotency metadata for account-backed contributions. This is
+  // not a financial balance and is never included in total account wealth.
+  final Map<String, dynamic> contributionLedger;
 
   SavingsGoalModel({
     required this.id,
@@ -31,6 +36,7 @@ class SavingsGoalModel {
     required this.updatedAt,
     this.sourceAccountIds = const [], // Par défaut vide
     this.targetAccountId,
+    this.contributionLedger = const {},
   });
 
   double get progressPercentage {
@@ -74,6 +80,9 @@ class SavingsGoalModel {
               .toList() ??
           [],
       targetAccountId: json['targetAccountId'] as String?,
+      contributionLedger: json['contributionLedger'] is Map
+          ? Map<String, dynamic>.from(json['contributionLedger'] as Map)
+          : {},
     );
   }
 
@@ -93,6 +102,7 @@ class SavingsGoalModel {
       'updatedAt': updatedAt,
       'sourceAccountIds': sourceAccountIds,
       'targetAccountId': targetAccountId,
+      'contributionLedger': contributionLedger,
     };
   }
 
@@ -111,6 +121,7 @@ class SavingsGoalModel {
     DateTime? updatedAt,
     List<String>? sourceAccountIds,
     String? targetAccountId,
+    Map<String, dynamic>? contributionLedger,
   }) {
     return SavingsGoalModel(
       id: id ?? this.id,
@@ -127,6 +138,7 @@ class SavingsGoalModel {
       updatedAt: updatedAt ?? this.updatedAt,
       sourceAccountIds: sourceAccountIds ?? this.sourceAccountIds,
       targetAccountId: targetAccountId ?? this.targetAccountId,
+      contributionLedger: contributionLedger ?? this.contributionLedger,
     );
   }
 }

@@ -5,6 +5,7 @@
 
 const { getDb, getAuth } = require('../config/firebase');
 const logger = require('../utils/logger');
+const { AppError } = require('../middleware/errorHandler');
 
 class SessionService {
   constructor() {
@@ -26,7 +27,7 @@ class SessionService {
   /**
    * Crée une nouvelle session pour un utilisateur
    */
-  async createSession(userId, deviceInfo, token) {
+  async createSession(userId, deviceInfo = {}) {
     try {
       this._ensureFirebase();
       const sessionId = `${userId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -34,7 +35,6 @@ class SessionService {
       const sessionData = {
         sessionId,
         userId,
-        token: token ? this.hashToken(token) : null,
         deviceInfo: {
           platform: deviceInfo.platform || 'unknown',
           deviceType: deviceInfo.deviceType || 'unknown',
@@ -61,13 +61,14 @@ class SessionService {
     }
   }
 
-  /**
-   * Hash un token pour le stockage sécurisé
-   */
-  hashToken(token) {
-    // Hash simple pour éviter de stocker le token en clair
-    // En production, utiliser un vrai hash (bcrypt, etc.)
-    return Buffer.from(token).toString('base64');
+  async _getOwnedSessionRef(sessionId, userId) {
+    this._ensureFirebase();
+    const ref = this.db.collection(this.sessionsCollection).doc(sessionId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data()?.userId !== userId) {
+      throw new AppError('Session introuvable ou non autorisée', 403, 'SESSION_FORBIDDEN');
+    }
+    return ref;
   }
 
   /**
@@ -99,10 +100,10 @@ class SessionService {
   /**
    * Met à jour l'activité d'une session
    */
-  async updateSessionActivity(sessionId) {
+  async updateSessionActivity(sessionId, userId) {
     try {
-      this._ensureFirebase();
-      await this.db.collection(this.sessionsCollection).doc(sessionId).update({
+      const ref = await this._getOwnedSessionRef(sessionId, userId);
+      await ref.update({
         lastActivityAt: new Date().toISOString(),
       });
     } catch (error) {
@@ -114,10 +115,10 @@ class SessionService {
   /**
    * Invalide une session spécifique
    */
-  async invalidateSession(sessionId) {
+  async invalidateSession(sessionId, userId) {
     try {
-      this._ensureFirebase();
-      await this.db.collection(this.sessionsCollection).doc(sessionId).update({
+      const ref = await this._getOwnedSessionRef(sessionId, userId);
+      await ref.update({
         isValid: false,
         isActive: false,
         invalidatedAt: new Date().toISOString(),
@@ -204,12 +205,12 @@ class SessionService {
   /**
    * Vérifie si une session est valide
    */
-  async isSessionValid(sessionId) {
+  async isSessionValid(sessionId, userId) {
     try {
       this._ensureFirebase();
       const doc = await this.db.collection(this.sessionsCollection).doc(sessionId).get();
 
-      if (!doc.exists) {
+      if (!doc.exists || doc.data()?.userId !== userId) {
         return false;
       }
 
@@ -222,7 +223,7 @@ class SessionService {
 
       // Vérifier l'expiration
       if (new Date(session.expiresAt) < new Date()) {
-        await this.invalidateSession(sessionId);
+        await this.invalidateSession(sessionId, userId);
         return false;
       }
 

@@ -47,10 +47,6 @@ void main() {
     const password = 'FintraceTest123!';
     User? user;
     String? accountId;
-    String? incomeId;
-    String? expenseId;
-    String? offlineId;
-    String? budgetId;
 
     try {
       // Auth and user profile are created only in the local emulator.
@@ -182,7 +178,6 @@ void main() {
         source: 'integration-test',
         date: DateTime.now(),
       );
-      incomeId = income.id;
 
       // Replaying the same transaction ID must be a no-op for the ledger and
       // the materialized account balance.
@@ -252,7 +247,7 @@ void main() {
       );
       expect(afterIncome?.currentBalance, 1700000);
 
-      final expense = await transactionRepository.createTransaction(
+      await transactionRepository.createTransaction(
         userId: userId,
         accountId: createdAccountId,
         title: 'Dépense de test',
@@ -263,7 +258,6 @@ void main() {
         source: 'integration-test',
         date: DateTime.now(),
       );
-      expenseId = expense.id;
 
       final afterExpense = await accountRepository.getAccountById(
         userId,
@@ -276,7 +270,6 @@ void main() {
       );
 
       final createdBudgetId = 'budget-$suffix';
-      budgetId = createdBudgetId;
       await budgetRepository.createBudget(
         BudgetModel(
           id: createdBudgetId,
@@ -294,7 +287,6 @@ void main() {
       // item must not create a second ledger entry or debit the account twice.
       await syncService.clearSyncQueue();
       final createdOfflineId = 'offline-$suffix';
-      offlineId = createdOfflineId;
       final offlineTransaction = TransactionModel(
         id: createdOfflineId,
         userId: userId,

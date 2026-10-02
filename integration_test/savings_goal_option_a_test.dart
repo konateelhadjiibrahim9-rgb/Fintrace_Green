@@ -93,7 +93,7 @@ void main() {
       );
       user = credential.user;
       if (user == null) throw StateError('Utilisateur de test introuvable');
-      final userId = user!.uid;
+      final userId = user.uid;
       await firebaseService.createUser(
         uid: userId,
         email: email,
@@ -103,7 +103,7 @@ void main() {
       accountAId = 'savings-account-a-$suffix';
       await accountRepository.createAccount(
         AccountModel(
-          id: accountAId!,
+          id: accountAId,
           userId: userId,
           name: 'Compte A',
           type: 'CHECKING',
@@ -119,15 +119,15 @@ void main() {
       );
       goalAId = 'savings-goal-a-$suffix';
       await savingsRepository.create(
-        goal(id: goalAId!, userId: userId, sourceAccountId: accountAId!),
+        goal(id: goalAId, userId: userId, sourceAccountId: accountAId),
       );
 
       // 100,000 from a 100,000 account leaves the account at zero. The goal
       // records the allocation, but it does not increase total wealth.
       await savingsRepository.contribute(
         userId: userId,
-        goalId: goalAId!,
-        sourceAccountId: accountAId!,
+        goalId: goalAId,
+        sourceAccountId: accountAId,
         sourceType: SavingsGoalSourceAccountType.bank,
         amount: 100000,
         contributionId: 'contribution-a-$suffix',
@@ -135,7 +135,7 @@ void main() {
       expect(
         (await accountRepository.getAccountById(
           userId,
-          accountAId!,
+          accountAId,
         ))!.currentBalance,
         0,
       );
@@ -150,7 +150,7 @@ void main() {
       accountBId = 'savings-account-b-$suffix';
       await accountRepository.createAccount(
         AccountModel(
-          id: accountBId!,
+          id: accountBId,
           userId: userId,
           name: 'Compte B',
           type: 'CHECKING',
@@ -166,21 +166,21 @@ void main() {
       );
       goalBId = 'savings-goal-b-$suffix';
       await savingsRepository.create(
-        goal(id: goalBId!, userId: userId, sourceAccountId: accountBId!),
+        goal(id: goalBId, userId: userId, sourceAccountId: accountBId),
       );
       final contributionB = 'contribution-b-$suffix';
       await savingsRepository.contribute(
         userId: userId,
-        goalId: goalBId!,
-        sourceAccountId: accountBId!,
+        goalId: goalBId,
+        sourceAccountId: accountBId,
         sourceType: SavingsGoalSourceAccountType.bank,
         amount: 30000,
         contributionId: contributionB,
       );
       await savingsRepository.contribute(
         userId: userId,
-        goalId: goalBId!,
-        sourceAccountId: accountBId!,
+        goalId: goalBId,
+        sourceAccountId: accountBId,
         sourceType: SavingsGoalSourceAccountType.bank,
         amount: 30000,
         contributionId: contributionB,
@@ -188,7 +188,7 @@ void main() {
       expect(
         (await accountRepository.getAccountById(
           userId,
-          accountBId!,
+          accountBId,
         ))!.currentBalance,
         70000,
       );
@@ -211,16 +211,16 @@ void main() {
       goalInsufficientId = 'savings-goal-insufficient-$suffix';
       await savingsRepository.create(
         goal(
-          id: goalInsufficientId!,
+          id: goalInsufficientId,
           userId: userId,
-          sourceAccountId: accountBId!,
+          sourceAccountId: accountBId,
         ),
       );
       await expectLater(
         savingsRepository.contribute(
           userId: userId,
-          goalId: goalInsufficientId!,
-          sourceAccountId: accountBId!,
+          goalId: goalInsufficientId,
+          sourceAccountId: accountBId,
           sourceType: SavingsGoalSourceAccountType.bank,
           amount: 70001,
           contributionId: 'contribution-insufficient-$suffix',
@@ -230,7 +230,7 @@ void main() {
       expect(
         (await accountRepository.getAccountById(
           userId,
-          accountBId!,
+          accountBId,
         ))!.currentBalance,
         70000,
       );
@@ -261,7 +261,7 @@ void main() {
       expect(
         (await accountRepository.getAccountById(
           userId,
-          accountBId!,
+          accountBId,
         ))!.currentBalance,
         80000,
       );
@@ -279,7 +279,7 @@ void main() {
       expect(
         (await accountRepository.getAccountById(
           userId,
-          accountBId!,
+          accountBId,
         ))!.currentBalance,
         100000,
       );
@@ -329,17 +329,17 @@ void main() {
       goalMobileMoneyId = 'savings-goal-mm-$suffix';
       await savingsRepository.create(
         goal(
-          id: goalMobileMoneyId!,
+          id: goalMobileMoneyId,
           userId: userId,
-          sourceAccountId: mobileMoneyId!,
+          sourceAccountId: mobileMoneyId,
         ),
       );
       goalMobileMoneyBId = 'savings-goal-mm-b-$suffix';
       await savingsRepository.create(
         goal(
-          id: goalMobileMoneyBId!,
+          id: goalMobileMoneyBId,
           userId: userId,
-          sourceAccountId: mobileMoneyBId!,
+          sourceAccountId: mobileMoneyBId,
         ),
       );
       expect(
@@ -348,8 +348,8 @@ void main() {
       );
       await savingsRepository.contribute(
         userId: userId,
-        goalId: goalMobileMoneyId!,
-        sourceAccountId: mobileMoneyId!,
+        goalId: goalMobileMoneyId,
+        sourceAccountId: mobileMoneyId,
         sourceType: SavingsGoalSourceAccountType.mobileMoney,
         amount: 10000,
         contributionId: 'contribution-mm-$suffix',
@@ -357,7 +357,7 @@ void main() {
       expect(
         (await mobileMoneyAccountRepository.getAccount(
           userId,
-          mobileMoneyId!,
+          mobileMoneyId,
         ))!.currentBalance,
         40000,
       );
@@ -378,7 +378,7 @@ void main() {
       expect(
         (await mobileMoneyAccountRepository.getAccount(
           userId,
-          mobileMoneyId!,
+          mobileMoneyId,
         ))!.currentBalance,
         45000,
       );
@@ -398,7 +398,7 @@ void main() {
       expect(
         (await mobileMoneyAccountRepository.getAccount(
           userId,
-          mobileMoneyId!,
+          mobileMoneyId,
         ))!.currentBalance,
         50000,
       );
@@ -421,21 +421,21 @@ void main() {
       // goal or account through the repository path.
       otherEmail = 'savings-other-$suffix@fintrace-emulator.test';
       final otherCredential = await auth.createUserWithEmailAndPassword(
-        email: otherEmail!,
+        email: otherEmail,
         password: password,
       );
       otherUser = otherCredential.user;
       if (otherUser == null) throw StateError('Second test user introuvable');
       await firebaseService.createUser(
-        uid: otherUser!.uid,
-        email: otherUser!.email ?? otherEmail,
+        uid: otherUser.uid,
+        email: otherUser.email ?? otherEmail,
         fullName: 'Other Savings Test',
       );
       await expectLater(
         savingsRepository.contribute(
           userId: userId,
-          goalId: goalAId!,
-          sourceAccountId: accountAId!,
+          goalId: goalAId,
+          sourceAccountId: accountAId,
           sourceType: SavingsGoalSourceAccountType.bank,
           amount: 1,
           contributionId: 'cross-user-$suffix',
@@ -445,7 +445,7 @@ void main() {
     } finally {
       container.dispose();
       if (user != null) {
-        final userId = user!.uid;
+        final userId = user.uid;
         await auth.signInWithEmailAndPassword(email: email, password: password);
         for (final goalId in [goalAId, goalInsufficientId, goalMobileMoneyId]) {
           if (goalId != null) {
@@ -469,14 +469,14 @@ void main() {
           } catch (_) {}
         }
         await resetService.resetUserDatabase(userId);
-        await user!.delete();
+        await user.delete();
       }
       if (otherUser != null && otherEmail != null) {
         await auth.signInWithEmailAndPassword(
-          email: otherEmail!,
+          email: otherEmail,
           password: password,
         );
-        await resetService.resetUserDatabase(otherUser!.uid);
+        await resetService.resetUserDatabase(otherUser.uid);
         await auth.currentUser?.delete();
       }
     }

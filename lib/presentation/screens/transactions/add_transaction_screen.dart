@@ -262,20 +262,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
   }
 
-  double _calculateNewBalance(
-    double currentBalance,
-    TransactionType type,
-    double amount,
-  ) {
-    switch (type) {
-      case TransactionType.income:
-        return currentBalance + amount;
-      case TransactionType.expense:
-      case TransactionType.transfer:
-        return currentBalance - amount;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(firebaseAuthProvider);

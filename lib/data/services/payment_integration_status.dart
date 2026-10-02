@@ -2,11 +2,7 @@ import '../models/payment_method_model.dart';
 
 /// Etat fonctionnel exposé à l'interface. Il ne remplace jamais le contrôle
 /// serveur, qui reste l'autorité pour toute opération sensible.
-enum PaymentMethodAvailability {
-  available,
-  prepared,
-  temporarilyUnavailable,
-}
+enum PaymentMethodAvailability { available, prepared, temporarilyUnavailable }
 
 class PaymentMethodCapability {
   final PaymentMethodAvailability availability;

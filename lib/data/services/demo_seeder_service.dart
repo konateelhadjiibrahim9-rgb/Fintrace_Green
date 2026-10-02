@@ -58,7 +58,9 @@ class DemoSeederService {
         );
       }
 
-      AppLogger.info('✅ ${transactions.length} transactions démo injectées avec succès');
+      AppLogger.info(
+        '✅ ${transactions.length} transactions démo injectées avec succès',
+      );
       return true;
     } catch (e) {
       AppLogger.error('❌ Erreur peuplement démo: $e');
@@ -67,7 +69,10 @@ class DemoSeederService {
   }
 
   /// Génère 10 transactions variées pour la démo
-  List<Map<String, dynamic>> _generateDemoTransactions(String userId, DateTime now) {
+  List<Map<String, dynamic>> _generateDemoTransactions(
+    String userId,
+    DateTime now,
+  ) {
     return [
       // Transaction 1: Carburant (à risque)
       {

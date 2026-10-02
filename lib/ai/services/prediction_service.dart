@@ -150,11 +150,15 @@ class PredictionService {
         }
 
         if (entry['type'] == 'income') {
-          monthlyData[month]!['income'] +=
-              _readFiniteDouble(entry['amount'], 'amount');
+          monthlyData[month]!['income'] += _readFiniteDouble(
+            entry['amount'],
+            'amount',
+          );
         } else {
-          monthlyData[month]!['expense'] +=
-              _readFiniteDouble(entry['amount'], 'amount');
+          monthlyData[month]!['expense'] += _readFiniteDouble(
+            entry['amount'],
+            'amount',
+          );
         }
       }
 

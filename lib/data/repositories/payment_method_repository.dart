@@ -45,8 +45,7 @@ class PaymentMethodRepository {
       if (method.cardHolderName != null)
         'cardHolderName': method.cardHolderName,
       if (method.bankName != null) 'bankName': method.bankName,
-      if (method.accountNumber != null)
-        'accountNumber': method.accountNumber,
+      if (method.accountNumber != null) 'accountNumber': method.accountNumber,
       if (method.accountHolderName != null)
         'accountHolderName': method.accountHolderName,
     };
@@ -68,7 +67,10 @@ class PaymentMethodRepository {
       });
       return methods;
     } catch (e) {
-      AppLogger.error('Erreur lors de la récupération des moyens de paiement', e);
+      AppLogger.error(
+        'Erreur lors de la récupération des moyens de paiement',
+        e,
+      );
       return [];
     }
   }
@@ -79,15 +81,15 @@ class PaymentMethodRepository {
         .where('isActive', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
-      final methods = snapshot.docs
-          .map((doc) => PaymentMethodModel.fromFirestore(doc))
-          .toList();
-      methods.sort((a, b) {
-        if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
-        return b.createdAt.compareTo(a.createdAt);
-      });
-      return methods;
-    });
+          final methods = snapshot.docs
+              .map((doc) => PaymentMethodModel.fromFirestore(doc))
+              .toList();
+          methods.sort((a, b) {
+            if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
+            return b.createdAt.compareTo(a.createdAt);
+          });
+          return methods;
+        });
   }
 
   Future<PaymentMethodModel?> getDefaultPaymentMethod(String userId) async {

@@ -7,7 +7,7 @@ import 'package:fin_trace/data/services/subscription_api_service.dart';
 /// Client repository for subscription reads and backend-mediated mutations.
 class SubscriptionRepository {
   SubscriptionRepository({SubscriptionApiService? apiService})
-      : _apiService = apiService ?? SubscriptionApiService();
+    : _apiService = apiService ?? SubscriptionApiService();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final SubscriptionApiService _apiService;
@@ -20,10 +20,12 @@ class SubscriptionRepository {
           .get();
       final subscriptions = snapshot.docs
           .map((doc) => SubscriptionModel.fromFirestore(doc))
-          .where((subscription) =>
-              (subscription.status == SubscriptionStatus.active ||
-                  subscription.status == SubscriptionStatus.trial) &&
-              !subscription.isExpired)
+          .where(
+            (subscription) =>
+                (subscription.status == SubscriptionStatus.active ||
+                    subscription.status == SubscriptionStatus.trial) &&
+                !subscription.isExpired,
+          )
           .toList();
       if (subscriptions.isEmpty) return null;
       subscriptions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -40,17 +42,19 @@ class SubscriptionRepository {
         .where('userId', isEqualTo: userId)
         .snapshots()
         .map((snapshot) {
-      final subscriptions = snapshot.docs
-          .map((doc) => SubscriptionModel.fromFirestore(doc))
-          .where((subscription) =>
-              (subscription.status == SubscriptionStatus.active ||
-                  subscription.status == SubscriptionStatus.trial) &&
-              !subscription.isExpired)
-          .toList();
-      if (subscriptions.isEmpty) return null;
-      subscriptions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return subscriptions.first;
-    });
+          final subscriptions = snapshot.docs
+              .map((doc) => SubscriptionModel.fromFirestore(doc))
+              .where(
+                (subscription) =>
+                    (subscription.status == SubscriptionStatus.active ||
+                        subscription.status == SubscriptionStatus.trial) &&
+                    !subscription.isExpired,
+              )
+              .toList();
+          if (subscriptions.isEmpty) return null;
+          subscriptions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return subscriptions.first;
+        });
   }
 
   Future<SubscriptionModel> createSubscription({

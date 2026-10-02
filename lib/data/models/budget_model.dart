@@ -5,6 +5,7 @@ class BudgetModel {
   final String userId;
   final String category;
   final double limitAmount;
+
   /// Existing documents without this field are treated as active for
   /// backward-compatible quota enforcement.
   final String status;

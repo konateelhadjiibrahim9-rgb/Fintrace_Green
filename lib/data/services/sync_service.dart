@@ -91,7 +91,11 @@ class SyncService {
 
       return pending;
     } catch (e, stackTrace) {
-      AppLogger.error('Failed to get pending transaction entries', e, stackTrace);
+      AppLogger.error(
+        'Failed to get pending transaction entries',
+        e,
+        stackTrace,
+      );
       return [];
     }
   }

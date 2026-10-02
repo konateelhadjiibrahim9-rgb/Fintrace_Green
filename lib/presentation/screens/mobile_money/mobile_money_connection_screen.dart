@@ -90,14 +90,14 @@ class _MobileMoneyConnectionScreenState
     final verificationNotifier = ref.read(
       mobileMoneyVerificationProvider.notifier,
     );
-    
+
     // Obtenir le token Firebase pour l'authentification
     final firebaseAuth = ref.read(firebaseAuthProvider);
     final idToken = await firebaseAuth.maybeWhen(
       data: (user) async => user != null ? await user.getIdToken() : null,
       orElse: () => null,
     );
-    
+
     final result = await verificationNotifier.sendVerificationCode(
       userId: userId,
       phoneNumber: phoneNumber,
@@ -148,15 +148,18 @@ class _MobileMoneyConnectionScreenState
     final verificationNotifier = ref.read(
       mobileMoneyVerificationProvider.notifier,
     );
-    
+
     // Obtenir le token Firebase pour l'authentification
     final firebaseAuth = ref.read(firebaseAuthProvider);
     final idToken = await firebaseAuth.maybeWhen(
       data: (user) async => user != null ? await user.getIdToken() : null,
       orElse: () => null,
     );
-    
-    final result = await verificationNotifier.verifyCode(code: code, idToken: idToken);
+
+    final result = await verificationNotifier.verifyCode(
+      code: code,
+      idToken: idToken,
+    );
 
     if (!mounted) return;
 
@@ -236,14 +239,14 @@ class _MobileMoneyConnectionScreenState
     final verificationNotifier = ref.read(
       mobileMoneyVerificationProvider.notifier,
     );
-    
+
     // Obtenir le token Firebase pour l'authentification
     final firebaseAuth = ref.read(firebaseAuthProvider);
     final idToken = await firebaseAuth.maybeWhen(
       data: (user) async => user != null ? await user.getIdToken() : null,
       orElse: () => null,
     );
-    
+
     final result = await verificationNotifier.resendCode(idToken: idToken);
 
     setState(() => _isLoading = false);

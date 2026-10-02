@@ -25,11 +25,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       backgroundColor: Colors.grey[50],
       appBar: _buildModernAppBar(),
       body: currentSubscriptionAsync.when(
-        data: (currentSubscription) => _buildContent(
-          context,
-          currentSubscription,
-          plans,
-        ),
+        data: (currentSubscription) =>
+            _buildContent(context, currentSubscription, plans),
         loading: () => const LoadingWidget(),
         error: (error, stackTrace) => _buildErrorState(context, error),
       ),
@@ -582,11 +579,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
         ),
         const SizedBox(height: 16),
         ...plans.map(
-          (plan) => _buildPlanCard(
-            context,
-            plan,
-            currentSubscription,
-          ),
+          (plan) => _buildPlanCard(context, plan, currentSubscription),
         ),
       ],
     );
@@ -829,9 +822,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: isFree
-                      ? null
-                      : () => _handlePlanSelection(plan),
+                  onPressed: isFree ? null : () => _handlePlanSelection(plan),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isPremium
                         ? Colors.amber[700]

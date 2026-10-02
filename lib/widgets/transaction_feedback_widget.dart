@@ -16,7 +16,8 @@ class TransactionFeedbackWidget extends StatefulWidget {
   });
 
   @override
-  State<TransactionFeedbackWidget> createState() => _TransactionFeedbackWidgetState();
+  State<TransactionFeedbackWidget> createState() =>
+      _TransactionFeedbackWidgetState();
 }
 
 class _TransactionFeedbackWidgetState extends State<TransactionFeedbackWidget>
@@ -36,17 +37,12 @@ class _TransactionFeedbackWidgetState extends State<TransactionFeedbackWidget>
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 1),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutBack,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeIn,
-      ),
-    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
 
     _controller.forward();
   }
@@ -98,7 +94,8 @@ class _TransactionFeedbackWidgetState extends State<TransactionFeedbackWidget>
     final category = widget.transaction['category'] as String? ?? 'Autres';
     final amount = widget.transaction['amount'] as num? ?? 0;
     final advice = widget.esgAnalysis?['advice'] as String? ?? '';
-    final isEcoFriendly = widget.esgAnalysis?['isEcoFriendly'] as bool? ?? false;
+    final isEcoFriendly =
+        widget.esgAnalysis?['isEcoFriendly'] as bool? ?? false;
 
     return SlideTransition(
       position: _slideAnimation,
@@ -215,7 +212,9 @@ class _TransactionFeedbackWidgetState extends State<TransactionFeedbackWidget>
                           children: [
                             Icon(
                               isEcoFriendly ? Icons.lightbulb : Icons.info,
-                              color: isEcoFriendly ? Colors.green : Colors.orange,
+                              color: isEcoFriendly
+                                  ? Colors.green
+                                  : Colors.orange,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -254,5 +253,3 @@ class _TransactionFeedbackWidgetState extends State<TransactionFeedbackWidget>
     );
   }
 }
-
-

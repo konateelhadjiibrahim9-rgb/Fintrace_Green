@@ -13,7 +13,9 @@ class FirebaseBudgetRepository {
   BudgetModel _responseBudget(Response<dynamic> response) {
     final body = response.data;
     if (body is Map && body['success'] == true && body['data'] is Map) {
-      return BudgetModel.fromJson(Map<String, dynamic>.from(body['data'] as Map));
+      return BudgetModel.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map),
+      );
     }
     throw StateError('Réponse budget backend invalide.');
   }
@@ -44,7 +46,8 @@ class FirebaseBudgetRepository {
         '/budgets/${budget.id}',
         data: {
           ...budget.toJson(),
-          'idempotencyKey': 'budget-update-${budget.id}-${budget.updatedAt.microsecondsSinceEpoch}',
+          'idempotencyKey':
+              'budget-update-${budget.id}-${budget.updatedAt.microsecondsSinceEpoch}',
         },
         options: await _authorizedOptions(),
       );

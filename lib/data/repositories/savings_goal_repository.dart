@@ -14,10 +14,7 @@ class SavingsGoalRepository {
   Future<Options> _authorizedOptions(String idempotencyKey) async {
     final options = await _apiClient.authenticatedOptions();
     return Options(
-      headers: {
-        ...options.headers ?? {},
-        'Idempotency-Key': idempotencyKey,
-      },
+      headers: {...options.headers ?? {}, 'Idempotency-Key': idempotencyKey},
     );
   }
 
@@ -128,7 +125,9 @@ class SavingsGoalRepository {
     try {
       await _apiClient.delete(
         '/savings-goals/$goalId',
-        options: await _authorizedOptions('savings-goal-delete-$userId-$goalId'),
+        options: await _authorizedOptions(
+          'savings-goal-delete-$userId-$goalId',
+        ),
       );
     } catch (e) {
       AppLogger.error('Error deleting savings goal', e, StackTrace.current);
@@ -159,8 +158,10 @@ class SavingsGoalRepository {
     required String contributionId,
     DateTime? contributionDate,
   }) async {
-    if (sourceAccountId.trim().isEmpty || contributionId.trim().isEmpty ||
-        !amount.isFinite || amount <= 0) {
+    if (sourceAccountId.trim().isEmpty ||
+        contributionId.trim().isEmpty ||
+        !amount.isFinite ||
+        amount <= 0) {
       throw ArgumentError('Données de contribution invalides');
     }
     final response = await _apiClient.post(
@@ -196,10 +197,7 @@ class SavingsGoalRepository {
     }
     final response = await _apiClient.put(
       '/savings-goals/contributions/$contributionId',
-      data: {
-        'sourceType': sourceType.name,
-        'newAmount': newAmount,
-      },
+      data: {'sourceType': sourceType.name, 'newAmount': newAmount},
       options: await _authorizedOptions(
         'savings-contribution-update-$userId-$contributionId-$newAmount',
       ),

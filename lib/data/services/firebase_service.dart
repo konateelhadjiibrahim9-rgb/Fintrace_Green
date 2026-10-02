@@ -206,10 +206,7 @@ class FirebaseService {
       }
       await ApiClient().post(
         '/transactions',
-        data: {
-          ...transactionData,
-          'idempotencyKey': idempotencyKey,
-        },
+        data: {...transactionData, 'idempotencyKey': idempotencyKey},
         options: await ApiClient().authenticatedOptions(),
       );
       AppLogger.info('✅ Transaction routed through backend for user: $userId');

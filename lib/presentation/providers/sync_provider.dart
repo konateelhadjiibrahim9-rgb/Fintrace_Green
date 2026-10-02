@@ -54,10 +54,8 @@ class SyncNotifier extends StateNotifier<SyncState> {
   final FirebaseTransactionRepository _transactionRepository;
   bool _isInitialized = false;
 
-  SyncNotifier(
-    this._syncService,
-    this._transactionRepository,
-  ) : super(SyncState()) {
+  SyncNotifier(this._syncService, this._transactionRepository)
+    : super(SyncState()) {
     _init();
   }
 
@@ -127,8 +125,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
           );
           state = state.copyWith(
             isCurrentlySyncing: false,
-            syncError:
-                'Erreur lors de la sync de la transaction ${entry.key}',
+            syncError: 'Erreur lors de la sync de la transaction ${entry.key}',
           );
           return false;
         }
@@ -170,6 +167,8 @@ class SyncNotifier extends StateNotifier<SyncState> {
 /// Provider StateNotifier pour la synchronisation
 final syncProvider = StateNotifierProvider<SyncNotifier, SyncState>((ref) {
   final syncService = ref.watch(syncServiceProvider);
-  final transactionRepository = ref.watch(firebaseTransactionRepositoryProvider);
+  final transactionRepository = ref.watch(
+    firebaseTransactionRepositoryProvider,
+  );
   return SyncNotifier(syncService, transactionRepository);
 });

@@ -103,13 +103,15 @@ class SubscriptionService {
   }
 
   /// Referral rewards require an atomic server-side entitlement operation.
-  Future<bool> applyReferralCode(String userId, String referralCode) async => false;
+  Future<bool> applyReferralCode(String userId, String referralCode) async =>
+      false;
 
   Future<String?> getUserReferralCode(String userId) async {
     try {
       final userDoc = await _firestore.collection('users').doc(userId).get();
       if (!userDoc.exists) return null;
-      return (userDoc.data() as Map<String, dynamic>)['referralCode'] as String?;
+      return (userDoc.data() as Map<String, dynamic>)['referralCode']
+          as String?;
     } catch (e) {
       AppLogger.error('Erreur récupération code parrainage: $e');
       return null;

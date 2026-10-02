@@ -380,8 +380,8 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
-             child: ElevatedButton(
-               onPressed: null,
+            child: ElevatedButton(
+              onPressed: null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.amber,
                 foregroundColor: Colors.black87,
@@ -390,14 +390,11 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-               child: const Text(
-                 'Essai Premium — accord serveur indisponible',
-                 textAlign: TextAlign.center,
-                 style: TextStyle(
-                   fontSize: 16,
-                   fontWeight: FontWeight.bold,
-                 ),
-               ),
+              child: const Text(
+                'Essai Premium — accord serveur indisponible',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -937,7 +934,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
     final remainingHours = remaining.inHours.remainder(24);
     final remainingText = remainingDays > 0
         ? '$remainingDays jour${remainingDays > 1 ? 's' : ''} et '
-            '$remainingHours heure${remainingHours > 1 ? 's' : ''}'
+              '$remainingHours heure${remainingHours > 1 ? 's' : ''}'
         : '$remainingHours heure${remainingHours > 1 ? 's' : ''}';
 
     return Card(

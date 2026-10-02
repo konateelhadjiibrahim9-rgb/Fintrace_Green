@@ -13,7 +13,8 @@ class ApiClient {
   }
 
   ApiClient._internal() {
-    final baseUrl = const String.fromEnvironment('FINTRACE_API_BASE_URL').isNotEmpty
+    final baseUrl =
+        const String.fromEnvironment('FINTRACE_API_BASE_URL').isNotEmpty
         ? const String.fromEnvironment('FINTRACE_API_BASE_URL')
         : (dotenv.env['API_BASE_URL'] ?? AppConfig.apiBaseUrl);
     final timeout = int.tryParse(dotenv.env['API_TIMEOUT'] ?? '30') ?? 30;

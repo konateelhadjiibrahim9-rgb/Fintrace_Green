@@ -37,7 +37,9 @@ class DatabaseResetService {
       report.accountsDeleted = count('accountsDeleted');
       report.mobileMoneyAccountsDeleted = count('mobileMoneyAccountsDeleted');
       report.transactionsDeleted = count('transactionsDeleted');
-      report.mobileMoneyTransactionsDeleted = count('mobileMoneyTransactionsDeleted');
+      report.mobileMoneyTransactionsDeleted = count(
+        'mobileMoneyTransactionsDeleted',
+      );
       report.savingsGoalsDeleted = count('savingsGoalsDeleted');
       report.paymentHistoryDeleted = count('paymentHistoryDeleted');
       AppLogger.info('🎯 Réinitialisation backend terminée');

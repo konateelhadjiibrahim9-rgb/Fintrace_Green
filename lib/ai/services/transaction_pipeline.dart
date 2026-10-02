@@ -22,7 +22,7 @@ class TransactionPipeline {
     'Éducation',
     'Divertissement',
     'Voyage',
-    'Autres'
+    'Autres',
   ];
 
   /// Normalise le montant d'une transaction (log scale)
@@ -57,7 +57,9 @@ class TransactionPipeline {
       // Combiner les features
       final inputVector = <double>[normalizedAmount, ...encodedCategory];
 
-      AppLogger.info('📊 Vecteur d\'entrée préparé: ${inputVector.length} features');
+      AppLogger.info(
+        '📊 Vecteur d\'entrée préparé: ${inputVector.length} features',
+      );
       return inputVector;
     } catch (e) {
       AppLogger.error('❌ Erreur préparation vecteur d\'entrée: $e');
@@ -70,7 +72,9 @@ class TransactionPipeline {
   /// - Effectue l'inférence
   /// - Calcule le score ESG
   /// - Génère des recommandations
-  Future<Map<String, dynamic>> processTransaction(Map<String, dynamic> transaction) async {
+  Future<Map<String, dynamic>> processTransaction(
+    Map<String, dynamic> transaction,
+  ) async {
     try {
       AppLogger.info('🔄 Traitement transaction pipeline');
 
@@ -91,7 +95,9 @@ class TransactionPipeline {
       }
 
       // 5. Générer des recommandations
-      final recommendations = await _aiService.generateRecommendations(esgScore);
+      final recommendations = await _aiService.generateRecommendations(
+        esgScore,
+      );
 
       final result = {
         'transactionId': transaction['id'],
@@ -115,8 +121,12 @@ class TransactionPipeline {
   }
 
   /// Traite un lot de transactions (batch processing)
-  Future<List<Map<String, dynamic>>> processBatch(List<Map<String, dynamic>> transactions) async {
-    AppLogger.info('🔄 Traitement batch de ${transactions.length} transactions');
+  Future<List<Map<String, dynamic>>> processBatch(
+    List<Map<String, dynamic>> transactions,
+  ) async {
+    AppLogger.info(
+      '🔄 Traitement batch de ${transactions.length} transactions',
+    );
 
     final results = <Map<String, dynamic>>[];
     for (final transaction in transactions) {
@@ -129,13 +139,21 @@ class TransactionPipeline {
   }
 
   /// Calcule les métriques d'impact ESG pour une période
-  Future<Map<String, dynamic>> calculateEsgMetrics(String userId, DateTime startDate, DateTime endDate) async {
+  Future<Map<String, dynamic>> calculateEsgMetrics(
+    String userId,
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
     try {
-      AppLogger.info('📊 Calcul métriques ESG pour période $startDate - $endDate');
+      AppLogger.info(
+        '📊 Calcul métriques ESG pour période $startDate - $endDate',
+      );
 
       // Pour l'instant, une implémentation simplifiée
       final esgScore = await _aiService.calculateEsgScore(userId);
-      final recommendations = await _aiService.generateRecommendations(esgScore);
+      final recommendations = await _aiService.generateRecommendations(
+        esgScore,
+      );
 
       final metrics = {
         'userId': userId,
@@ -202,7 +220,7 @@ class TransactionPipeline {
     // Mettre la première lettre en majuscule
     final normalized = category.trim();
     if (normalized.isEmpty) return 'Autres';
-    
+
     return normalized[0].toUpperCase() + normalized.substring(1).toLowerCase();
   }
 }

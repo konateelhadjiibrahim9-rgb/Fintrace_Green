@@ -77,7 +77,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _updateSelectedIndexFromRoute() {
     final currentPath = GoRouterState.of(context).uri.path;
-    final routes = ['/home', '/home/transactions', '/home/budget', '/home/analytics', '/home/profile'];
+    final routes = [
+      '/home',
+      '/home/transactions',
+      '/home/budget',
+      '/home/analytics',
+      '/home/profile',
+    ];
     final index = routes.indexOf(currentPath);
     if (index != -1 && index != _selectedIndex) {
       setState(() {
@@ -652,7 +658,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             data: (bankAccounts) {
               return mmAccountsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stackTrace) => const Text('Erreur de chargement'),
+                error: (error, stackTrace) =>
+                    const Text('Erreur de chargement'),
                 data: (mmAccounts) {
                   final allAccounts = <Map<String, dynamic>>[];
 

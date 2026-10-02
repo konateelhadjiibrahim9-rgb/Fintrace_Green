@@ -418,8 +418,8 @@ class _PaymentMethodSelectionScreenState
     final selectedCapability = _selectedPaymentMethod == null
         ? null
         : PaymentIntegrations.forMethod(_selectedPaymentMethod!.type);
-    final canContinue = _selectedPaymentMethod != null &&
-        selectedCapability!.canInitiate;
+    final canContinue =
+        _selectedPaymentMethod != null && selectedCapability!.canInitiate;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -440,9 +440,7 @@ class _PaymentMethodSelectionScreenState
         child: SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: canContinue
-                ? _proceedToPayment
-                : null,
+            onPressed: canContinue ? _proceedToPayment : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryColor,
               foregroundColor: Colors.white,

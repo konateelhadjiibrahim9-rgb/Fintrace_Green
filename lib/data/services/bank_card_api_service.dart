@@ -27,13 +27,16 @@ class BankCardApiService {
     if (cardType != null && cvv.length != 3) {
       errors.add('CVV invalide');
     }
-    if (cardHolderName.trim().length < 3) errors.add('Nom du titulaire invalide');
+    if (cardHolderName.trim().length < 3)
+      errors.add('Nom du titulaire invalide');
 
     return CardValidationResult(
       isValid: errors.isEmpty,
       errors: errors,
       cardType: cardType,
-      lastFourDigits: clean.length >= 4 ? clean.substring(clean.length - 4) : null,
+      lastFourDigits: clean.length >= 4
+          ? clean.substring(clean.length - 4)
+          : null,
       expiryMonth: expiry?.$1,
       expiryYear: expiry?.$2,
     );
@@ -104,7 +107,9 @@ class BankCardApiService {
   String maskCardNumber(String cardNumber) {
     final clean = cardNumber.replaceAll(RegExp(r'[\s-]'), '');
     if (clean.length <= 4) return clean;
-    return formatCardNumber('*' * (clean.length - 4) + clean.substring(clean.length - 4));
+    return formatCardNumber(
+      '*' * (clean.length - 4) + clean.substring(clean.length - 4),
+    );
   }
 
   bool _isValidLuhn(String value) {
@@ -150,14 +155,25 @@ class CardValidationResult {
   final String? lastFourDigits;
   final int? expiryMonth;
   final int? expiryYear;
-  CardValidationResult({required this.isValid, required this.errors, this.cardType, this.lastFourDigits, this.expiryMonth, this.expiryYear});
+  CardValidationResult({
+    required this.isValid,
+    required this.errors,
+    this.cardType,
+    this.lastFourDigits,
+    this.expiryMonth,
+    this.expiryYear,
+  });
 }
 
 class CardTokenizationResult {
   final bool success;
   final String? token;
   final String? errorMessage;
-  CardTokenizationResult({required this.success, this.token, this.errorMessage});
+  CardTokenizationResult({
+    required this.success,
+    this.token,
+    this.errorMessage,
+  });
 }
 
 class BankCardPaymentResult {
@@ -167,12 +183,23 @@ class BankCardPaymentResult {
   final String? errorMessage;
   final double? amount;
   final String? currency;
-  BankCardPaymentResult({required this.success, this.transactionId, required this.status, this.errorMessage, this.amount, this.currency});
+  BankCardPaymentResult({
+    required this.success,
+    this.transactionId,
+    required this.status,
+    this.errorMessage,
+    this.amount,
+    this.currency,
+  });
 }
 
 class BankCardRefundResult {
   final bool success;
   final String? refundId;
   final String? errorMessage;
-  BankCardRefundResult({required this.success, this.refundId, this.errorMessage});
+  BankCardRefundResult({
+    required this.success,
+    this.refundId,
+    this.errorMessage,
+  });
 }

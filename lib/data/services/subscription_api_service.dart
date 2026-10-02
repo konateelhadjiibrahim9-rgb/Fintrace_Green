@@ -6,8 +6,8 @@ import 'api_client.dart';
 /// Mutations d’abonnement autorisées uniquement par l’API authentifiée.
 class SubscriptionApiService {
   SubscriptionApiService({ApiClient? apiClient, FirebaseAuth? auth})
-      : _apiClient = apiClient ?? ApiClient(),
-        _auth = auth ?? FirebaseAuth.instance;
+    : _apiClient = apiClient ?? ApiClient(),
+      _auth = auth ?? FirebaseAuth.instance;
 
   final ApiClient _apiClient;
   final FirebaseAuth _auth;

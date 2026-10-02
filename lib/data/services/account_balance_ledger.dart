@@ -33,12 +33,17 @@ abstract final class AccountBalanceLedger {
             'Un compte de destination différent est requis pour un transfert',
           );
         }
-        return {accountId: -transaction.amount, destinationId: transaction.amount};
+        return {
+          accountId: -transaction.amount,
+          destinationId: transaction.amount,
+        };
     }
   }
 
   static Map<String, double> reversedDeltasFor(TransactionModel transaction) {
-    return deltasFor(transaction).map((accountId, delta) => MapEntry(accountId, -delta));
+    return deltasFor(
+      transaction,
+    ).map((accountId, delta) => MapEntry(accountId, -delta));
   }
 
   static Map<String, double> combine(

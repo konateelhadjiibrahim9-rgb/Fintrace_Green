@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
 import 'package:fin_trace/data/models/settings_model.dart';
@@ -12,6 +13,68 @@ class FirebaseSettingsRepository {
     required SharedPreferences prefs,
   }) : _firestore = firestore,
        _prefs = prefs;
+
+  static const _writableKeys = {
+    'themeMode',
+    'languageCode',
+    'currencyDisplay',
+    'dateFormat',
+    'enableBiometric',
+    'enableNotifications',
+    'enableDataBackup',
+    'autoBackup',
+    'autoBackupFrequencyDays',
+    'enableOfflineMode',
+    'shareAnonymousAnalytics',
+  };
+
+  Map<String, dynamic> _payload(String userId, SettingsModel settings) => {
+    'userId': userId,
+    'themeMode': settings.themeMode.name,
+    'languageCode': settings.languageCode,
+    'currencyDisplay': settings.currencyDisplay.name,
+    'dateFormat': settings.dateFormat.name,
+    'enableBiometric': settings.enableBiometric,
+    'enableNotifications': settings.enableNotifications,
+    'enableDataBackup': settings.enableDataBackup,
+    'autoBackup': settings.autoBackup,
+    'autoBackupFrequencyDays': settings.autoBackupFrequencyDays,
+    'enableOfflineMode': settings.enableOfflineMode,
+    'shareAnonymousAnalytics': settings.shareAnonymousAnalytics,
+  };
+
+  void _assertOwner(String userId) {
+    if (FirebaseAuth.instance.currentUser?.uid != userId) {
+      throw StateError(
+        'Les paramètres ne peuvent être modifiés que par leur propriétaire.',
+      );
+    }
+  }
+
+  void _validateSettingValue(String key, dynamic value) {
+    final valid = switch (key) {
+      'themeMode' =>
+        value is String && ThemeMode.values.any((mode) => mode.name == value),
+      'languageCode' => value is String && value.length <= 10,
+      'currencyDisplay' =>
+        value is String &&
+            CurrencyDisplay.values.any((display) => display.name == value),
+      'dateFormat' =>
+        value is String &&
+            DateFormat.values.any((format) => format.name == value),
+      'enableBiometric' ||
+      'enableNotifications' ||
+      'enableDataBackup' ||
+      'autoBackup' ||
+      'enableOfflineMode' ||
+      'shareAnonymousAnalytics' => value is bool,
+      'autoBackupFrequencyDays' => value is int && value >= 1 && value <= 365,
+      _ => false,
+    };
+    if (!valid) {
+      throw ArgumentError('Valeur de paramètre invalide: $key');
+    }
+  }
 
   // Get user settings
   Future<SettingsModel> getSettings(String userId) async {
@@ -60,12 +123,13 @@ class FirebaseSettingsRepository {
   // Save settings
   Future<void> saveSettings(String userId, SettingsModel settings) async {
     try {
+      _assertOwner(userId);
       await _firestore
           .collection('users')
           .doc(userId)
           .collection('settings')
           .doc('preferences')
-          .set(settings.toJson(), SetOptions(merge: true));
+          .set(_payload(userId, settings), SetOptions(merge: true));
 
       // Cache locally
       _cacheSettings(userId, settings);
@@ -84,6 +148,11 @@ class FirebaseSettingsRepository {
   // Update single setting
   Future<void> updateSetting(String userId, String key, dynamic value) async {
     try {
+      _assertOwner(userId);
+      if (!_writableKeys.contains(key) || key == 'userId') {
+        throw ArgumentError('Paramètre non modifiable côté client: $key');
+      }
+      _validateSettingValue(key, value);
       await _firestore
           .collection('users')
           .doc(userId)
@@ -125,14 +194,15 @@ class FirebaseSettingsRepository {
   // Backup settings
   Future<void> backupSettings(String userId, SettingsModel settings) async {
     try {
+      _assertOwner(userId);
       await _firestore
           .collection('users')
           .doc(userId)
           .collection('settings')
           .doc('backup_${DateTime.now().millisecondsSinceEpoch}')
           .set({
-            ...settings.toJson(),
-            'backupDate': DateTime.now().toIso8601String(),
+            ..._payload(userId, settings),
+            'backupDate': FieldValue.serverTimestamp(),
           });
 
       AppLogger.info('Sauvegarde des paramètres créée');
@@ -174,6 +244,7 @@ class FirebaseSettingsRepository {
   // Delete all data
   Future<void> deleteAllData(String userId) async {
     try {
+      _assertOwner(userId);
       // Delete settings
       await _firestore
           .collection('users')

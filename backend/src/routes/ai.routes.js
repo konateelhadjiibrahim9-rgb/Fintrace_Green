@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const aiController = require('../controllers/ai.controller');
-const { authenticate } = require('../middleware/auth');
+const { authenticateUser } = require('../middleware/auth');
 const multer = require('multer');
 
 // Configuration de multer pour l'upload d'images
@@ -27,14 +27,15 @@ const upload = multer({
  */
 
 // Analyse ESG
-router.post('/esg', aiController.analyzeESG);
+router.post('/esg', authenticateUser, aiController.analyzeESG);
 
 // Analyse budgétaire
-router.post('/budget', aiController.analyzeBudget);
+router.post('/budget', authenticateUser, aiController.analyzeBudget);
 
 // Analyse de reçu/facture
 router.post(
   '/receipt',
+  authenticateUser,
   upload.single('image'),
   aiController.analyzeReceipt
 );

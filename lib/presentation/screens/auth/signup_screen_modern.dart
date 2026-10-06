@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 import 'package:fin_trace/core/utils/app_validator.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/providers/uniqueness_provider.dart';
-import 'package:fin_trace/data/models/mobile_money_account.dart';
 import 'package:fin_trace/data/models/mobile_money_provider.dart';
 
 class SignupScreen extends ConsumerStatefulWidget {
@@ -118,32 +116,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
       return;
     }
 
-    // Step 2: Validate Mobile Money account
+    // Step 2: Mobile Money is optional and can be configured later.
     if (_currentStep == 1) {
-      if (_phoneController.text.isEmpty) {
-        AppSnackbar.showError(
-          context,
-          'Le numéro Mobile Money est obligatoire',
-        );
-        return;
-      }
-      if (_selectedProvider == null) {
-        AppSnackbar.showError(
-          context,
-          'Veuillez sélectionner votre opérateur Mobile Money',
-        );
-        return;
-      }
-
-      final uniquenessState = ref.read(uniquenessProvider);
-      if (uniquenessState.isPhoneTaken(_phoneController.text)) {
-        AppSnackbar.showError(
-          context,
-          'Ce numéro de téléphone est déjà utilisé',
-        );
-        return;
-      }
-
       _nextStep();
       return;
     }
@@ -162,29 +136,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
       final userId = authState.value?.uid;
       if (userId == null) throw Exception('User ID not found');
 
-      final mmAccount = MobileMoneyAccount(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        userId: userId,
-        provider: _selectedProvider!,
-        phoneNumber: _phoneController.text.trim(),
-        accountName: '${_selectedProvider!.displayName} Principal',
-        isActive: true,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        currentBalance: 0.0,
-        currency: 'XOF',
-        isDefault: true,
-        color: _selectedProvider!.brandColor,
-        icon: _selectedProvider!.code.substring(0, 1).toUpperCase(),
-      );
-
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .collection('mobileMoneyAccounts')
-          .doc(mmAccount.id)
-          .set(mmAccount.toJson());
-
       if (mounted) {
         AppSnackbar.showSuccess(
           context,
@@ -195,7 +146,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
           extra: {
             'userId': userId,
             'email': _emailController.text.trim(),
-            'phoneNumber': _phoneController.text.trim(),
+            'phoneNumber': null,
             'fullName': _fullNameController.text.trim(),
           },
         );
@@ -629,7 +580,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Un compte Mobile Money est requis pour utiliser FinTrace Green',
+                  'Le Mobile Money est optionnel et pourra être configuré après l’inscription.',
                   style: TextStyle(
                     fontSize: 13,
                     color: Colors.amber.shade900,
@@ -759,7 +710,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
         const SizedBox(height: 24),
         _buildTextField(
           controller: _phoneController,
-          label: 'Numéro Mobile Money',
+          label: 'Numéro Mobile Money (optionnel)',
           hint: '+225 07 XX XX XX XX',
           icon: Icons.phone_outlined,
           keyboardType: TextInputType.phone,
@@ -841,7 +792,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Votre compte Mobile Money sera automatiquement associé',
+                  'Aucun compte Mobile Money n’est créé pendant l’inscription.',
                   style: TextStyle(fontSize: 13, color: Colors.blue.shade800),
                 ),
               ),

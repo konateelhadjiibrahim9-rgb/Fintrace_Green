@@ -274,3 +274,7 @@ module.exports = {
   testTransactionStructure,
   testSensitiveCollections
 };
+
+// These are executable manual integration checks. Keep them out of the
+// default Jest run because they write to the configured Firebase project.
+test.skip('manual Firestore integration suite (run the file directly)', () => {});

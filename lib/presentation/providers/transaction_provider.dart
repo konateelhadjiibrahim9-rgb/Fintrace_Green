@@ -133,6 +133,9 @@ final filteredTransactionsProvider =
             id: t.id,
             userId: t.userId,
             accountId: t.accountId,
+            accountType: t.accountType == AccountType.mobileMoney
+                ? TransactionAccountType.mobileMoney
+                : TransactionAccountType.bank,
             title: t.title,
             description: t.description ?? '',
             amount: t.amount,
@@ -274,6 +277,9 @@ final filteredTransactionsFutureProvider =
             id: t.id,
             userId: t.userId,
             accountId: t.accountId,
+            accountType: t.accountType == AccountType.mobileMoney
+                ? TransactionAccountType.mobileMoney
+                : TransactionAccountType.bank,
             title: t.title,
             description: t.description ?? '', // Valeur par défaut si null
             amount: t.amount,

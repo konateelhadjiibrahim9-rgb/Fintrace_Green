@@ -1,6 +1,20 @@
 const subscriptionService = require('../services/subscription.service');
 
 class SubscriptionsController {
+  async getCurrentForUser(req, res, next) {
+    try {
+      const subscription = await subscriptionService.getCurrentSubscriptionForUser(req.user.uid);
+      res.json({ success: true, data: subscription });
+    } catch (error) { next(error); }
+  }
+
+  async cancelCurrentForUser(req, res, next) {
+    try {
+      const result = await subscriptionService.cancelCurrentSubscriptionForUser(req.user.uid);
+      res.json({ success: true, data: result });
+    } catch (error) { next(error); }
+  }
+
   async getAll(req, res, next) {
     try {
       const result = await subscriptionService.getAllSubscriptions(req.query);

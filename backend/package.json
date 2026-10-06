@@ -10,6 +10,7 @@
     "diagnose": "node src/scripts/diagnoseAdmin.js",
     "test:admin": "node src/scripts/testAdminLogin.js",
     "reset:admin-password": "node src/scripts/resetAdminPassword.js",
+    "reconcile:balances": "node src/scripts/reconcileAccountBalances.js",
     "test": "jest --coverage"
   },
   "dependencies": {
@@ -33,6 +34,8 @@
     "winston": "^3.11.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
     "jest": "^29.7.0",
     "nodemon": "^3.0.2"
   },

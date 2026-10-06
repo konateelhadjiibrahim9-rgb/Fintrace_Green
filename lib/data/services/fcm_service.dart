@@ -13,7 +13,8 @@ class FCMService {
 
   final Logger _logger = Logger();
   final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
-  final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _localNotifications =
+      FlutterLocalNotificationsPlugin();
   final ApiClient _apiClient = ApiClient();
 
   String? _fcmToken;
@@ -45,15 +46,16 @@ class FCMService {
 
     const DarwinInitializationSettings initializationSettingsDarwin =
         DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        );
 
-    const InitializationSettings initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-      iOS: initializationSettingsDarwin,
-    );
+    const InitializationSettings initializationSettings =
+        InitializationSettings(
+          android: initializationSettingsAndroid,
+          iOS: initializationSettingsDarwin,
+        );
 
     await _localNotifications.initialize(
       initializationSettings,
@@ -70,36 +72,41 @@ class FCMService {
     try {
       // Android
       if (Platform.isAndroid) {
-        final AndroidNotificationChannel channel = const AndroidNotificationChannel(
-          'fintrace_transactions',
-          'Transactions FinTrace',
-          description: 'Notifications pour les transactions FinTrace Green',
-          importance: Importance.high,
-        );
+        final AndroidNotificationChannel channel =
+            const AndroidNotificationChannel(
+              'fintrace_transactions',
+              'Transactions FinTrace',
+              description: 'Notifications pour les transactions FinTrace Green',
+              importance: Importance.high,
+            );
 
         await _localNotifications
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >()
             ?.createNotificationChannel(channel);
 
         _logger.i('✅ Channel Android créé');
       }
 
       // Demander les permissions FCM
-      NotificationSettings settings = await _firebaseMessaging.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
-      );
+      NotificationSettings settings = await _firebaseMessaging
+          .requestPermission(
+            alert: true,
+            announcement: false,
+            badge: true,
+            carPlay: false,
+            criticalAlert: false,
+            provisional: false,
+            sound: true,
+          );
 
       _logger.i('📋 Permissions FCM: ${settings.authorizationStatus}');
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
         _logger.i('✅ Permissions accordées');
-      } else if (settings.authorizationStatus == AuthorizationStatus.provisional) {
+      } else if (settings.authorizationStatus ==
+          AuthorizationStatus.provisional) {
         _logger.i('⚠️ Permissions provisionnelles');
       } else {
         _logger.w('❌ Permissions refusées');
@@ -114,7 +121,7 @@ class FCMService {
     try {
       // Capturer le token FCM
       String? token = await _firebaseMessaging.getToken();
-      
+
       if (token != null) {
         _fcmToken = token;
         _logger.i('🔑 FCM Token capturé: ${token.substring(0, 20)}...');
@@ -141,15 +148,17 @@ class FCMService {
     try {
       // Récupérer le token d'authentification Firebase
       final User? user = FirebaseAuth.instance.currentUser;
-      
+
       if (user == null) {
-        _logger.w('⚠️ Utilisateur non connecté, impossible d\'envoyer le FCM token');
+        _logger.w(
+          '⚠️ Utilisateur non connecté, impossible d\'envoyer le FCM token',
+        );
         return;
       }
 
       // Récupérer le token ID Firebase
       String? idToken = await user.getIdToken();
-      
+
       if (idToken == null) {
         _logger.w('⚠️ Impossible de récupérer le token ID Firebase');
         return;
@@ -157,17 +166,17 @@ class FCMService {
 
       // Envoyer le FCM token au backend avec auth
       final response = await _apiClient.post(
-        '/api/users/fcm-token',
+        '/users/fcm-token',
         data: {'fcmToken': token},
-        options: Options(headers: {
-          'Authorization': 'Bearer $idToken',
-        }),
+        options: Options(headers: {'Authorization': 'Bearer $idToken'}),
       );
 
       if (response.statusCode == 200) {
         _logger.i('✅ FCM token envoyé au backend avec succès');
       } else {
-        _logger.w('⚠️ Erreur lors de l\'envoi du FCM token: ${response.statusCode}');
+        _logger.w(
+          '⚠️ Erreur lors de l\'envoi du FCM token: ${response.statusCode}',
+        );
       }
     } catch (e) {
       _logger.e('❌ Erreur lors de l\'envoi du FCM token au backend: $e');
@@ -200,21 +209,22 @@ class FCMService {
     try {
       const AndroidNotificationDetails androidPlatformChannelSpecifics =
           AndroidNotificationDetails(
-        'fintrace_transactions',
-        'Transactions FinTrace',
-        channelDescription: 'Notifications pour les transactions FinTrace Green',
-        importance: Importance.high,
-        priority: Priority.high,
-        showWhen: true,
-        icon: '@mipmap/ic_launcher',
-      );
+            'fintrace_transactions',
+            'Transactions FinTrace',
+            channelDescription:
+                'Notifications pour les transactions FinTrace Green',
+            importance: Importance.high,
+            priority: Priority.high,
+            showWhen: true,
+            icon: '@mipmap/ic_launcher',
+          );
 
       const DarwinNotificationDetails iOSPlatformChannelSpecifics =
           DarwinNotificationDetails(
-        presentAlert: true,
-        presentBadge: true,
-        presentSound: true,
-      );
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          );
 
       const NotificationDetails platformChannelSpecifics = NotificationDetails(
         android: androidPlatformChannelSpecifics,
@@ -238,15 +248,15 @@ class FCMService {
   /// Obtenir le message initial (lorsque l'app est ouverte depuis une notification)
   Future<RemoteMessage?> getInitialMessage() async {
     try {
-      final RemoteMessage? initialMessage =
-          await _firebaseMessaging.getInitialMessage();
-      
+      final RemoteMessage? initialMessage = await _firebaseMessaging
+          .getInitialMessage();
+
       if (initialMessage != null) {
         _logger.i('🔔 Message initial reçu');
         _logger.i('  - Titre: ${initialMessage.notification?.title}');
         _logger.i('  - Données: ${initialMessage.data}');
       }
-      
+
       return initialMessage;
     } catch (e) {
       _logger.e('❌ Erreur lors de la récupération du message initial: $e');
@@ -265,7 +275,8 @@ class FCMService {
           android: AndroidNotificationDetails(
             'fintrace_transactions',
             'Transactions FinTrace',
-            channelDescription: 'Notifications pour les transactions FinTrace Green',
+            channelDescription:
+                'Notifications pour les transactions FinTrace Green',
             importance: Importance.high,
             priority: Priority.high,
           ),

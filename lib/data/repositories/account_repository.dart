@@ -1,82 +1,72 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
 import 'package:fin_trace/data/models/account_model.dart';
-import 'package:fin_trace/data/models/transaction_model.dart';
-import 'package:fin_trace/data/repositories/firebase_transaction_repository.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 
 class AccountRepository {
   final FirebaseFirestore _firestore;
+  final ApiClient _apiClient = ApiClient();
 
   AccountRepository({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
 
+  Future<Options> _authorizedOptions() => _apiClient.authenticatedOptions();
+
+  Map<String, dynamic> _responseData(Response<dynamic> response) {
+    final body = response.data;
+    if (body is Map && body['success'] == true && body['data'] is Map) {
+      return Map<String, dynamic>.from(body['data'] as Map);
+    }
+    throw StateError('Réponse compte backend invalide.');
+  }
+
   // Create account
   Future<AccountModel> createAccount(AccountModel account) async {
     try {
-      final docRef = _firestore
-          .collection('users')
-          .doc(account.userId)
-          .collection('accounts')
-          .doc(account.id);
-      await docRef.set(account.toJson());
-      AppLogger.info('Account created: ${account.id}');
-
-      // Créer automatiquement une transaction initiale si le solde est > 0
-      if (account.initialBalance > 0) {
-        await _createInitialBalanceTransaction(account);
+      if (!account.initialBalance.isFinite || account.initialBalance < 0) {
+        throw ArgumentError.value(
+          account.initialBalance,
+          'initialBalance',
+          'Le solde initial doit être positif ou nul',
+        );
       }
-
-      return account;
+      final accountId = account.id.trim().isEmpty
+          ? 'account-${DateTime.now().microsecondsSinceEpoch}'
+          : account.id;
+      final isMobileMoney = account.type.trim().toUpperCase() == 'MOBILE_MONEY';
+      final requestData = <String, dynamic>{
+        'id': accountId,
+        'name': account.name,
+        'type': account.type,
+        'initialBalance': account.initialBalance,
+        'currency': account.currency,
+        'bankName': account.bankName,
+        'accountNumber': account.accountNumber,
+        'isDefault': account.isDefault,
+        'color': account.color,
+        'icon': account.icon,
+      };
+      if (isMobileMoney) {
+        requestData.addAll({
+          'provider': account.provider,
+          'phoneNumber': account.phoneNumber,
+        });
+      }
+      final response = await _apiClient.post(
+        '/accounts/me',
+        data: requestData,
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key': 'account-create-$accountId',
+          },
+        ),
+      );
+      return AccountModel.fromJson(_responseData(response));
     } catch (e) {
       AppLogger.error('Error creating account', e, StackTrace.current);
       rethrow;
-    }
-  }
-
-  // Créer une transaction initiale pour le solde du compte
-  Future<void> _createInitialBalanceTransaction(AccountModel account) async {
-    try {
-      final transactionRepo = FirebaseTransactionRepository();
-
-      // Convertir DateTime en Timestamp
-      final timestampDate = Timestamp.fromDate(account.createdAt);
-      final timestampCreatedAt = Timestamp.fromDate(account.createdAt);
-
-      final initialTransaction = TransactionModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        userId: account.userId,
-        accountId: account.id,
-        title: 'Solde initial - ${account.name}',
-        description: 'Solde initial du compte ${account.name}',
-        amount: account.initialBalance,
-        type: TransactionType.income,
-        category: 'Solde initial',
-        source: 'Initialisation',
-        date: timestampDate,
-        createdAt: timestampCreatedAt,
-      );
-
-      await transactionRepo.createTransaction(
-        userId: account.userId,
-        accountId: account.id,
-        title: initialTransaction.title,
-        description: initialTransaction.description,
-        amount: initialTransaction.amount,
-        type: initialTransaction.type,
-        category: initialTransaction.category,
-        date: account.createdAt, // Le repository convertira en Timestamp
-      );
-
-      AppLogger.info(
-        '✅ Transaction initiale créée: ${initialTransaction.amount} FCFA pour le compte ${account.id}',
-      );
-    } catch (e) {
-      AppLogger.error(
-        '❌ Erreur création transaction initiale',
-        e,
-        StackTrace.current,
-      );
-      // Ne pas bloquer la création du compte si la transaction échoue
     }
   }
 
@@ -131,15 +121,27 @@ class AccountRepository {
   // Update account
   Future<AccountModel> updateAccount(AccountModel account) async {
     try {
-      final updated = account.copyWith(updatedAt: DateTime.now());
-      await _firestore
-          .collection('users')
-          .doc(account.userId)
-          .collection('accounts')
-          .doc(account.id)
-          .update(updated.toJson());
-      AppLogger.info('Account updated: ${account.id}');
-      return updated;
+      final response = await _apiClient.put(
+        '/accounts/me/${account.id}',
+        data: {
+          'name': account.name,
+          'type': account.type,
+          'currency': account.currency,
+          'bankName': account.bankName,
+          'accountNumber': account.accountNumber,
+          'isDefault': account.isDefault,
+          'color': account.color,
+          'icon': account.icon,
+        },
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key':
+                'account-update-${account.id}-${account.updatedAt.microsecondsSinceEpoch}',
+          },
+        ),
+      );
+      return AccountModel.fromJson(_responseData(response));
     } catch (e) {
       AppLogger.error('Error updating account', e, StackTrace.current);
       rethrow;
@@ -149,13 +151,15 @@ class AccountRepository {
   // Delete account
   Future<void> deleteAccount(String userId, String accountId) async {
     try {
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('accounts')
-          .doc(accountId)
-          .delete();
-      AppLogger.info('Account deleted: $accountId');
+      await _apiClient.delete(
+        '/accounts/me/$accountId',
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key': 'account-delete-$userId-$accountId',
+          },
+        ),
+      );
     } catch (e) {
       AppLogger.error('Error deleting account', e, StackTrace.current);
       rethrow;
@@ -195,18 +199,9 @@ class AccountRepository {
     String accountId,
     double newBalance,
   ) async {
-    try {
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('accounts')
-          .doc(accountId)
-          .update({'currentBalance': newBalance, 'updatedAt': DateTime.now()});
-      AppLogger.info('Account balance updated: $accountId');
-    } catch (e) {
-      AppLogger.error('Error updating balance', e, StackTrace.current);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'Le solde est géré exclusivement par les transactions du registre financier.',
+    );
   }
 
   // Get default account
@@ -234,35 +229,16 @@ class AccountRepository {
   // Set default account
   Future<void> setDefaultAccount(String userId, String accountId) async {
     try {
-      // Remove default from all other accounts
-      final batch = _firestore.batch();
-      final accounts = await getAccountsByUserId(userId);
-
-      for (var account in accounts) {
-        if (account.id != accountId) {
-          batch.update(
-            _firestore
-                .collection('users')
-                .doc(userId)
-                .collection('accounts')
-                .doc(account.id),
-            {'isDefault': false},
-          );
-        }
-      }
-
-      // Set new default
-      batch.update(
-        _firestore
-            .collection('users')
-            .doc(userId)
-            .collection('accounts')
-            .doc(accountId),
-        {'isDefault': true, 'updatedAt': DateTime.now()},
+      await _apiClient.put(
+        '/accounts/me/$accountId',
+        data: {'isDefault': true},
+        options: Options(
+          headers: {
+            ...(await _authorizedOptions()).headers ?? {},
+            'Idempotency-Key': 'account-default-$userId-$accountId',
+          },
+        ),
       );
-
-      await batch.commit();
-      AppLogger.info('Default account set: $accountId');
     } catch (e) {
       AppLogger.error('Error setting default account', e, StackTrace.current);
       rethrow;

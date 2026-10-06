@@ -3,6 +3,13 @@ const router = express.Router();
 const subscriptionsController = require('../controllers/subscriptions.controller');
 const { authenticateUser, requireAdmin } = require('../middleware/auth');
 
+router.get('/me', authenticateUser, (req, res, next) => {
+  subscriptionsController.getCurrentForUser(req, res, next);
+});
+router.post('/me/cancel', authenticateUser, (req, res, next) => {
+  subscriptionsController.cancelCurrentForUser(req, res, next);
+});
+
 router.use(authenticateUser, requireAdmin);
 
 router.get('/', subscriptionsController.getAll);

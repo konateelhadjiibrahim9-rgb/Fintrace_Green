@@ -13,7 +13,8 @@ class AppConfig {
   /// En production, remplacez par l'URL réelle de votre backend
   /// Pour le développement local, utilisez l'IP de votre machine
   /// Pour éviter les erreurs de connexion, utilisez une URL de production ou désactivez la vérification
-  static const String apiBaseUrl = 'https://fintrace-backend-5scs.onrender.com/api';
+  static const String apiBaseUrl =
+      'https://fintrace-backend-5scs.onrender.com/api';
 
   /// Timeout pour les requêtes API (en secondes)
   static const int apiTimeoutSeconds = 30;

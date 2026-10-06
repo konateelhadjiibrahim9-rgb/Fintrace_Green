@@ -273,7 +273,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                 Icons.people,
               ),
               _buildHeaderMetric(
-                'Revenus',
+                'MRR estimé',
                 NumberFormat.currency(
                   locale: 'fr_FR',
                   symbol: 'FCFA',
@@ -468,7 +468,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     value: 'transactions',
                     child: Text('Transactions'),
                   ),
-                  DropdownMenuItem(value: 'revenue', child: Text('Revenus')),
                   DropdownMenuItem(
                     value: 'esg_score',
                     child: Text('Score ESG'),
@@ -1067,7 +1066,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Métriques de Revenus',
+            'Métriques MRR estimé',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
@@ -1075,7 +1074,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             children: [
               Expanded(
                 child: _buildRevenueItem(
-                  'Revenu Mensuel',
+                  'MRR estimé',
                   NumberFormat.currency(
                     locale: 'fr_FR',
                     symbol: 'FCFA',
@@ -1737,12 +1736,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     try {
       Navigator.pop(context);
 
-      await _analyticsService.exportDataToCSV(dataType);
+      final csv = await _analyticsService.exportDataToCSV(dataType);
+      await Clipboard.setData(ClipboardData(text: csv));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Données $dataType exportées avec succès !'),
+            content: Text('CSV $dataType copié dans le presse-papiers.'),
             backgroundColor: const Color(0xFF2E7D32),
           ),
         );

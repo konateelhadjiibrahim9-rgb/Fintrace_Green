@@ -1,6 +1,13 @@
 import 'dart:math';
 import '../../core/utils/app_logger.dart';
 
+double _readFiniteDouble(Object? value, String field) {
+  if (value is! num || !value.toDouble().isFinite) {
+    throw FormatException('$field doit être un nombre fini');
+  }
+  return value.toDouble();
+}
+
 /// Modèle de tendance financière
 class FinancialTrend {
   final String direction; // 'increasing', 'decreasing', 'stable'
@@ -143,9 +150,15 @@ class PredictionService {
         }
 
         if (entry['type'] == 'income') {
-          monthlyData[month]!['income'] += entry['amount'] as double;
+          monthlyData[month]!['income'] += _readFiniteDouble(
+            entry['amount'],
+            'amount',
+          );
         } else {
-          monthlyData[month]!['expense'] += entry['amount'] as double;
+          monthlyData[month]!['expense'] += _readFiniteDouble(
+            entry['amount'],
+            'amount',
+          );
         }
       }
 
@@ -187,11 +200,23 @@ class PredictionService {
       );
     }
 
-    final values = spendingData.map((d) => d['amount'] as double).toList();
+    final values = spendingData
+        .map((d) => _readFiniteDouble(d['amount'], 'amount'))
+        .toList();
     values.sort();
 
-    final recent = values.take(values.length ~/ 2).toList();
-    final older = values.skip(values.length ~/ 2).toList();
+    if (values.length < 2) {
+      return FinancialTrend(
+        direction: 'stable',
+        changeRate: 0.0,
+        volatility: 0.0,
+        values: values,
+      );
+    }
+
+    final split = max(1, values.length ~/ 2);
+    final recent = values.take(split).toList();
+    final older = values.skip(split).toList();
 
     final recentAvg = recent.reduce((a, b) => a + b) / recent.length;
     final olderAvg = older.reduce((a, b) => a + b) / older.length;
@@ -215,11 +240,23 @@ class PredictionService {
 
   /// Analyse les tendances de revenus
   FinancialTrend _analyzeIncomeTrend(List<Map<String, dynamic>> data) {
-    final values = data.map((d) => d['amount'] as double).toList();
+    final values = data
+        .map((d) => _readFiniteDouble(d['amount'], 'amount'))
+        .toList();
     values.sort();
 
-    final recent = values.take(values.length ~/ 2).toList();
-    final older = values.skip(values.length ~/ 2).toList();
+    if (values.length < 2) {
+      return FinancialTrend(
+        direction: 'stable',
+        changeRate: 0.0,
+        volatility: 0.0,
+        values: values,
+      );
+    }
+
+    final split = max(1, values.length ~/ 2);
+    final recent = values.take(split).toList();
+    final older = values.skip(split).toList();
 
     final recentAvg = recent.reduce((a, b) => a + b) / recent.length;
     final olderAvg = older.reduce((a, b) => a + b) / older.length;
@@ -243,11 +280,23 @@ class PredictionService {
 
   /// Analyse les tendances d'épargne
   FinancialTrend _analyzeSavingsTrend(List<Map<String, dynamic>> data) {
-    final values = data.map((d) => d['savings'] as double).toList();
+    final values = data
+        .map((d) => _readFiniteDouble(d['savings'], 'savings'))
+        .toList();
     values.sort();
 
-    final recent = values.take(values.length ~/ 2).toList();
-    final older = values.skip(values.length ~/ 2).toList();
+    if (values.length < 2) {
+      return FinancialTrend(
+        direction: 'stable',
+        changeRate: 0.0,
+        volatility: 0.0,
+        values: values,
+      );
+    }
+
+    final split = max(1, values.length ~/ 2);
+    final recent = values.take(split).toList();
+    final older = values.skip(split).toList();
 
     final recentAvg = recent.reduce((a, b) => a + b) / recent.length;
     final olderAvg = older.reduce((a, b) => a + b) / older.length;
@@ -485,7 +534,10 @@ class PredictionService {
   Map<String, List<FinancialPrediction>> _getDefaultPredictions(
     Map<String, dynamic> userProfile,
   ) {
-    final monthlyIncome = userProfile['monthlyIncome'] ?? 150000.0;
+    final monthlyIncomeValue = userProfile['monthlyIncome'];
+    final monthlyIncome = monthlyIncomeValue is num
+        ? monthlyIncomeValue.toDouble()
+        : double.tryParse('$monthlyIncomeValue') ?? 150000.0;
 
     return {
       'spending': [
@@ -532,13 +584,9 @@ class PredictionService {
     String userId,
     Map<String, List<FinancialPrediction>> predictions,
   ) async {
-    try {
-      AppLogger.info('💾 Sauvegarde des prédictions pour: $userId');
-
-      // Implémenter la sauvegarde dans Firestore
-    } catch (e) {
-      AppLogger.error('❌ Erreur sauvegarde prédictions', e, StackTrace.current);
-    }
+    throw UnsupportedError(
+      'Les prédictions Premium sont générées et persistées exclusivement par le backend.',
+    );
   }
 
   /// Charge les prédictions sauvegardées

@@ -1,29 +1,74 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:fin_trace/data/services/firebase_service.dart';
 import 'package:fin_trace/data/models/mobile_money_transaction.dart';
+import 'package:fin_trace/data/models/transaction_model.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 
 class MobileMoneyTransactionRepository {
   final FirebaseService _firebaseService = FirebaseService();
+  final ApiClient _apiClient = ApiClient();
+
+  Future<Options> _authorizedOptions() => _apiClient.authenticatedOptions();
+
+  MobileMoneyTransaction _responseTransaction(Response<dynamic> response) {
+    final body = response.data;
+    if (body is Map && body['success'] == true && body['data'] is Map) {
+      return MobileMoneyTransaction.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map),
+      );
+    }
+    throw StateError('Réponse Mobile Money backend invalide.');
+  }
+
+  Map<String, dynamic> _apiPayload(
+    MobileMoneyTransaction transaction, {
+    required String idempotencyKey,
+  }) {
+    return {
+      'id': transaction.id,
+      'accountType': transaction.accountType.wireValue,
+      'mobileMoneyAccountId': transaction.mobileMoneyAccountId,
+      'provider': transaction.provider.code,
+      'externalId': transaction.externalId,
+      'type': transaction.type.name,
+      'status': transaction.status.name,
+      'amount': transaction.amount,
+      'currency': transaction.currency,
+      'description': transaction.description,
+      'counterparty': transaction.counterparty,
+      'transactionDate': transaction.transactionDate.toIso8601String(),
+      'imported': transaction.imported,
+      'importedTransactionId': transaction.importedTransactionId,
+      'rawData': transaction.rawData,
+      'idempotencyKey': idempotencyKey,
+    };
+  }
 
   Future<MobileMoneyTransaction> createTransaction(
     MobileMoneyTransaction transaction,
   ) async {
     try {
-      final docRef = _firebaseService.firestore
-          .collection('users')
-          .doc(transaction.userId)
-          .collection('mobileMoneyTransactions')
-          .doc();
-
       final newTransaction = transaction.copyWith(
-        id: docRef.id,
+        id: transaction.id.isEmpty
+            ? '${transaction.userId}-${DateTime.now().microsecondsSinceEpoch}'
+            : transaction.id,
         createdAt: DateTime.now(),
       );
-
-      await docRef.set(newTransaction.toJson());
-      AppLogger.info('Transaction Mobile Money créée: ${newTransaction.id}');
-      return newTransaction;
+      final response = await _apiClient.post(
+        '/transactions',
+        data: _apiPayload(
+          newTransaction,
+          idempotencyKey: 'mobile-money-create-${newTransaction.id}',
+        ),
+        options: await _authorizedOptions(),
+      );
+      final created = _responseTransaction(response);
+      AppLogger.info(
+        'Transaction Mobile Money créée via backend: ${created.id}',
+      );
+      return created;
     } catch (e, st) {
       AppLogger.error('Erreur création transaction Mobile Money', e, st);
       rethrow;
@@ -32,12 +77,15 @@ class MobileMoneyTransactionRepository {
 
   Future<void> updateTransaction(MobileMoneyTransaction transaction) async {
     try {
-      await _firebaseService.firestore
-          .collection('users')
-          .doc(transaction.userId)
-          .collection('mobileMoneyTransactions')
-          .doc(transaction.id)
-          .update(transaction.toJson());
+      await _apiClient.put(
+        '/transactions/${transaction.id}',
+        data: _apiPayload(
+          transaction,
+          idempotencyKey:
+              'mobile-money-update-${transaction.id}-${transaction.transactionDate.microsecondsSinceEpoch}',
+        ),
+        options: await _authorizedOptions(),
+      );
 
       AppLogger.info('Transaction Mobile Money mise à jour: ${transaction.id}');
     } catch (e, st) {
@@ -48,12 +96,14 @@ class MobileMoneyTransactionRepository {
 
   Future<void> deleteTransaction(String userId, String transactionId) async {
     try {
-      await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
-          .collection('mobileMoneyTransactions')
-          .doc(transactionId)
-          .delete();
+      await _apiClient.delete(
+        '/transactions/$transactionId',
+        data: {
+          'accountType': TransactionAccountType.mobileMoney.wireValue,
+          'idempotencyKey': 'mobile-money-delete-$transactionId',
+        },
+        options: await _authorizedOptions(),
+      );
 
       AppLogger.info('Transaction Mobile Money supprimée: $transactionId');
     } catch (e, st) {
@@ -238,15 +288,18 @@ class MobileMoneyTransactionRepository {
     String importedTransactionId,
   ) async {
     try {
-      await _firebaseService.firestore
-          .collection('users')
-          .doc(userId)
-          .collection('mobileMoneyTransactions')
-          .doc(transactionId)
-          .update({
-            'imported': true,
-            'importedTransactionId': importedTransactionId,
-          });
+      final existing = await getTransaction(userId, transactionId);
+      if (existing == null) {
+        throw StateError(
+          'Transaction Mobile Money introuvable: $transactionId',
+        );
+      }
+      await updateTransaction(
+        existing.copyWith(
+          imported: true,
+          importedTransactionId: importedTransactionId,
+        ),
+      );
 
       AppLogger.info('Transaction marquée comme importée: $transactionId');
     } catch (e, st) {

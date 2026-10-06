@@ -170,7 +170,6 @@ class FCMService {
     try {
       const db = getDb();
       console.log(`[FCM Service] Attempting to update FCM token for user ${userId}`);
-      console.log(`[FCM Service] FCM token: ${fcmToken.substring(0, 20)}...`);
       console.log(`[FCM Service] DB instance:`, db ? 'initialized' : 'null');
       
       await db.collection('users').doc(userId).set({

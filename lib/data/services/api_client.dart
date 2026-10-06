@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../../core/config/app_config.dart';
 import '../../core/utils/app_logger.dart';
 
 class ApiClient {
@@ -11,7 +13,10 @@ class ApiClient {
   }
 
   ApiClient._internal() {
-    final baseUrl = dotenv.env['API_BASE_URL'] ?? 'https://api.fintrace.local';
+    final baseUrl =
+        const String.fromEnvironment('FINTRACE_API_BASE_URL').isNotEmpty
+        ? const String.fromEnvironment('FINTRACE_API_BASE_URL')
+        : (dotenv.env['API_BASE_URL'] ?? AppConfig.apiBaseUrl);
     final timeout = int.tryParse(dotenv.env['API_TIMEOUT'] ?? '30') ?? 30;
 
     _dio = Dio(
@@ -44,6 +49,18 @@ class ApiClient {
         },
       ),
     );
+  }
+
+  /// Build a request option carrying the current Firebase ID token.
+  /// The token is never logged or persisted by this client.
+  Future<Options> authenticatedOptions() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Une session Firebase est requise.');
+    final token = await user.getIdToken(true);
+    if (token == null || token.isEmpty) {
+      throw StateError('La session Firebase ne fournit pas de token valide.');
+    }
+    return Options(headers: {'Authorization': 'Bearer $token'});
   }
 
   // GET

@@ -1,7 +1,22 @@
 const { getDb } = require('../config/firebase');
 const logger = require('../utils/logger');
-const cache = require('../utils/cache');
 const transactionService = require('./transaction.service');
+const subscriptionService = require('./subscription.service');
+
+const ADMIN_ROLES = new Set(['admin', 'superadmin', 'super_admin']);
+
+function isRegularUser(data) {
+  return !ADMIN_ROLES.has(String(data.role || 'user').toLowerCase());
+}
+
+function isActiveUser(data) {
+  return data.isActive !== false
+    && !['suspended', 'inactive', 'deleted'].includes(String(data.status || '').toLowerCase());
+}
+
+function number(value) {
+  return Number(value) || 0;
+}
 
 function toDate(val) {
   if (!val) return null;
@@ -30,126 +45,178 @@ function toDateKey(val) {
 
 class AnalyticsService {
   async getDashboardStats() {
-    const cacheKey = cache.generateKey('dashboard_stats', {});
-    
-    return cache.withCache(cacheKey, async () => {
-      const db = getDb();
+    const db = getDb();
+    const now = new Date();
+    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-      // Users stats - Optimisé avec requêtes filtrées
-      const now = new Date();
-      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      const today = new Date().toISOString().split('T')[0];
+    const [usersSnap, subscriptionStats, txStats, partnersSnap, applicationsSnap, ticketsSnap, esgScoresSnap] = await Promise.all([
+      db.collection('users').get(),
+      subscriptionService.getSubscriptionStats(),
+      transactionService.getTransactionStats({}),
+      db.collection('partners').get(),
+      db.collection('partner_applications').get(),
+      db.collection('support_tickets').get(),
+      db.collection('esg_scores').get(),
+    ]);
 
-      // Récupérer tous les utilisateurs pour filtrer les admins côté serveur
-      // Firestore ne permet pas de faire NOT IN sur les rôles avec count()
-      const usersSnap = await db.collection('users').get();
-      
-      // Filtrer pour exclure les administrateurs (séparation des rôles)
-      const regularUsers = usersSnap.docs.filter(doc => {
-        const data = doc.data();
-        const role = data.role || 'user';
-        return !['admin', 'superadmin', 'super_admin'].includes(role);
+    const regularUsers = usersSnap.docs.map((doc) => doc.data()).filter(isRegularUser);
+    const totalUsers = regularUsers.length;
+    const activeUsers = regularUsers.filter(isActiveUser).length;
+    const suspendedUsers = totalUsers - activeUsers;
+    const newUsersThisMonth = regularUsers.filter((data) => {
+      const createdAt = toDate(data.createdAt);
+      return createdAt && createdAt >= firstDayOfMonth;
+    }).length;
+
+    const premiumUsers = number(subscriptionStats.premiumActive);
+    const trialUsers = number(subscriptionStats.trial);
+    const activeSubs = number(subscriptionStats.active);
+    const estimatedRecurringRevenue = number(subscriptionStats.revenue);
+
+    const todayKey = now.toISOString().split('T')[0];
+    const daily = txStats.dailyVolume?.[todayKey] || {};
+    const transactions = {
+      total: number(txStats.totalTransactions),
+      today: number(daily.count),
+      totalVolume: number(txStats.netFlow),
+      totalIncome: number(txStats.totalIncome),
+      totalExpense: number(txStats.totalExpense),
+      totalTransfers: number(txStats.totalTransfers),
+      categoryBreakdown: txStats.categoryBreakdown || {},
+      averagePerUser: totalUsers > 0 ? Math.round(number(txStats.totalTransactions) / totalUsers) : 0,
+    };
+
+    const partners = partnersSnap.docs.map((doc) => doc.data());
+    const activePartners = partners.filter((partner) => partner.status === 'active').length;
+    const partnerRevenue = partners.reduce((sum, partner) => sum + number(partner.totalRevenue), 0);
+
+    const tickets = ticketsSnap.docs.map((doc) => doc.data());
+    const ticketsByStatus = {};
+    const ticketsByPriority = {};
+    let responseHours = 0;
+    let responses = 0;
+    let ratingTotal = 0;
+    let ratings = 0;
+    for (const ticket of tickets) {
+      const status = ticket.status || 'unknown';
+      const priority = ticket.priority || 'medium';
+      ticketsByStatus[status] = (ticketsByStatus[status] || 0) + 1;
+      ticketsByPriority[priority] = (ticketsByPriority[priority] || 0) + 1;
+      const created = toDate(ticket.createdAt);
+      const firstResponse = toDate(ticket.firstResponseAt);
+      if (created && firstResponse) {
+        responseHours += Math.max(0, (firstResponse - created) / 3600000);
+        responses += 1;
+      }
+      if (Number.isFinite(Number(ticket.customerRating))) {
+        ratingTotal += Number(ticket.customerRating);
+        ratings += 1;
+      }
+    }
+
+    const scores = esgScoresSnap.docs.map((doc) => doc.data());
+    const average = (field) => scores.length
+      ? scores.reduce((sum, score) => sum + number(score[field]), 0) / scores.length
+      : 0;
+
+    return {
+      users: {
+        total: totalUsers,
+        active: activeUsers,
+        suspended: suspendedUsers,
+        newThisMonth: newUsersThisMonth,
+        premium: premiumUsers,
+        trial: trialUsers,
+        conversionRate: totalUsers > 0 ? (premiumUsers / totalUsers) * 100 : 0,
+        retentionRate: totalUsers > 0 ? (activeUsers / totalUsers) * 100 : 0,
+      },
+      subscriptions: {
+        active: activeSubs,
+        premium: premiumUsers,
+        trial: trialUsers,
+        revenue: estimatedRecurringRevenue,
+        revenueKind: 'estimated_recurring_revenue',
+      },
+      transactions,
+      esg: {
+        totalUsers: scores.length,
+        averageScore: average('overallScore'),
+        averageEnvironmentalScore: average('environmentalScore'),
+        averageSocialScore: average('socialScore'),
+        averageGovernanceScore: average('governanceScore'),
+        totalCarbonOffset: scores.reduce((sum, score) => sum + number(score.totalCarbonFootprint), 0),
+        usersByGrade: scores.reduce((result, score) => {
+          const grade = score.grade || 'unknown';
+          result[grade] = (result[grade] || 0) + 1;
+          return result;
+        }, {}),
+      },
+      partners: {
+        total: partners.length,
+        active: activePartners,
+        newThisMonth: partners.filter((partner) => {
+          const createdAt = toDate(partner.createdAt);
+          return createdAt && createdAt >= firstDayOfMonth;
+        }).length,
+        revenue: partnerRevenue,
+        conversionRate: applicationsSnap.size > 0 ? (partners.length / applicationsSnap.size) * 100 : 0,
+      },
+      support: {
+        total: tickets.length,
+        ticketsByStatus,
+        ticketsByPriority,
+        resolutionRate: tickets.length > 0 ? ((ticketsByStatus.resolved || 0) / tickets.length) * 100 : 0,
+        averageResponseTime: responses > 0 ? responseHours / responses : 0,
+        customerSatisfaction: ratings > 0 ? (ratingTotal / ratings) * 20 : 0,
+      },
+      generatedAt: now.toISOString(),
+    };
+  }
+
+  async getTimeSeries({ metric = 'users', days = 30 }) {
+    const normalizedDays = Math.min(90, Math.max(1, parseInt(days, 10) || 30));
+    const allowedMetrics = new Set(['users', 'transactions', 'esg_score']);
+    if (!allowedMetrics.has(metric)) throw new Error('Métrique analytics non supportée');
+
+    const end = new Date();
+    const start = new Date(end);
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - normalizedDays + 1);
+    const values = {};
+    for (let index = 0; index < normalizedDays; index += 1) {
+      const day = new Date(start);
+      day.setUTCDate(start.getUTCDate() + index);
+      values[day.toISOString().split('T')[0]] = [];
+    }
+
+    const db = getDb();
+    if (metric === 'users') {
+      const users = await db.collection('users').get();
+      users.docs.map((doc) => doc.data()).filter(isRegularUser).forEach((user) => {
+        const key = toDateKey(user.createdAt);
+        if (key in values) values[key].push(1);
       });
-      
-      const totalUsers = regularUsers.length;
-      const activeUsers = regularUsers.filter(doc => {
-        const data = doc.data();
-        return (data.status === 'active' || data.status === undefined) && data.isActive !== false;
-      }).length;
-      const suspendedUsers = regularUsers.filter(doc => {
-        const data = doc.data();
-        return data.status === 'suspended' || data.isActive === false;
-      }).length;
-      const newUsersThisMonth = regularUsers.filter(doc => {
-        const data = doc.data();
-        const createdAt = data.createdAt;
-        if (!createdAt) return false;
-        const created = createdAt.toDate ? createdAt.toDate() : new Date(createdAt);
-        return created >= firstDayOfMonth;
-      }).length;
+    } else if (metric === 'transactions') {
+      const transactions = await db.collection('transactions').where('date', '>=', start).get();
+      transactions.docs.forEach((doc) => {
+        const key = toDateKey(doc.data().date || doc.data().createdAt);
+        if (key in values) values[key].push(1);
+      });
+    } else if (metric === 'esg_score') {
+      const scores = await db.collection('esg_scores').where('lastCalculated', '>=', start).get();
+      scores.docs.forEach((doc) => {
+        const score = doc.data();
+        const key = toDateKey(score.lastCalculated);
+        if (key in values) values[key].push(number(score.overallScore));
+      });
+    }
 
-      logger.info(`[Analytics] Users stats (sans admins): total=${totalUsers}, active=${activeUsers}, suspended=${suspendedUsers}, newThisMonth=${newUsersThisMonth}`);
-
-      // Subscriptions stats - Optimisé avec requêtes filtrées
-      let activeSubs = 0;
-      let premiumUsers = 0;
-      let trialUsers = 0;
-      let totalRevenue = 0;
-      const PREMIUM_PRICE = 3000; // Prix fixe de l'abonnement Premium en FCFA
-      try {
-        const [activeSubsSnap, premiumSubsSnap, trialSubsSnap] = await Promise.all([
-          db.collection('subscriptions').where('status', 'in', ['active', 'trial']).count().get(),
-          db.collection('subscriptions').where('status', 'in', ['active', 'trial']).where('tier', 'in', ['premium', 'Premium']).count().get(),
-          db.collection('subscriptions').where('status', '==', 'trial').count().get(),
-        ]);
-
-        activeSubs = activeSubsSnap.data().count;
-        premiumUsers = premiumSubsSnap.data().count;
-        trialUsers = trialSubsSnap.data().count;
-        
-        // Calculer le revenu total: nombre d'abonnements Premium actifs × 3000 F
-        totalRevenue = premiumUsers * PREMIUM_PRICE;
-      } catch (e) {
-        logger.warn('Subscriptions analytics skipped:', e.message);
-      }
-
-      // Transactions stats - Utiliser le service de transactions avec la logique de catégorisation correcte
-      let totalTransactions = 0;
-      let totalVolume = 0;
-      let todayTransactions = 0;
-      let totalIncome = 0;
-      let totalExpense = 0;
-
-      try {
-        const txStats = await transactionService.getTransactionStats({});
-        totalTransactions = txStats.totalTransactions || 0;
-        totalVolume = txStats.netFlow || 0;
-        totalIncome = txStats.totalIncome || 0;
-        totalExpense = txStats.totalExpense || 0;
-        
-        // Calculer les transactions d'aujourd'hui
-        const todayKey = new Date().toISOString().split('T')[0];
-        if (txStats.dailyVolume && txStats.dailyVolume[todayKey]) {
-          todayTransactions = txStats.dailyVolume[todayKey].count || 0;
-        }
-      } catch (e) {
-        logger.warn('Transactions analytics skipped:', e.message);
-      }
-
-      logger.info(`[Analytics] Final stats: users=${totalUsers}, transactions=${totalTransactions}, revenue=${totalRevenue}`);
-
-      return {
-        users: {
-          total: totalUsers,
-          active: activeUsers,
-          suspended: suspendedUsers,
-          newThisMonth: newUsersThisMonth,
-          conversionRate: totalUsers > 0 ? ((premiumUsers / totalUsers) * 100).toFixed(1) : 0,
-          premium: premiumUsers,
-          trial: trialUsers,
-        },
-        subscriptions: {
-          active: activeSubs,
-          premium: premiumUsers,
-          trial: trialUsers,
-          revenue: totalRevenue,
-        },
-        transactions: {
-          total: totalTransactions,
-          today: todayTransactions,
-          totalVolume,
-          totalIncome,
-          totalExpense,
-          averagePerUser: totalUsers > 0 ? Math.round(totalTransactions / totalUsers) : 0,
-        },
-        business: {
-          totalRevenue: totalRevenue,
-          activeSubscriptions: activeSubs,
-          trialSubscriptions: trialUsers,
-          premiumSubscriptions: premiumUsers,
-        },
-      };
-    }, 3 * 60 * 1000); // Cache de 3 minutes pour les stats dashboard
+    return Object.entries(values).map(([date, items]) => ({
+      date,
+      value: metric === 'esg_score'
+        ? (items.length ? items.reduce((sum, item) => sum + item, 0) / items.length : 0)
+        : items.length,
+    }));
   }
 
   async getUserGrowth({ period = '30d' }) {
@@ -178,46 +245,15 @@ class AnalyticsService {
   }
 
   async getRevenueReport({ period = '30d' }) {
-    const db = getDb();
-    const PREMIUM_PRICE = 3000; // Prix fixe de l'abonnement Premium en FCFA
-    
-    let subs = [];
-    try {
-      const subsSnap = await db.collection('subscriptions').get();
-      subs = subsSnap.docs.map(d => d.data());
-    } catch (e) {
-      logger.warn('Revenue analytics skipped:', e.message);
-    }
-
-    const days = parseInt(period) || 30;
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days);
-
-    const dailyRevenue = {};
-    for (let i = 0; i <= days; i++) {
-      const date = new Date(startDate);
-      date.setDate(date.getDate() + i);
-      const key = date.toISOString().split('T')[0];
-      dailyRevenue[key] = 0;
-    }
-
-    // Calculer le revenu basé sur les abonnements Premium actifs × 3000 FCFA
-    // Distribution uniforme sur la période pour le graphique
-    const premiumActiveSubs = subs.filter(s => 
-      s.status === 'active' && (s.tier === 'premium' || s.tier === 'Premium')
-    );
-    
-    const totalRevenue = premiumActiveSubs.length * PREMIUM_PRICE;
-    const dailyRevenueAmount = totalRevenue / days;
-    
-    // Distribuer le revenu uniformément sur la période
-    Object.keys(dailyRevenue).forEach(key => {
-      dailyRevenue[key] = Math.round(dailyRevenueAmount);
-    });
-
+    const subscriptionStats = await subscriptionService.getSubscriptionStats();
+    // No payment provider is active yet. Do not invent a revenue curve from
+    // subscriptions: it would look like settled money to an administrator.
+    const estimatedRecurringRevenue = number(subscriptionStats.revenue);
     return {
-      totalRevenue,
-      dailyRevenue: Object.entries(dailyRevenue).map(([date, amount]) => ({ date, amount })),
+      totalRevenue: estimatedRecurringRevenue,
+      estimatedRecurringRevenue,
+      revenueKind: 'estimated_recurring_revenue',
+      dailyRevenue: [],
     };
   }
 

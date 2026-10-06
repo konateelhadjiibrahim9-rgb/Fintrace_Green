@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/subscription_model.dart';
 import 'package:fin_trace/presentation/providers/subscription_provider.dart';
-import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/widgets/common/loading_widget.dart';
 import '../payment/payment_method_selection_screen.dart';
-import 'subscription_success_screen.dart';
 
 import 'package:fin_trace/core/constants/app_colors.dart';
 
@@ -23,22 +21,12 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   Widget build(BuildContext context) {
     final currentSubscriptionAsync = ref.watch(userSubscriptionProvider);
     final plans = ref.watch(subscriptionPlansProvider);
-    final authState = ref.watch(firebaseAuthProvider);
-    final userId = authState.valueOrNull?.uid;
-    final canStartTrialAsync = userId != null
-        ? ref.watch(canStartFreeTrialProvider(userId))
-        : const AsyncValue<bool>.data(false);
-
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: _buildModernAppBar(),
       body: currentSubscriptionAsync.when(
-        data: (currentSubscription) => _buildContent(
-          context,
-          currentSubscription,
-          plans,
-          canStartTrialAsync,
-        ),
+        data: (currentSubscription) =>
+            _buildContent(context, currentSubscription, plans),
         loading: () => const LoadingWidget(),
         error: (error, stackTrace) => _buildErrorState(context, error),
       ),
@@ -134,7 +122,6 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     BuildContext context,
     SubscriptionModel? currentSubscription,
     List<SubscriptionPlan> plans,
-    AsyncValue<bool> canStartTrialAsync,
   ) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -178,7 +165,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
           const SizedBox(height: 20),
 
           // Plans disponibles
-          _buildPlans(context, plans, currentSubscription, canStartTrialAsync),
+          _buildPlans(context, plans, currentSubscription),
 
           const SizedBox(height: 28),
 
@@ -580,7 +567,6 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     BuildContext context,
     List<SubscriptionPlan> plans,
     SubscriptionModel? currentSubscription,
-    AsyncValue<bool> canStartTrialAsync,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -593,12 +579,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
         ),
         const SizedBox(height: 16),
         ...plans.map(
-          (plan) => _buildPlanCard(
-            context,
-            plan,
-            currentSubscription,
-            canStartTrialAsync,
-          ),
+          (plan) => _buildPlanCard(context, plan, currentSubscription),
         ),
       ],
     );
@@ -608,7 +589,6 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     BuildContext context,
     SubscriptionPlan plan,
     SubscriptionModel? currentSubscription,
-    AsyncValue<bool> canStartTrialAsync,
   ) {
     final isCurrentPlan = currentSubscription?.tier == plan.tier;
     final price = _isYearly ? plan.yearlyPrice : plan.monthlyPrice;
@@ -842,9 +822,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: isFree
-                      ? null
-                      : () => _handlePlanSelection(plan, canStartTrialAsync),
+                  onPressed: isFree ? null : () => _handlePlanSelection(plan),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isPremium
                         ? Colors.amber[700]
@@ -977,79 +955,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     );
   }
 
-  void _handlePlanSelection(
-    SubscriptionPlan plan,
-    AsyncValue<bool> canStartTrialAsync,
-  ) {
-    if (plan.tier == SubscriptionTier.premium) {
-      canStartTrialAsync.when(
-        data: (canStartTrial) {
-          if (canStartTrial) {
-            _showTrialDialog(plan);
-          } else {
-            _navigateToPayment(plan);
-          }
-        },
-        loading: () => _showLoadingDialog(),
-        error: (error, stackTrace) => _showErrorDialog(),
-      );
-    } else if (plan.tier == SubscriptionTier.enterprise) {
+  void _handlePlanSelection(SubscriptionPlan plan) {
+    if (plan.tier == SubscriptionTier.premium ||
+        plan.tier == SubscriptionTier.enterprise) {
       _navigateToPayment(plan);
     }
-  }
-
-  void _showTrialDialog(SubscriptionPlan plan) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Essai Gratuit Premium'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Profitez de 14 jours d\'essai gratuit pour découvrir toutes les fonctionnalités Premium !',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            ...plan.features
-                .take(3)
-                .map(
-                  (feature) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.check_circle,
-                          size: 16,
-                          color: Colors.green,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          feature,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Plus tard'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _startFreeTrial();
-            },
-            child: const Text('Commencer l\'essai'),
-          ),
-        ],
-      ),
-    );
   }
 
   void _navigateToPayment(SubscriptionPlan plan) {
@@ -1057,67 +967,6 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       MaterialPageRoute(
         builder: (context) =>
             PaymentMethodSelectionScreen(plan: plan, isYearly: _isYearly),
-      ),
-    );
-  }
-
-  void _startFreeTrial() async {
-    try {
-      final subscriptionService = ref.read(subscriptionServiceProvider);
-      final authState = ref.read(firebaseAuthProvider);
-      final currentUser = authState.valueOrNull;
-
-      if (currentUser != null) {
-        await subscriptionService.startFreeTrial(currentUser.uid);
-
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (context) =>
-                  const SubscriptionSuccessScreen(isTrial: true),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur: $e'), backgroundColor: Colors.red),
-        );
-      }
-    }
-  }
-
-  void _showLoadingDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Text('Vérification...'),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showErrorDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Erreur'),
-        content: const Text(
-          'Impossible de vérifier l\'éligibilité à l\'essai gratuit.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
-        ],
       ),
     );
   }

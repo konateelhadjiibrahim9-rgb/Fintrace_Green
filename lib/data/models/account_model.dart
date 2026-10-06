@@ -10,6 +10,8 @@ class AccountModel {
   final String currency; // XOF, EUR, USD
   final String? bankName;
   final String? accountNumber;
+  final String? provider;
+  final String? phoneNumber;
   final bool isDefault;
   final String color; // hex color
   final String icon; // emoji or icon name
@@ -26,12 +28,23 @@ class AccountModel {
     required this.currency,
     this.bankName,
     this.accountNumber,
+    this.provider,
+    this.phoneNumber,
     required this.isDefault,
     required this.color,
     required this.icon,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  static DateTime _parseDateTime(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) {
+      return DateTime.tryParse(value) ?? DateTime.now();
+    }
+    return DateTime.now();
+  }
 
   factory AccountModel.fromJson(Map<String, dynamic> json) {
     return AccountModel(
@@ -44,19 +57,13 @@ class AccountModel {
       currency: json['currency'] ?? 'XOF',
       bankName: json['bankName'],
       accountNumber: json['accountNumber'],
+      provider: json['provider'],
+      phoneNumber: json['phoneNumber'],
       isDefault: json['isDefault'] ?? false,
       color: json['color'] ?? '#1F77F2',
       icon: json['icon'] ?? '💰',
-      createdAt: json['createdAt'] is Timestamp
-          ? (json['createdAt'] as Timestamp).toDate()
-          : DateTime.parse(
-              json['createdAt'] ?? DateTime.now().toIso8601String(),
-            ),
-      updatedAt: json['updatedAt'] is Timestamp
-          ? (json['updatedAt'] as Timestamp).toDate()
-          : DateTime.parse(
-              json['updatedAt'] ?? DateTime.now().toIso8601String(),
-            ),
+      createdAt: _parseDateTime(json['createdAt']),
+      updatedAt: _parseDateTime(json['updatedAt']),
     );
   }
 
@@ -71,6 +78,8 @@ class AccountModel {
       'currency': currency,
       'bankName': bankName,
       'accountNumber': accountNumber,
+      'provider': provider,
+      'phoneNumber': phoneNumber,
       'isDefault': isDefault,
       'color': color,
       'icon': icon,
@@ -89,6 +98,8 @@ class AccountModel {
     String? currency,
     String? bankName,
     String? accountNumber,
+    String? provider,
+    String? phoneNumber,
     bool? isDefault,
     String? color,
     String? icon,
@@ -105,6 +116,8 @@ class AccountModel {
       currency: currency ?? this.currency,
       bankName: bankName ?? this.bankName,
       accountNumber: accountNumber ?? this.accountNumber,
+      provider: provider ?? this.provider,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
       isDefault: isDefault ?? this.isDefault,
       color: color ?? this.color,
       icon: icon ?? this.icon,

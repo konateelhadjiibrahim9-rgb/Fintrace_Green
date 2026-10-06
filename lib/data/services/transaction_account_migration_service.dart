@@ -1,18 +1,19 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:fin_trace/core/utils/app_logger.dart';
 import 'package:fin_trace/data/repositories/account_repository.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 
 class TransactionAccountMigrationService {
   static const String _migrationId = 'transactionAccountId_v1';
 
-  final FirebaseFirestore _firestore;
   final AccountRepository _accountRepository;
+  final ApiClient _apiClient;
 
   TransactionAccountMigrationService({
-    FirebaseFirestore? firestore,
     AccountRepository? accountRepository,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _accountRepository = accountRepository ?? AccountRepository();
+    ApiClient? apiClient,
+  }) : _accountRepository = accountRepository ?? AccountRepository(),
+       _apiClient = apiClient ?? ApiClient();
 
   Future<bool> migrateMissingAccountId({required String userId}) async {
     final defaultAccount = await _accountRepository.getDefaultAccount(userId);
@@ -21,75 +22,27 @@ class TransactionAccountMigrationService {
       return false;
     }
 
-    final migrationRef = _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('migrations')
-        .doc(_migrationId);
-
-    final migrationSnap = await migrationRef.get();
-    if (migrationSnap.exists) {
-      final data = migrationSnap.data();
-      final done = (data?['done'] as bool?) ?? false;
-      if (done) {
-        return false;
-      }
-    }
-
     AppLogger.info('🔄 Migration accountId (backfill) démarrée');
-
-    final txCollection = _firestore
-        .collection('transactions')
-        .where('userId', isEqualTo: userId);
-
-    final missingTransactions = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-    final nullSnap = await txCollection.where('accountId', isNull: true).get();
-    missingTransactions.addAll(nullSnap.docs);
-
-    final emptySnap = await txCollection
-        .where('accountId', isEqualTo: '')
-        .get();
-    missingTransactions.addAll(
-      emptySnap.docs.where(
-        (d) => !missingTransactions.any((x) => x.id == d.id),
+    final authOptions = await _apiClient.authenticatedOptions();
+    final response = await _apiClient.post(
+      '/transactions/migrate-account-id',
+      data: {'defaultAccountId': defaultAccount.id},
+      options: Options(
+        headers: {
+          ...authOptions.headers ?? {},
+          'Idempotency-Key': '$_migrationId-${defaultAccount.id}',
+        },
       ),
     );
-
-    if (missingTransactions.isEmpty) {
-      await migrationRef.set({
-        'done': true,
-        'doneAt': FieldValue.serverTimestamp(),
-        'updatedCount': 0,
-      }, SetOptions(merge: true));
-      AppLogger.info('✅ Migration accountId: rien à migrer');
-      return true;
+    final body = response.data;
+    if (body is! Map || body['success'] != true || body['data'] is! Map) {
+      throw StateError('Réponse de migration accountId invalide');
     }
-
-    var updatedCount = 0;
-
-    for (var i = 0; i < missingTransactions.length; i += 450) {
-      final batch = _firestore.batch();
-      final chunk = missingTransactions.skip(i).take(450);
-
-      for (final doc in chunk) {
-        batch.update(doc.reference, {'accountId': defaultAccount.id});
-        updatedCount++;
-      }
-
-      await batch.commit();
-    }
-
-    await migrationRef.set({
-      'done': true,
-      'doneAt': FieldValue.serverTimestamp(),
-      'updatedCount': updatedCount,
-      'defaultAccountId': defaultAccount.id,
-    }, SetOptions(merge: true));
-
+    final result = Map<String, dynamic>.from(body['data'] as Map);
+    final updatedCount = result['updatedCount'] ?? 0;
     AppLogger.info(
       '✅ Migration accountId terminée: $updatedCount transaction(s) mises à jour',
     );
-    return true;
+    return result['done'] == true;
   }
 }

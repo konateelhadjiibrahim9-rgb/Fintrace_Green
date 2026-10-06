@@ -1,5 +1,12 @@
 import '../../core/utils/app_logger.dart';
 
+double _readFiniteDouble(Object? value, String field) {
+  if (value is! num || !value.toDouble().isFinite) {
+    throw FormatException('$field doit être un nombre fini');
+  }
+  return value.toDouble();
+}
+
 /// Modèle d'insight financier
 class FinancialInsight {
   final String id;
@@ -102,7 +109,9 @@ class InsightsService {
 
     // Statistiques de base
     if (transactions.isNotEmpty) {
-      final amounts = transactions.map((t) => t['amount'] as double).toList();
+      final amounts = transactions
+          .map((t) => _readFiniteDouble(t['amount'], 'amount'))
+          .toList();
       analysis['totalSpent'] = amounts.reduce((a, b) => a + b);
       analysis['avgTransaction'] =
           amounts.reduce((a, b) => a + b) / amounts.length;
@@ -116,7 +125,7 @@ class InsightsService {
 
       for (final transaction in transactions) {
         final category = transaction['category'] as String? ?? 'other';
-        final amount = transaction['amount'] as double;
+        final amount = _readFiniteDouble(transaction['amount'], 'amount');
         categoryTotals[category] = (categoryTotals[category] ?? 0) + amount;
         categoryCounts[category] = (categoryCounts[category] ?? 0) + 1;
       }
@@ -158,7 +167,10 @@ class InsightsService {
     }
 
     // Informations du profil
-    analysis['monthlyIncome'] = userProfile['monthlyIncome'] ?? 0.0;
+    analysis['monthlyIncome'] = _readFiniteDouble(
+      userProfile['monthlyIncome'] ?? 0.0,
+      'monthlyIncome',
+    );
     analysis['age'] = userProfile['age'] ?? 30;
     analysis['familySize'] = userProfile['familySize'] ?? 1;
     analysis['financialGoals'] = userProfile['financialGoals'] ?? [];
@@ -385,8 +397,10 @@ class InsightsService {
       final spendingPredictions = predictions['spending'] as List;
       if (spendingPredictions.isNotEmpty) {
         final nextMonthPrediction = spendingPredictions.first;
-        final predictedAmount =
-            nextMonthPrediction['predictedAmount'] as double;
+        final predictedAmount = _readFiniteDouble(
+          nextMonthPrediction['predictedAmount'],
+          'predictedAmount',
+        );
         final currentSpending = analysis['totalSpent'] as double;
 
         if (predictedAmount > currentSpending * 1.1) {
@@ -658,7 +672,7 @@ class InsightsService {
       final date = DateTime.parse(transaction['date']);
       final dayKey =
           '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final amount = transaction['amount'] as double;
+      final amount = _readFiniteDouble(transaction['amount'], 'amount');
 
       dailySpending[dayKey] = (dailySpending[dayKey] ?? 0) + amount;
     }
@@ -674,7 +688,10 @@ class InsightsService {
           return date.weekday == DateTime.saturday ||
               date.weekday == DateTime.sunday;
         })
-        .fold<double>(0, (sum, t) => sum + (t['amount'] as double));
+        .fold<double>(
+          0,
+          (sum, t) => sum + _readFiniteDouble(t['amount'], 'amount'),
+        );
   }
 
   /// Calcule les dépenses de semaine
@@ -685,7 +702,10 @@ class InsightsService {
           return date.weekday >= DateTime.monday &&
               date.weekday <= DateTime.friday;
         })
-        .fold<double>(0, (sum, t) => sum + (t['amount'] as double));
+        .fold<double>(
+          0,
+          (sum, t) => sum + _readFiniteDouble(t['amount'], 'amount'),
+        );
   }
 
   /// Calcule le score de santé financière
@@ -766,14 +786,9 @@ class InsightsService {
     String userId,
     List<FinancialInsight> insights,
   ) async {
-    try {
-      AppLogger.info('💾 Sauvegarde des insights pour: $userId');
-
-      // Implémenter la sauvegarde dans Firestore
-      // Pour l'instant, juste logger l'action
-    } catch (e) {
-      AppLogger.error('❌ Erreur sauvegarde insights', e, StackTrace.current);
-    }
+    throw UnsupportedError(
+      'Les insights Premium sont générés et persistés exclusivement par le backend.',
+    );
   }
 
   /// Charge les insights sauvegardés

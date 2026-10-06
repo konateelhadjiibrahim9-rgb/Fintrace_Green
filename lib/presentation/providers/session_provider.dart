@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
+import 'package:fin_trace/data/services/api_client.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:io';
@@ -38,54 +38,42 @@ class SessionState {
 
 /// Notifier pour la gestion des sessions utilisateur
 class SessionNotifier extends StateNotifier<SessionState> {
-  final FirebaseFirestore _firestore;
-  StreamSubscription<DocumentSnapshot>? _sessionSubscription;
+  final ApiClient _apiClient = ApiClient();
   Timer? _activityTimer;
+  Timer? _validationTimer;
 
-  SessionNotifier(FirebaseAuth _, this._firestore)
-    : super(const SessionState());
+  SessionNotifier(FirebaseAuth _) : super(const SessionState());
 
   /// Crée une nouvelle session
   Future<void> createSession(User user) async {
     try {
       final deviceInfo = await _getDeviceInfo();
 
-      final sessionId =
-          '${user.uid}_${DateTime.now().millisecondsSinceEpoch}_${_generateRandomId()}';
-
-      final sessionData = {
-        'sessionId': sessionId,
-        'userId': user.uid,
-        'deviceInfo': deviceInfo,
-        'isActive': true,
-        'isValid': true,
-        'createdAt': FieldValue.serverTimestamp(),
-        'lastActivityAt': FieldValue.serverTimestamp(),
-        'expiresAt': DateTime.now()
-            .add(const Duration(days: 30))
-            .toIso8601String(),
-      };
-
-      await _firestore
-          .collection('userSessions')
-          .doc(sessionId)
-          .set(sessionData);
+      final response = await _apiClient.post(
+        '/sessions/create',
+        data: {'deviceInfo': deviceInfo},
+        options: await _apiClient.authenticatedOptions(),
+      );
+      final responseData = response.data;
+      final sessionId = responseData is Map
+          ? ((responseData['data'] as Map?)?['sessionId'] as String?)
+          : null;
+      if (sessionId == null || sessionId.isEmpty) {
+        throw StateError(
+          'Le backend n\'a pas retourné d\'identifiant de session.',
+        );
+      }
 
       state = state.copyWith(sessionId: sessionId, isValid: true);
 
       // Commencer à écouter les changements de session
-      _startSessionListener(user.uid, sessionId);
+      _startSessionValidation(sessionId);
 
       // Commencer le timer d'activité
       _startActivityTimer(sessionId);
     } catch (e) {
       state = state.copyWith(errorMessage: 'Erreur création session: $e');
     }
-  }
-
-  /// Génère un ID aléatoire
-  String _generateRandomId() {
-    return DateTime.now().millisecondsSinceEpoch.toString().substring(8);
   }
 
   /// Récupère les informations de l'appareil
@@ -113,46 +101,29 @@ class SessionNotifier extends StateNotifier<SessionState> {
   }
 
   /// Commence à écouter les changements de session
-  void _startSessionListener(String userId, String sessionId) {
-    _sessionSubscription?.cancel();
-
-    _sessionSubscription = _firestore
-        .collection('userSessions')
-        .doc(sessionId)
-        .snapshots()
-        .listen(
-          (snapshot) {
-            if (!snapshot.exists) {
-              // Session supprimée
-              _handleSessionInvalidated();
-              return;
-            }
-
-            final data = snapshot.data();
-            if (data != null) {
-              final isValid = data['isValid'] as bool? ?? true;
-              final isActive = data['isActive'] as bool? ?? true;
-
-              if (!isValid || !isActive) {
-                // Session invalidée
-                _handleSessionInvalidated();
-              }
-            }
-          },
-          onError: (error) {
-            state = state.copyWith(
-              errorMessage: 'Erreur écoute session: $error',
-            );
-          },
+  void _startSessionValidation(String sessionId) {
+    _validationTimer?.cancel();
+    _validationTimer = Timer.periodic(const Duration(minutes: 5), (_) async {
+      try {
+        final response = await _apiClient.get(
+          '/sessions/$sessionId/validate',
+          options: await _apiClient.authenticatedOptions(),
         );
-
+        final data = response.data is Map
+            ? (response.data['data'] as Map?)
+            : null;
+        if (data?['isValid'] != true) _handleSessionInvalidated();
+      } catch (e) {
+        state = state.copyWith(errorMessage: 'Erreur validation session: $e');
+      }
+    });
     state = state.copyWith(isListening: true);
   }
 
   /// Gère l'invalidation de session
   void _handleSessionInvalidated() {
     state = state.copyWith(isValid: false, isListening: false);
-    _sessionSubscription?.cancel();
+    _validationTimer?.cancel();
     _activityTimer?.cancel();
   }
 
@@ -162,9 +133,10 @@ class SessionNotifier extends StateNotifier<SessionState> {
 
     _activityTimer = Timer.periodic(const Duration(minutes: 5), (timer) async {
       try {
-        await _firestore.collection('userSessions').doc(sessionId).update({
-          'lastActivityAt': FieldValue.serverTimestamp(),
-        });
+        await _apiClient.put(
+          '/sessions/$sessionId/activity',
+          options: await _apiClient.authenticatedOptions(),
+        );
       } catch (e) {
         // Ignorer les erreurs de mise à jour d'activité
       }
@@ -176,9 +148,10 @@ class SessionNotifier extends StateNotifier<SessionState> {
     if (state.sessionId == null) return;
 
     try {
-      await _firestore.collection('userSessions').doc(state.sessionId).update({
-        'lastActivityAt': FieldValue.serverTimestamp(),
-      });
+      await _apiClient.put(
+        '/sessions/${state.sessionId}/activity',
+        options: await _apiClient.authenticatedOptions(),
+      );
     } catch (e) {
       // Ignorer les erreurs
     }
@@ -189,12 +162,10 @@ class SessionNotifier extends StateNotifier<SessionState> {
     if (state.sessionId == null) return;
 
     try {
-      await _firestore.collection('userSessions').doc(state.sessionId).update({
-        'isValid': false,
-        'isActive': false,
-        'invalidatedAt': FieldValue.serverTimestamp(),
-        'invalidationReason': 'user_logout',
-      });
+      await _apiClient.post(
+        '/sessions/${state.sessionId}/invalidate',
+        options: await _apiClient.authenticatedOptions(),
+      );
     } catch (e) {
       // Ignorer les erreurs
     }
@@ -204,7 +175,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
 
   /// Nettoie les ressources
   void _cleanup() {
-    _sessionSubscription?.cancel();
+    _validationTimer?.cancel();
     _activityTimer?.cancel();
     state = const SessionState();
   }
@@ -221,8 +192,7 @@ final sessionProvider = StateNotifierProvider<SessionNotifier, SessionState>((
   ref,
 ) {
   final auth = FirebaseAuth.instance;
-  final firestore = FirebaseFirestore.instance;
-  return SessionNotifier(auth, firestore);
+  return SessionNotifier(auth);
 });
 
 /// Provider qui combine l'auth Firebase et la session

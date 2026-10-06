@@ -51,10 +51,10 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("C:/Users/EL_HADJI_IBRAHIM/Desktop/FINTRACE_GREEN/upload-keystore.jks")
-            storePassword = "fintrace2026"
-            keyAlias = "upload"
-            keyPassword = "fintrace2026"
+            keyAlias = keystoreProperties["keyAlias"] as String?
+            keyPassword = keystoreProperties["keyPassword"] as String?
+            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+            storePassword = keystoreProperties["storePassword"] as String?
         }
     }
 
@@ -74,9 +74,9 @@ android {
 
     buildTypes {
         release {
-            // Temporarily using debug signing to bypass NullPointerException
-            // TODO: Fix release signing configuration
-            signingConfig = signingConfigs.getByName("debug")
+            // Les clés de publication sont injectées par android/key.properties,
+            // ignoré par Git et fourni uniquement par la CI ou le poste de release.
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
         }

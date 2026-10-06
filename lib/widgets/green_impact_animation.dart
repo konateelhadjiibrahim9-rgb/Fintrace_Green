@@ -31,12 +31,10 @@ class _GreenImpactAnimationState extends State<GreenImpactAnimation>
       vsync: this,
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.elasticOut,
-      ),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
 
     _opacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
@@ -45,12 +43,10 @@ class _GreenImpactAnimationState extends State<GreenImpactAnimation>
       ),
     );
 
-    _rotationAnimation = Tween<double>(begin: 0.0, end: 0.5).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeInOut,
-      ),
-    );
+    _rotationAnimation = Tween<double>(
+      begin: 0.0,
+      end: 0.5,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
     _controller.forward().then((_) {
       widget.onAnimationComplete?.call();
@@ -115,21 +111,9 @@ class _GreenImpactAnimationState extends State<GreenImpactAnimation>
       child: Stack(
         children: [
           // Feuilles
-          Positioned(
-            top: 20,
-            left: 20,
-            child: _buildLeaf(Colors.green[700]!),
-          ),
-          Positioned(
-            top: 15,
-            right: 25,
-            child: _buildLeaf(Colors.green[600]!),
-          ),
-          Positioned(
-            top: 30,
-            left: 45,
-            child: _buildLeaf(Colors.green[500]!),
-          ),
+          Positioned(top: 20, left: 20, child: _buildLeaf(Colors.green[700]!)),
+          Positioned(top: 15, right: 25, child: _buildLeaf(Colors.green[600]!)),
+          Positioned(top: 30, left: 45, child: _buildLeaf(Colors.green[500]!)),
           // Tige
           Positioned(
             bottom: 30,
@@ -169,11 +153,7 @@ class _GreenImpactAnimationState extends State<GreenImpactAnimation>
                 color: Colors.green,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.eco,
-                color: Colors.white,
-                size: 16,
-              ),
+              child: const Icon(Icons.eco, color: Colors.white, size: 16),
             ),
           ),
         ],
@@ -226,12 +206,10 @@ class _AICardWidgetState extends State<AICardWidget>
       vsync: this,
     );
 
-    _slideAnimation = Tween<double>(begin: -1.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutBack,
-      ),
-    );
+    _slideAnimation = Tween<double>(
+      begin: -1.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
 
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
@@ -269,10 +247,7 @@ class _AICardWidgetState extends State<AICardWidget>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [
-                        Colors.green[50]!,
-                        Colors.green[100]!,
-                      ],
+                      colors: [Colors.green[50]!, Colors.green[100]!],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -287,11 +262,7 @@ class _AICardWidgetState extends State<AICardWidget>
                           color: Colors.green,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
-                          widget.icon,
-                          color: Colors.white,
-                          size: 24,
-                        ),
+                        child: Icon(widget.icon, color: Colors.white, size: 24),
                       ),
                       const SizedBox(width: 16),
                       // Texte du conseil

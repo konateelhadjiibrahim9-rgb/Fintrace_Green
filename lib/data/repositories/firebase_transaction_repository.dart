@@ -1,10 +1,63 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import '../models/transaction_model.dart';
 import '../services/firebase_service.dart';
+import '../services/api_client.dart';
 import '../../core/utils/app_logger.dart';
 
 class FirebaseTransactionRepository {
   final FirebaseService _firebaseService = FirebaseService();
+  final ApiClient _apiClient = ApiClient();
+
+  Future<Options> _authorizedOptions() => _apiClient.authenticatedOptions();
+
+  Map<String, dynamic> _responseData(Response<dynamic> response) {
+    final body = response.data;
+    if (body is Map && body['success'] == true && body['data'] is Map) {
+      return Map<String, dynamic>.from(body['data'] as Map);
+    }
+    throw StateError('Réponse transaction backend invalide.');
+  }
+
+  Future<TransactionModel> _createViaBackend({
+    required TransactionModel transaction,
+    required String idempotencyKey,
+  }) async {
+    if (transaction.accountType != TransactionAccountType.bank) {
+      throw StateError(
+        'Une transaction Mobile Money doit utiliser '
+        'MobileMoneyTransactionRepository.',
+      );
+    }
+    try {
+      final response = await _apiClient.post(
+        '/transactions',
+        data: {
+          'id': transaction.id,
+          'accountType': transaction.accountType.wireValue,
+          'accountId': transaction.accountId,
+          'toAccountId': transaction.toAccountId,
+          'title': transaction.title,
+          'description': transaction.description,
+          'amount': transaction.amount,
+          'type': transaction.type.name,
+          'category': transaction.category,
+          'source': transaction.source,
+          'date': transaction.date.toDate().toIso8601String(),
+          'idempotencyKey': idempotencyKey,
+        },
+        options: await _authorizedOptions(),
+      );
+      return TransactionModel.fromJson(_responseData(response));
+    } on DioException catch (error) {
+      throw StateError(
+        error.response?.data is Map
+            ? (error.response?.data['message']?.toString() ??
+                  'Erreur transaction backend')
+            : 'Erreur transaction backend',
+      );
+    }
+  }
 
   // Créer une transaction
   Future<TransactionModel> createTransaction({
@@ -18,7 +71,15 @@ class FirebaseTransactionRepository {
     required String category,
     String? source,
     required DateTime date,
+    TransactionAccountType accountType = TransactionAccountType.bank,
+    String? idempotencyKey,
   }) async {
+    if (accountType != TransactionAccountType.bank) {
+      throw StateError(
+        'Une transaction Mobile Money doit utiliser '
+        'MobileMoneyTransactionRepository.',
+      );
+    }
     try {
       if (accountId.trim().isEmpty) {
         throw Exception('accountId est requis');
@@ -28,42 +89,32 @@ class FirebaseTransactionRepository {
         throw Exception('toAccountId est requis pour un transfert');
       }
 
-      final timestampDate = Timestamp.fromDate(date);
-      final now = Timestamp.now();
-
-      final docRef = await _firebaseService.firestore
+      final document = _firebaseService.firestore
           .collection('transactions')
-          .add({
-            'userId': userId,
-            'accountId': accountId,
-            'toAccountId': toAccountId,
-            'title': title,
-            'description': description,
-            'amount': amount,
-            'type': type.name,
-            'category': category,
-            'source': source,
-            'date': timestampDate,
-            'createdAt': now,
-          });
-
+          .doc();
       final transaction = TransactionModel(
-        id: docRef.id,
+        id: document.id,
         userId: userId,
         accountId: accountId,
         toAccountId: toAccountId,
+        accountType: accountType,
         title: title,
         description: description,
         amount: amount,
         type: type,
         category: category,
         source: source,
-        date: timestampDate,
-        createdAt: now,
+        date: Timestamp.fromDate(date),
+        createdAt: Timestamp.now(),
       );
 
-      AppLogger.info('✅ Transaction créée: ${transaction.id}');
-      return transaction;
+      final created = await _createViaBackend(
+        transaction: transaction,
+        idempotencyKey:
+            idempotencyKey ?? 'transaction-create-${transaction.id}',
+      );
+      AppLogger.info('✅ Transaction créée via backend: ${created.id}');
+      return created;
     } catch (e) {
       AppLogger.error('❌ Erreur création transaction', e);
       rethrow;
@@ -73,18 +124,20 @@ class FirebaseTransactionRepository {
   /// Reprendre une transaction hors ligne et la créer dans Firestore
   Future<TransactionModel> createOfflineTransaction({
     required TransactionModel transaction,
+    String? idempotencyKey,
   }) async {
-    return await createTransaction(
-      userId: transaction.userId,
-      accountId: transaction.accountId ?? '',
-      toAccountId: transaction.toAccountId,
-      title: transaction.title,
-      description: transaction.description,
-      amount: transaction.amount,
-      type: transaction.type,
-      category: transaction.category,
-      source: transaction.source,
-      date: transaction.date.toDate(),
+    if ((transaction.accountId ?? '').trim().isEmpty) {
+      throw Exception('accountId est requis');
+    }
+    if (transaction.type == TransactionType.transfer &&
+        (transaction.toAccountId == null ||
+            transaction.toAccountId!.trim().isEmpty)) {
+      throw Exception('toAccountId est requis pour un transfert');
+    }
+
+    return _createViaBackend(
+      transaction: transaction,
+      idempotencyKey: idempotencyKey ?? 'transaction-create-${transaction.id}',
     );
   }
 
@@ -123,10 +176,6 @@ class FirebaseTransactionRepository {
       if (category != null) {
         query = query.where('category', isEqualTo: category);
       }
-      if (accountId != null && accountId.trim().isNotEmpty) {
-        query = query.where('accountId', isEqualTo: accountId);
-      }
-
       query = query.limit(limit);
 
       final snapshot = await query.get();
@@ -178,7 +227,7 @@ class FirebaseTransactionRepository {
           .doc(transactionId)
           .get();
 
-      if (!doc.exists) {
+      if (!doc.exists || doc.data()?['userId'] != userId) {
         throw Exception('Transaction non trouvée');
       }
 
@@ -196,6 +245,7 @@ class FirebaseTransactionRepository {
         userId: userId,
         accountId: (data['accountId'] as String?) ?? '',
         toAccountId: data['toAccountId'] as String?,
+        accountType: TransactionAccountType.bank,
         title: data['title'] as String,
         description: data['description'] as String,
         amount: (data['amount'] as num).toDouble(),
@@ -224,7 +274,15 @@ class FirebaseTransactionRepository {
     required String category,
     String? source,
     required DateTime date,
+    TransactionAccountType accountType = TransactionAccountType.bank,
+    String? idempotencyKey,
   }) async {
+    if (accountType != TransactionAccountType.bank) {
+      throw StateError(
+        'Une transaction Mobile Money doit utiliser '
+        'MobileMoneyTransactionRepository.',
+      );
+    }
     try {
       if (accountId.trim().isEmpty) {
         throw Exception('accountId est requis');
@@ -234,27 +292,41 @@ class FirebaseTransactionRepository {
         throw Exception('toAccountId est requis pour un transfert');
       }
 
-      final timestampDate = Timestamp.fromDate(date);
-      final now = Timestamp.now();
-
-      await _firebaseService.firestore
-          .collection('transactions')
-          .doc(transactionId)
-          .update({
-            'accountId': accountId,
-            'toAccountId': toAccountId,
-            'title': title,
-            'description': description,
-            'amount': amount,
-            'type': type.name,
-            'category': category,
-            'source': source,
-            'date': timestampDate,
-            'updatedAt': now,
-          });
-
-      // Récupérer la transaction mise à jour
-      return getTransaction(userId: userId, transactionId: transactionId);
+      final updated = TransactionModel(
+        id: transactionId,
+        userId: userId,
+        accountId: accountId,
+        toAccountId: toAccountId,
+        accountType: accountType,
+        title: title,
+        description: description,
+        amount: amount,
+        type: type,
+        category: category,
+        source: source,
+        date: Timestamp.fromDate(date),
+        createdAt: Timestamp.now(),
+      );
+      final response = await _apiClient.put(
+        '/transactions/$transactionId',
+        data: {
+          'accountType': updated.accountType.wireValue,
+          'accountId': updated.accountId,
+          'toAccountId': updated.toAccountId,
+          'title': updated.title,
+          'description': updated.description,
+          'amount': updated.amount,
+          'type': updated.type.name,
+          'category': updated.category,
+          'source': updated.source,
+          'date': date.toIso8601String(),
+          'idempotencyKey':
+              idempotencyKey ??
+              'transaction-update-$transactionId-${date.microsecondsSinceEpoch}',
+        },
+        options: await _authorizedOptions(),
+      );
+      return TransactionModel.fromJson(_responseData(response));
     } catch (e) {
       AppLogger.error('❌ Erreur mise à jour transaction', e);
       rethrow;
@@ -265,14 +337,26 @@ class FirebaseTransactionRepository {
   Future<void> deleteTransaction({
     required String userId,
     required String transactionId,
+    TransactionAccountType accountType = TransactionAccountType.bank,
+    String? idempotencyKey,
   }) async {
+    if (accountType != TransactionAccountType.bank) {
+      throw StateError(
+        'Une transaction Mobile Money doit utiliser '
+        'MobileMoneyTransactionRepository.',
+      );
+    }
     try {
-      await _firebaseService.firestore
-          .collection('transactions')
-          .doc(transactionId)
-          .delete();
-
-      AppLogger.info('✅ Transaction supprimée: $transactionId');
+      await _apiClient.delete(
+        '/transactions/$transactionId',
+        data: {
+          'accountType': accountType.wireValue,
+          'idempotencyKey':
+              idempotencyKey ?? 'transaction-delete-$transactionId',
+        },
+        options: await _authorizedOptions(),
+      );
+      AppLogger.info('✅ Transaction supprimée via backend: $transactionId');
     } catch (e) {
       AppLogger.error('❌ Erreur suppression transaction', e);
       rethrow;
@@ -286,28 +370,27 @@ class FirebaseTransactionRepository {
     DateTime? endDate,
   }) async {
     try {
-      // Calculer le solde à partir des transactions uniquement
-      // (les soldes initiaux sont maintenant inclus comme transactions)
-      final transactions = await getTransactions(
-        userId: userId,
-        startDate: startDate,
-        endDate: endDate,
-      );
-
-      double transactionsBalance = 0;
-      for (var transaction in transactions) {
-        if (transaction.type == TransactionType.income) {
-          transactionsBalance += transaction.amount;
-        } else if (transaction.type == TransactionType.expense) {
-          transactionsBalance -= transaction.amount;
-        } else if (transaction.type == TransactionType.transfer) {
-          // Transfer is intra-user: net effect on total balance is 0
-        }
+      if (startDate != null || endDate != null) {
+        return await _calculateTransactionNetFlow(
+          userId: userId,
+          startDate: startDate,
+          endDate: endDate,
+        );
       }
+      final accounts = await _firebaseService.firestore
+          .collection('users')
+          .doc(userId)
+          .collection('accounts')
+          .get();
+      final transactionsBalance = accounts.docs.fold<double>(
+        0,
+        (sum, account) =>
+            sum + ((account.data()['currentBalance'] as num?)?.toDouble() ?? 0),
+      );
 
       AppLogger.info(
         '💰 Solde total calculé: $transactionsBalance FCFA '
-        '(basé sur ${transactions.length} transactions)',
+        '(somme des soldes courants de ${accounts.docs.length} comptes)',
       );
 
       return transactionsBalance;
@@ -324,7 +407,7 @@ class FirebaseTransactionRepository {
     DateTime? endDate,
   }) async {
     try {
-      final transactions = await getTransactions(
+      final transactions = await _getAllTransactionsForBalance(
         userId: userId,
         startDate: startDate,
         endDate: endDate,
@@ -382,6 +465,7 @@ class FirebaseTransactionRepository {
           userId: userId,
           accountId: (data['accountId'] as String?) ?? '',
           toAccountId: data['toAccountId'] as String?,
+          accountType: TransactionAccountType.bank,
           title: data['title'] as String,
           description: data['description'] as String,
           amount: (data['amount'] as num).toDouble(),
@@ -405,13 +489,21 @@ class FirebaseTransactionRepository {
     try {
       if (accountId.trim().isEmpty) return 0;
 
-      // Calculer le solde à partir des transactions uniquement
-      // (le solde initial est maintenant inclus comme transaction)
-      final all = await getTransactions(
+      if (startDate == null && endDate == null) {
+        final account = await _firebaseService.firestore
+            .collection('users')
+            .doc(userId)
+            .collection('accounts')
+            .doc(accountId)
+            .get();
+        if (!account.exists) throw Exception('Compte non trouvé');
+        return (account.data()?['currentBalance'] as num?)?.toDouble() ?? 0;
+      }
+
+      final all = await _getAllTransactionsForBalance(
         userId: userId,
         startDate: startDate,
         endDate: endDate,
-        limit: 500,
       );
 
       double transactionsBalance = 0;
@@ -444,6 +536,64 @@ class FirebaseTransactionRepository {
       AppLogger.error('❌ Erreur calcul solde compte', e);
       rethrow;
     }
+  }
+
+  /// Complete canonical ledger for calculations, budgets and reports.
+  /// UI lists should use [getTransactions] or [watchTransactions] with a
+  /// deliberate page limit instead of silently truncating financial totals.
+  Future<List<TransactionModel>> getAllTransactions({
+    required String userId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return _getAllTransactionsForBalance(
+      userId: userId,
+      startDate: startDate,
+      endDate: endDate,
+    );
+  }
+
+  Future<List<TransactionModel>> _getAllTransactionsForBalance({
+    required String userId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    Query<Map<String, dynamic>> query = _firebaseService.firestore
+        .collection('transactions')
+        .where('userId', isEqualTo: userId);
+    if (startDate != null) {
+      query = query.where(
+        'date',
+        isGreaterThanOrEqualTo: Timestamp.fromDate(startDate),
+      );
+    }
+    if (endDate != null) {
+      query = query.where(
+        'date',
+        isLessThanOrEqualTo: Timestamp.fromDate(endDate),
+      );
+    }
+    final snapshot = await query.get();
+    return snapshot.docs.map(TransactionModel.fromFirestore).toList();
+  }
+
+  Future<double> _calculateTransactionNetFlow({
+    required String userId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final transactions = await _getAllTransactionsForBalance(
+      userId: userId,
+      startDate: startDate,
+      endDate: endDate,
+    );
+    return transactions.fold<double>(0, (sum, transaction) {
+      return switch (transaction.type) {
+        TransactionType.income => sum + transaction.amount,
+        TransactionType.expense => sum - transaction.amount,
+        TransactionType.transfer => sum,
+      };
+    });
   }
 
   // Obtenir les transactions avec filtres avancés

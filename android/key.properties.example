@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties on the release machine or inject
+# these values through CI. Never commit the real file or the keystore.
+storePassword=replace-with-secret
+keyPassword=replace-with-secret
+keyAlias=upload
+storeFile=../secure/upload-keystore.jks

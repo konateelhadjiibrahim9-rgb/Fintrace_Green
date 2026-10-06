@@ -75,24 +75,60 @@ class SavingsGoalNotifier
     }
   }
 
-  Future<void> addToGoal(String userId, String goalId, double amount) async {
-    try {
-      await _repository.addToGoal(userId, goalId, amount);
-      if (state.hasValue) {
-        final list = state.value!;
-        final index = list.indexWhere((g) => g.id == goalId);
-        if (index >= 0) {
-          final goal = list[index];
-          list[index] = goal.copyWith(
-            currentAmount: goal.currentAmount + amount,
-            updatedAt: DateTime.now(),
-          );
-          state = AsyncValue.data([...list]);
-        }
-      }
-    } catch (e) {
-      rethrow;
-    }
+  Future<void> contribute({
+    required String userId,
+    required String goalId,
+    required String sourceAccountId,
+    required SavingsGoalSourceAccountType sourceType,
+    required double amount,
+    required String contributionId,
+  }) async {
+    final updated = await _repository.contribute(
+      userId: userId,
+      goalId: goalId,
+      sourceAccountId: sourceAccountId,
+      sourceType: sourceType,
+      amount: amount,
+      contributionId: contributionId,
+    );
+    _replace(updated);
+  }
+
+  Future<void> updateContribution({
+    required String userId,
+    required String contributionId,
+    required SavingsGoalSourceAccountType sourceType,
+    required double newAmount,
+  }) async {
+    final updated = await _repository.updateContribution(
+      userId: userId,
+      contributionId: contributionId,
+      sourceType: sourceType,
+      newAmount: newAmount,
+    );
+    _replace(updated);
+  }
+
+  Future<void> deleteContribution({
+    required String userId,
+    required String contributionId,
+    required SavingsGoalSourceAccountType sourceType,
+  }) async {
+    final updated = await _repository.deleteContribution(
+      userId: userId,
+      contributionId: contributionId,
+      sourceType: sourceType,
+    );
+    _replace(updated);
+  }
+
+  void _replace(SavingsGoalModel updated) {
+    if (!state.hasValue) return;
+    final list = state.value!;
+    final index = list.indexWhere((goal) => goal.id == updated.id);
+    if (index < 0) return;
+    final next = [...list]..[index] = updated;
+    state = AsyncValue.data(next);
   }
 }
 

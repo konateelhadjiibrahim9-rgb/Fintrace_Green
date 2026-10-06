@@ -112,82 +112,9 @@ class ESGPricingService {
     bool isYearly = false,
     String? promoCode,
   }) async {
-    try {
-      // Vérifier si l'organisation n'a pas déjà un abonnement actif
-      final existingSubscription = await getActiveAPISubscription(
-        organizationId,
-      );
-      if (existingSubscription != null) {
-        throw Exception(
-          'Un abonnement actif existe déjà pour cette organisation',
-        );
-      }
-
-      // Appliquer le code promo si fourni
-      final discount = await _applyPromoCode(promoCode, plan);
-
-      final pricing = getPricingDetails(plan, isYearly: isYearly);
-      final finalPrice = pricing.totalPrice * (1 - discount);
-
-      // Créer l'abonnement (simplifié - sans traitement de paiement externe)
-      final subscription = APISubscription(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        organizationId: organizationId,
-        organizationName: organizationName,
-        plan: plan,
-        status: SubscriptionStatus.active,
-        createdAt: DateTime.now(),
-        currentPeriodStart: DateTime.now(),
-        currentPeriodEnd: isYearly
-            ? DateTime.now().add(const Duration(days: 365))
-            : DateTime.now().add(const Duration(days: 30)),
-        billingEmail: billingEmail,
-        paymentMethod: paymentMethod,
-        isYearly: isYearly,
-        price: finalPrice,
-        apiKeys: [],
-        usage: APIUsage(
-          currentUsage: 0,
-          quotaLimit: _apiPlans[plan]!.quota,
-          lastReset: DateTime.now(),
-        ),
-        metadata: {
-          'promoCode': promoCode,
-          'discount': discount,
-          'originalPrice': pricing.totalPrice,
-        },
-      );
-
-      // Sauvegarder l'abonnement
-      await _firestore
-          .collection('api_subscriptions')
-          .doc(subscription.id)
-          .set(subscription.toFirestore());
-
-      // Créer la clé API
-      final apiKey = await _apiService.createAPIKey(
-        organizationId: organizationId,
-        organizationName: organizationName,
-        plan: plan,
-      );
-
-      // Mettre à jour l'abonnement avec la clé API
-      subscription.apiKeys.add(apiKey.key);
-      await _firestore
-          .collection('api_subscriptions')
-          .doc(subscription.id)
-          .update({
-            'apiKeys': FieldValue.arrayUnion([apiKey.key]),
-          });
-
-      AppLogger.info(
-        'Abonnement API créé pour $organizationName - Plan: ${plan.name}',
-      );
-      return subscription;
-    } catch (e) {
-      AppLogger.error('Erreur lors de la création de l\'abonnement API', e);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'La création des abonnements API est réservée au backend/admin.',
+    );
   }
 
   /// Mettre à niveau un abonnement API
@@ -196,108 +123,16 @@ class ESGPricingService {
     required APIPlan newPlan,
     required PaymentMethodModel paymentMethod,
   }) async {
-    try {
-      final subscriptionDoc = await _firestore
-          .collection('api_subscriptions')
-          .doc(subscriptionId)
-          .get();
-      if (!subscriptionDoc.exists) {
-        throw Exception('Abonnement non trouvé');
-      }
-
-      final subscription = APISubscription.fromFirestore(
-        subscriptionDoc.data()!,
-      );
-
-      if (subscription.plan.index >= newPlan.index) {
-        throw Exception('Impossible de rétrograder vers un plan inférieur');
-      }
-
-      // Calculer le prix au prorata
-      final proratedPrice = await _calculateProratedPrice(
-        subscription,
-        newPlan,
-      );
-
-      // Mettre à jour l'abonnement
-      final updatedSubscription = subscription.copyWith(
-        plan: newPlan,
-        price: subscription.price + proratedPrice,
-        usage: APIUsage(
-          currentUsage: subscription.usage.currentUsage,
-          quotaLimit: _apiPlans[newPlan]!.quota,
-          lastReset: DateTime.now(),
-        ),
-        updatedAt: DateTime.now(),
-      );
-
-      await _firestore
-          .collection('api_subscriptions')
-          .doc(subscriptionId)
-          .update(updatedSubscription.toFirestore());
-
-      // Mettre à jour la clé API
-      if (subscription.apiKeys.isNotEmpty) {
-        await _apiService.revokeAPIKey(subscription.apiKeys.first);
-        final newApiKey = await _apiService.createAPIKey(
-          organizationId: subscription.organizationId,
-          organizationName: subscription.organizationName,
-          plan: newPlan,
-        );
-
-        updatedSubscription.apiKeys = [newApiKey.key];
-        await _firestore
-            .collection('api_subscriptions')
-            .doc(subscriptionId)
-            .update({
-              'apiKeys': [newApiKey.key],
-            });
-      }
-
-      AppLogger.info(
-        'Abonnement API mis à niveau pour ${subscription.organizationName} - Nouveau plan: ${newPlan.name}',
-      );
-      return updatedSubscription;
-    } catch (e) {
-      AppLogger.error(
-        'Erreur lors de la mise à niveau de l\'abonnement API',
-        e,
-      );
-      rethrow;
-    }
+    throw UnsupportedError(
+      'La modification des abonnements API est réservée au backend/admin.',
+    );
   }
 
   /// Annuler un abonnement API
   Future<void> cancelAPISubscription(String subscriptionId) async {
-    try {
-      await _firestore
-          .collection('api_subscriptions')
-          .doc(subscriptionId)
-          .update({
-            'status': 'cancelled',
-            'cancelledAt': Timestamp.now(),
-            'endsAt': Timestamp.now(),
-          });
-
-      // Révoquer les clés API
-      final subscriptionDoc = await _firestore
-          .collection('api_subscriptions')
-          .doc(subscriptionId)
-          .get();
-      if (subscriptionDoc.exists) {
-        final subscription = APISubscription.fromFirestore(
-          subscriptionDoc.data()!,
-        );
-        for (final apiKey in subscription.apiKeys) {
-          await _apiService.revokeAPIKey(apiKey);
-        }
-      }
-
-      AppLogger.info('Abonnement API annulé: $subscriptionId');
-    } catch (e) {
-      AppLogger.error('Erreur lors de l\'annulation de l\'abonnement API', e);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'La résiliation des abonnements API est réservée au backend/admin.',
+    );
   }
 
   /// Obtenir l'abonnement API actif d'une organisation
@@ -489,88 +324,9 @@ class ESGPricingService {
     required DateTime expiresAt,
     int? maxUses,
   }) async {
-    try {
-      final promoCode = PromoCode(
-        code: code.toUpperCase(),
-        discountPercentage: discountPercentage,
-        applicablePlan: applicablePlan,
-        createdAt: DateTime.now(),
-        expiresAt: expiresAt,
-        maxUses: maxUses,
-        currentUses: 0,
-        isActive: true,
-      );
-
-      await _firestore
-          .collection('promo_codes')
-          .doc(code)
-          .set(promoCode.toFirestore());
-
-      AppLogger.info('Code promo créé: $code - $discountPercentage%');
-      return promoCode;
-    } catch (e) {
-      AppLogger.error('Erreur lors de la création du code promo', e);
-      rethrow;
-    }
-  }
-
-  /// Valider et appliquer un code promo
-  Future<double> _applyPromoCode(String? promoCode, APIPlan plan) async {
-    if (promoCode == null || promoCode.isEmpty) return 0.0;
-
-    try {
-      final promoDoc = await _firestore
-          .collection('promo_codes')
-          .doc(promoCode.toUpperCase())
-          .get();
-      if (!promoDoc.exists) {
-        throw Exception('Code promo invalide');
-      }
-
-      final promo = PromoCode.fromFirestore(promoDoc.data()!);
-
-      if (!promo.isActive || promo.expiresAt.isBefore(DateTime.now())) {
-        throw Exception('Code promo expiré');
-      }
-
-      if (promo.applicablePlan != null && promo.applicablePlan != plan) {
-        throw Exception('Code promo non applicable à ce plan');
-      }
-
-      if (promo.maxUses != null && promo.currentUses >= promo.maxUses!) {
-        throw Exception('Code promo entièrement utilisé');
-      }
-
-      // Incrémenter l'utilisation
-      await _firestore.collection('promo_codes').doc(promoCode).update({
-        'currentUses': FieldValue.increment(1),
-      });
-
-      return promo.discountPercentage / 100;
-    } catch (e) {
-      AppLogger.error('Erreur lors de l\'application du code promo', e);
-      return 0.0;
-    }
-  }
-
-  /// Calculer le prix au prorata pour mise à niveau
-  Future<double> _calculateProratedPrice(
-    APISubscription subscription,
-    APIPlan newPlan,
-  ) async {
-    final daysRemaining = subscription.currentPeriodEnd
-        .difference(DateTime.now())
-        .inDays;
-    final daysInPeriod = subscription.currentPeriodEnd
-        .difference(subscription.currentPeriodStart)
-        .inDays;
-
-    final newPlanPrice = _apiPlans[newPlan]!.price;
-    final currentPlanPrice = _apiPlans[subscription.plan]!.price;
-
-    final dailyPriceDifference =
-        (newPlanPrice - currentPlanPrice) / daysInPeriod;
-    return dailyPriceDifference * daysRemaining;
+    throw UnsupportedError(
+      'La gestion des codes promo est réservée au backend/admin.',
+    );
   }
 
   /// Calculer les coûts de dépassement
@@ -604,31 +360,9 @@ class ESGPricingService {
 
   /// Réinitialiser l'utilisation mensuelle
   Future<void> resetMonthlyUsage() async {
-    try {
-      final subscriptions = await getAllAPISubscriptions();
-      final activeSubscriptions = subscriptions
-          .where((s) => s.status == SubscriptionStatus.active)
-          .toList();
-
-      for (final subscription in activeSubscriptions) {
-        await _firestore
-            .collection('api_subscriptions')
-            .doc(subscription.id)
-            .update({
-              'usage.currentUsage': 0,
-              'usage.lastReset': Timestamp.now(),
-            });
-      }
-
-      AppLogger.info(
-        'Utilisation mensuelle réinitialisée pour ${activeSubscriptions.length} abonnements',
-      );
-    } catch (e) {
-      AppLogger.error(
-        'Erreur lors de la réinitialisation de l\'utilisation',
-        e,
-      );
-    }
+    throw UnsupportedError(
+      'La réinitialisation des quotas API est réservée au backend/admin.',
+    );
   }
 }
 

@@ -2,12 +2,38 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum TransactionType { income, expense, transfer }
 
+/// Compte financier auquel une transaction est rattachée.
+///
+/// Les valeurs sont celles du contrat backend. Le type est porté par le
+/// modèle afin qu'un identifiant ne soit jamais utilisé pour deviner la
+/// collection Firestore cible.
+enum TransactionAccountType {
+  bank('bank'),
+  mobileMoney('mobileMoney');
+
+  const TransactionAccountType(this.wireValue);
+
+  final String wireValue;
+
+  static TransactionAccountType fromWireValue(Object? value) {
+    final normalized = value?.toString().trim().toLowerCase();
+    return switch (normalized) {
+      null || '' || 'bank' => TransactionAccountType.bank,
+      'mobilemoney' ||
+      'mobile_money' ||
+      'mobile-money' => TransactionAccountType.mobileMoney,
+      _ => throw FormatException('Type de compte transaction invalide: $value'),
+    };
+  }
+}
+
 class TransactionModel {
   final String id;
   final String uid; // Pour compatibilité backend
   final String userId;
   final String? accountId;
   final String? toAccountId;
+  final TransactionAccountType accountType;
   final String title;
   final String description;
   final double amount;
@@ -36,6 +62,7 @@ class TransactionModel {
     String? uid,
     this.accountId,
     this.toAccountId,
+    this.accountType = TransactionAccountType.bank,
     required this.title,
     required this.description,
     required this.amount,
@@ -62,6 +89,7 @@ class TransactionModel {
       userId: json['userId'] as String,
       accountId: json['accountId'] as String?,
       toAccountId: json['toAccountId'] as String?,
+      accountType: TransactionAccountType.fromWireValue(json['accountType']),
       title: json['title'] as String,
       description: json['description'] as String,
       amount: (json['amount'] as num).toDouble(),
@@ -102,6 +130,7 @@ class TransactionModel {
       userId: data['userId'] ?? '',
       accountId: data['accountId'],
       toAccountId: data['toAccountId'],
+      accountType: TransactionAccountType.fromWireValue(data['accountType']),
       title: data['title'] ?? '',
       description: data['description'] ?? '',
       amount: (data['amount'] ?? 0).toDouble(),
@@ -133,6 +162,7 @@ class TransactionModel {
       'userId': userId,
       'accountId': accountId,
       'toAccountId': toAccountId,
+      'accountType': accountType.wireValue,
       'title': title,
       'description': description,
       'amount': amount,
@@ -161,6 +191,7 @@ class TransactionModel {
       'userId': userId,
       'accountId': accountId,
       'toAccountId': toAccountId,
+      'accountType': accountType.wireValue,
       'title': title,
       'description': description,
       'amount': amount,
@@ -178,7 +209,10 @@ class TransactionModel {
         'category': esgCategory,
         'factors': esgFactors,
       },
-      'sync': {'status': syncStatus, 'lastSyncAt': syncLastSyncAt?.toDate().toIso8601String()},
+      'sync': {
+        'status': syncStatus,
+        'lastSyncAt': syncLastSyncAt?.toDate().toIso8601String(),
+      },
     };
   }
 
@@ -189,6 +223,7 @@ class TransactionModel {
       userId: json['userId'] as String,
       accountId: json['accountId'] as String?,
       toAccountId: json['toAccountId'] as String?,
+      accountType: TransactionAccountType.fromWireValue(json['accountType']),
       title: json['title'] as String,
       description: json['description'] as String,
       amount: (json['amount'] as num).toDouble(),
@@ -197,19 +232,22 @@ class TransactionModel {
       source: json['source'] as String?,
       currency: json['currency'] as String? ?? 'XOF',
       date: Timestamp.fromDate(DateTime.parse(json['date'] as String)),
-      createdAt: Timestamp.fromDate(DateTime.parse(json['createdAt'] as String)),
+      createdAt: Timestamp.fromDate(
+        DateTime.parse(json['createdAt'] as String),
+      ),
       updatedAt: json['updatedAt'] != null
           ? Timestamp.fromDate(DateTime.parse(json['updatedAt'] as String))
           : null,
-      esgCarbonFootprint:
-          json['esg']?['carbonFootprint']?.toDouble(),
+      esgCarbonFootprint: json['esg']?['carbonFootprint']?.toDouble(),
       esgScore: json['esg']?['esgScore']?.toDouble(),
       esgImpact: json['esg']?['impact'] as String?,
       esgCategory: json['esg']?['category'] as String?,
       esgFactors: json['esg']?['factors'] as Map<String, dynamic>?,
       syncStatus: json['sync']?['status'] as String?,
       syncLastSyncAt: json['sync']?['lastSyncAt'] != null
-          ? Timestamp.fromDate(DateTime.parse(json['sync']['lastSyncAt'] as String))
+          ? Timestamp.fromDate(
+              DateTime.parse(json['sync']['lastSyncAt'] as String),
+            )
           : null,
     );
   }
@@ -219,6 +257,7 @@ class TransactionModel {
       'userId': userId,
       'accountId': accountId,
       'toAccountId': toAccountId,
+      'accountType': accountType.wireValue,
       'title': title,
       'description': description,
       'amount': amount,
@@ -246,6 +285,7 @@ class TransactionModel {
     String? userId,
     String? accountId,
     String? toAccountId,
+    TransactionAccountType? accountType,
     String? title,
     String? description,
     double? amount,
@@ -270,6 +310,7 @@ class TransactionModel {
       userId: userId ?? this.userId,
       accountId: accountId ?? this.accountId,
       toAccountId: toAccountId ?? this.toAccountId,
+      accountType: accountType ?? this.accountType,
       title: title ?? this.title,
       description: description ?? this.description,
       amount: amount ?? this.amount,

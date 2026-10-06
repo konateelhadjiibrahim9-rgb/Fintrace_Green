@@ -1,6 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fin_trace/data/models/mobile_money_provider.dart';
 
+DateTime? _parseMobileMoneyDate(dynamic value) {
+  if (value == null) return null;
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
+}
+
 class MobileMoneyAccount {
   final String id;
   final String userId;
@@ -64,12 +72,10 @@ class MobileMoneyAccount {
       phoneNumber: json['phoneNumber'] as String,
       accountName: json['accountName'] as String,
       isActive: json['isActive'] as bool? ?? true,
-      lastSyncDate: json['lastSyncDate'] != null
-          ? (json['lastSyncDate'] as Timestamp).toDate()
-          : null,
+      lastSyncDate: _parseMobileMoneyDate(json['lastSyncDate']),
       lastSyncError: json['lastSyncError'] as String?,
-      createdAt: (json['createdAt'] as Timestamp).toDate(),
-      updatedAt: (json['updatedAt'] as Timestamp).toDate(),
+      createdAt: _parseMobileMoneyDate(json['createdAt']) ?? DateTime.now(),
+      updatedAt: _parseMobileMoneyDate(json['updatedAt']) ?? DateTime.now(),
       // Champs ajoutés pour uniformisation
       currentBalance: (json['currentBalance'] ?? 0.0).toDouble(),
       currency: json['currency'] as String? ?? 'XOF',

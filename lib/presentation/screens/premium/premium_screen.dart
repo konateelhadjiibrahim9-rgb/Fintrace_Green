@@ -7,7 +7,6 @@ import 'package:fin_trace/presentation/providers/subscription_provider.dart'
 import 'package:fin_trace/presentation/providers/payment_method_provider.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
-import 'package:fin_trace/presentation/screens/premium/premium_trial_handler.dart';
 import 'package:fin_trace/presentation/screens/payment_methods/payment_methods_screen.dart';
 import 'package:intl/intl.dart';
 
@@ -18,8 +17,7 @@ class PremiumScreen extends ConsumerStatefulWidget {
   ConsumerState<PremiumScreen> createState() => _PremiumScreenState();
 }
 
-class _PremiumScreenState extends ConsumerState<PremiumScreen>
-    with PremiumTrialHandler {
+class _PremiumScreenState extends ConsumerState<PremiumScreen> {
   bool _isYearly = false;
   SubscriptionTier _selectedTier = SubscriptionTier.premium;
   bool _isProcessing = false;
@@ -383,7 +381,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen>
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _isProcessing ? null : _handleStartTrial,
+              onPressed: null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.amber,
                 foregroundColor: Colors.black87,
@@ -392,24 +390,11 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen>
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: _isProcessing
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Colors.black87,
-                        ),
-                      ),
-                    )
-                  : const Text(
-                      '🎁 Commencer l\'essai gratuit (15 jours)',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+              child: const Text(
+                'Essai Premium — accord serveur indisponible',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -432,19 +417,20 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen>
             ),
           ),
           const SizedBox(height: 8),
-          // BOUTON DE SIMULATION (pour tests)
+          // Les paiements réels sont préparés côté backend mais indisponibles
+          // tant que les intégrations et webhooks ne sont pas validés.
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: _isProcessing ? null : _simulatePremiumActivation,
-              icon: const Icon(Icons.science, size: 18),
+              onPressed: null,
+              icon: const Icon(Icons.hourglass_top, size: 18),
               label: const Text(
-                'Simuler Premium (Test)',
+                'Paiement Premium — intégration en attente',
                 style: TextStyle(fontSize: 14),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.orange,
-                side: const BorderSide(color: Colors.orange, width: 1),
+                foregroundColor: Colors.grey,
+                side: const BorderSide(color: Colors.grey, width: 1),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -508,19 +494,6 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen>
           ),
         ],
       ),
-    );
-  }
-
-  Future<void> _handleStartTrial() async {
-    await handleStartTrial(
-      tier: _selectedTier,
-      onSuccess: () {
-        // Rafraîchir l'état de l'abonnement
-        ref.invalidate(sub.userSubscriptionProvider);
-      },
-      onError: () {
-        setState(() => _isProcessing = false);
-      },
     );
   }
 
@@ -933,115 +906,6 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen>
     }
   }
 
-  // SIMULATION: Activer Premium sans paiement réel
-  Future<void> _simulatePremiumActivation() async {
-    final authState = ref.read(firebaseAuthProvider);
-    final user = authState.value;
-
-    if (user == null) {
-      AppSnackbar.showError(context, 'Vous devez être connecté');
-      return;
-    }
-
-    // Confirmer avec l'utilisateur
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.science, color: Colors.orange.shade700),
-            const SizedBox(width: 8),
-            const Text('Mode Simulation'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Ceci activera l\'abonnement Premium sans paiement réel.',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Type: ${_isYearly ? 'Annuel' : 'Mensuel'}\n'
-              'Valide pendant: ${_isYearly ? '365 jours' : '30 jours'}',
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: Colors.orange.shade700,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Usage uniquement pour les tests. La transaction sera marquée comme simulée.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.orange.shade800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
-          ),
-          ElevatedButton.icon(
-            onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.science, size: 18),
-            label: const Text('Activer (Simulation)'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    setState(() => _isProcessing = true);
-
-    try {
-      await ref
-          .read(sub.premiumSimulationNotifierProvider.notifier)
-          .simulatePremiumActivation(userId: user.uid, isYearly: _isYearly);
-
-      if (mounted) {
-        AppSnackbar.showSuccess(
-          context,
-          '🧪 Premium activé en mode simulation !',
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        AppSnackbar.showError(context, 'Erreur lors de la simulation: $e');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-      }
-    }
-  }
-
   Widget _buildLostFeature(String feature) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1051,6 +915,38 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen>
           const SizedBox(width: 8),
           Expanded(child: Text(feature, style: const TextStyle(fontSize: 13))),
         ],
+      ),
+    );
+  }
+
+  /// Affiche uniquement le statut d'un essai déjà accordé par le serveur.
+  ///
+  /// Ce composant ne déclenche aucune activation et ne remplace pas la
+  /// vérification serveur des droits Premium.
+  Widget buildTrialBanner(SubscriptionModel subscription) {
+    final trialEndDate = subscription.trialEndDate;
+    if (!subscription.isInTrial || trialEndDate == null) {
+      return const SizedBox.shrink();
+    }
+
+    final remaining = trialEndDate.difference(DateTime.now());
+    final remainingDays = remaining.inDays;
+    final remainingHours = remaining.inHours.remainder(24);
+    final remainingText = remainingDays > 0
+        ? '$remainingDays jour${remainingDays > 1 ? 's' : ''} et '
+              '$remainingHours heure${remainingHours > 1 ? 's' : ''}'
+        : '$remainingHours heure${remainingHours > 1 ? 's' : ''}';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      color: Colors.amber.shade50,
+      child: ListTile(
+        leading: Icon(Icons.celebration, color: Colors.amber.shade800),
+        title: const Text('Essai Premium actif'),
+        subtitle: Text(
+          'Il reste $remainingText · fin le '
+          '${DateFormat('dd/MM/yyyy').format(trialEndDate)}',
+        ),
       ),
     );
   }

@@ -244,3 +244,7 @@ module.exports = {
   testRemoveInvalidToken,
   testBulkNotifications
 };
+
+// This is an executable manual integration check. Keep it out of the
+// default Jest run because it writes to the configured Firebase project.
+test.skip('manual FCM integration suite (run the file directly)', () => {});

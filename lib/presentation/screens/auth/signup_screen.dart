@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 import 'package:fin_trace/core/utils/app_validator.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/providers/uniqueness_provider.dart';
-import 'package:fin_trace/data/models/mobile_money_account.dart';
 import 'package:fin_trace/data/models/mobile_money_provider.dart';
+import 'package:fin_trace/data/services/payment_integration_status.dart';
 
 class SignupScreen extends ConsumerStatefulWidget {
   const SignupScreen({super.key});
@@ -118,32 +117,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
       return;
     }
 
-    // Step 2: Validate Mobile Money account
+    // Step 2: Mobile Money is intentionally unavailable until a provider is
+    // integrated. This informational step must not block account creation.
     if (_currentStep == 1) {
-      if (_phoneController.text.isEmpty) {
-        AppSnackbar.showError(
-          context,
-          'Le numéro Mobile Money est obligatoire',
-        );
-        return;
-      }
-      if (_selectedProvider == null) {
-        AppSnackbar.showError(
-          context,
-          'Veuillez sélectionner votre opérateur Mobile Money',
-        );
-        return;
-      }
-
-      final uniquenessState = ref.read(uniquenessProvider);
-      if (uniquenessState.isPhoneTaken(_phoneController.text)) {
-        AppSnackbar.showError(
-          context,
-          'Ce numéro de téléphone est déjà utilisé',
-        );
-        return;
-      }
-
       _nextStep();
       return;
     }
@@ -162,29 +138,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
       final userId = authState.value?.uid;
       if (userId == null) throw Exception('User ID not found');
 
-      final mmAccount = MobileMoneyAccount(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        userId: userId,
-        provider: _selectedProvider!,
-        phoneNumber: _phoneController.text.trim(),
-        accountName: '${_selectedProvider!.displayName} Principal',
-        isActive: true,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        currentBalance: 0.0,
-        currency: 'XOF',
-        isDefault: true,
-        color: _selectedProvider!.brandColor,
-        icon: _selectedProvider!.code.substring(0, 1).toUpperCase(),
-      );
-
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .collection('mobileMoneyAccounts')
-          .doc(mmAccount.id)
-          .set(mmAccount.toJson());
-
       if (mounted) {
         AppSnackbar.showSuccess(
           context,
@@ -195,7 +148,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
           extra: {
             'userId': userId,
             'email': _emailController.text.trim(),
-            'phoneNumber': _phoneController.text.trim(),
             'fullName': _fullNameController.text.trim(),
           },
         );
@@ -600,6 +552,25 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
   }
 
   Widget _buildStep2Mobile() {
+    if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(Icons.pending_actions_outlined, size: 52),
+          SizedBox(height: 20),
+          Text(
+            'Mobile Money sera disponible prochainement',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 10),
+          Text(
+            'Vous pouvez créer votre compte FinTrace maintenant. Aucun numéro, compte ni paiement Mobile Money ne sera enregistré pendant l’inscription.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -820,13 +791,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
         const SizedBox(height: 12),
         _buildInfoCard('Email', _emailController.text, Icons.email),
         const SizedBox(height: 12),
-        _buildInfoCard(
-          'Opérateur',
-          _selectedProvider?.displayName ?? 'Non sélectionné',
-          Icons.phone_android,
-        ),
-        const SizedBox(height: 12),
-        _buildInfoCard('Numéro', _phoneController.text, Icons.phone),
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(16),
@@ -841,7 +805,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Votre compte Mobile Money sera automatiquement associé',
+                  'Mobile Money sera configurable ultérieurement, après l’intégration réelle des fournisseurs.',
                   style: TextStyle(fontSize: 13, color: Colors.blue.shade800),
                 ),
               ),

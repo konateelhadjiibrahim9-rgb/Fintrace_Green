@@ -9,7 +9,10 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
-      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-fintrace-green-pro}
+      # Never silently fall back to the production Firebase project. Supply
+      # FIREBASE_PROJECT_ID explicitly for deployment; isolated tests must use
+      # the dedicated Emulator Suite project and runner instead of this stack.
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID must be set explicitly}
       - FIREBASE_CLIENT_EMAIL=${FIREBASE_CLIENT_EMAIL}
       - FIREBASE_PRIVATE_KEY=${FIREBASE_PRIVATE_KEY}
       - JWT_SECRET=${JWT_SECRET}

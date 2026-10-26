@@ -1,10 +1,31 @@
 describe('Firebase configuration safety', () => {
   const productionProjectId = 'fintrace-green-pro';
+  const isolatedEnvironmentKeys = [
+    'FINTRACE_ENV',
+    'FIREBASE_PROJECT_ID',
+    'FIRESTORE_EMULATOR_HOST',
+    'FIREBASE_AUTH_EMULATOR_HOST',
+  ];
+  const originalEnvironment = new Map();
+
+  beforeEach(() => {
+    for (const key of isolatedEnvironmentKeys) {
+      originalEnvironment.set(key, process.env[key]);
+      delete process.env[key];
+    }
+  });
 
   afterEach(() => {
     jest.resetModules();
-    delete process.env.FINTRACE_ENV;
-    delete process.env.FIREBASE_PROJECT_ID;
+    for (const key of isolatedEnvironmentKeys) {
+      const value = originalEnvironment.get(key);
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+    originalEnvironment.clear();
   });
 
   test('refuses a test backend without an explicit isolated project', () => {

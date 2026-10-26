@@ -14,7 +14,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt  # Closest to Côte d'Ivoire for low latency
-    buildCommand: cd backend && npm ci --production
+    buildCommand: cd backend && npm ci --omit=dev
     startCommand: cd backend && npm start
     envVars:
       - key: NODE_ENV
@@ -44,8 +44,8 @@ services:
     name: fintrace-admin
     plan: free
     buildCommand: |
-      cd admin-panel && 
-      npm ci --production && 
+      cd admin-panel &&
+      npm ci &&
       echo "VITE_API_URL=https://fintrace-backend.onrender.com/api" > .env.production &&
       npm run build
     staticPublishPath: ./admin-panel/dist

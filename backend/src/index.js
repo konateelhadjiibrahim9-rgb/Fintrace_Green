@@ -63,8 +63,8 @@ const corsOptions = {
       'http://localhost:5174',
       'http://localhost:3000',
       'https://fintrace-admin.onrender.com',
-      'https://fintracegreen-e803a.web.app',
-      'https://fintracegreen-e803a.firebaseapp.com',
+      'https://fintrace-green-pro.web.app',
+      'https://fintrace-green-pro.firebaseapp.com',
     ];
     
     if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV === 'development') {

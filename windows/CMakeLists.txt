@@ -10,6 +10,11 @@ set(BINARY_NAME "fin_trace")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# Firebase's bundled C++ SDK still declares a pre-3.5 minimum in its extracted
+# CMake project. Keep the project-level policy modern while allowing that
+# third-party subdirectory to be configured by current CMake releases.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

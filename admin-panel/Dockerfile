@@ -13,13 +13,32 @@ RUN npm ci --no-audit --no-fund \
 # Copy source code
 COPY . .
 
-# The Firebase web configuration is the public application configuration used
-# by src/lib/firebase.js. It is not injected as Docker ENV/ARG values, so it is
-# not mistaken for a container secret or persisted in the final nginx image.
+# The Firebase web configuration is public application configuration. Inject it
+# only for the build; it is not persisted as ENV in the final nginx image.
+ARG VITE_FIREBASE_API_KEY
+ARG VITE_FIREBASE_AUTH_DOMAIN
+ARG VITE_FIREBASE_PROJECT_ID
+ARG VITE_FIREBASE_STORAGE_BUCKET
+ARG VITE_FIREBASE_MESSAGING_SENDER_ID
+ARG VITE_FIREBASE_APP_ID
+ARG VITE_FIREBASE_MEASUREMENT_ID
 ARG VITE_API_URL
 
 # Build the application
-RUN VITE_API_URL="${VITE_API_URL}" npm run build
+RUN test -n "${VITE_FIREBASE_API_KEY}" \
+    && test -n "${VITE_FIREBASE_AUTH_DOMAIN}" \
+    && test -n "${VITE_FIREBASE_PROJECT_ID}" \
+    && test -n "${VITE_FIREBASE_STORAGE_BUCKET}" \
+    && test -n "${VITE_FIREBASE_MESSAGING_SENDER_ID}" \
+    && test -n "${VITE_FIREBASE_APP_ID}" \
+    && VITE_FIREBASE_API_KEY="${VITE_FIREBASE_API_KEY}" \
+       VITE_FIREBASE_AUTH_DOMAIN="${VITE_FIREBASE_AUTH_DOMAIN}" \
+       VITE_FIREBASE_PROJECT_ID="${VITE_FIREBASE_PROJECT_ID}" \
+       VITE_FIREBASE_STORAGE_BUCKET="${VITE_FIREBASE_STORAGE_BUCKET}" \
+       VITE_FIREBASE_MESSAGING_SENDER_ID="${VITE_FIREBASE_MESSAGING_SENDER_ID}" \
+       VITE_FIREBASE_APP_ID="${VITE_FIREBASE_APP_ID}" \
+       VITE_FIREBASE_MEASUREMENT_ID="${VITE_FIREBASE_MEASUREMENT_ID}" \
+       VITE_API_URL="${VITE_API_URL}" npm run build
 
 # Production stage
 FROM nginx:alpine

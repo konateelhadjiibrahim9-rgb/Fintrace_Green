@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:dio/dio.dart';
 import 'api_client.dart';
@@ -41,6 +41,10 @@ class FCMService {
 
   /// Initialiser les notifications locales (pour foreground)
   Future<void> _initializeLocalNotifications() async {
+    // flutter_local_notifications is a native plugin. On Web, foreground
+    // messages are handled by the browser's Firebase Messaging integration.
+    if (kIsWeb) return;
+
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
@@ -71,7 +75,7 @@ class FCMService {
   Future<void> _requestPermissions() async {
     try {
       // Android
-      if (Platform.isAndroid) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         final AndroidNotificationChannel channel =
             const AndroidNotificationChannel(
               'fintrace_transactions',
@@ -206,6 +210,8 @@ class FCMService {
 
   /// Afficher une notification locale (pour foreground)
   Future<void> _showLocalNotification(RemoteMessage message) async {
+    if (kIsWeb) return;
+
     try {
       const AndroidNotificationDetails androidPlatformChannelSpecifics =
           AndroidNotificationDetails(
@@ -266,6 +272,8 @@ class FCMService {
 
   /// Envoyer une notification de test (pour debug)
   Future<void> sendTestNotification() async {
+    if (kIsWeb) return;
+
     try {
       await _localNotifications.show(
         0,

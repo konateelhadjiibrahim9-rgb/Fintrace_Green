@@ -403,7 +403,7 @@ class AccountService {
         : null;
       if (siblingSnapshot) {
         for (const sibling of siblingSnapshot.docs) {
-          transaction.update(sibling.reference, { isDefault: false, updatedAt: now });
+          transaction.update(sibling.ref, { isDefault: false, updatedAt: now });
         }
       }
 
@@ -545,7 +545,7 @@ class AccountService {
           userRef.collection(accountCollectionName(isMobileMoney)).where('isDefault', '==', true),
         );
         for (const sibling of siblings.docs) {
-          if (sibling.id !== accountId) transaction.update(sibling.reference, { isDefault: false, updatedAt: now });
+          if (sibling.id !== accountId) transaction.update(sibling.ref, { isDefault: false, updatedAt: now });
         }
       }
       updates.updatedAt = now;

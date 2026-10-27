@@ -38,6 +38,8 @@ coverage/
 **/dist/
 **/logs/
 **/package-lock.json
+!backend/package-lock.json
+!admin-panel/package-lock.json
 backend/.env
 backend/serviceAccountKey.json
 backend/firebase-service-account.json
@@ -59,6 +61,7 @@ app.*.map.json
 /android/key.properties
 /android/app/*.jks
 /android/app/*.keystore
+/android/app/google-services.json.backup
 
 # Firebase
 firebase.json
@@ -87,6 +90,7 @@ pids
 *.pid
 *.seed
 *.pid.lock
+*.hprof
 
 # Coverage directory used by tools like istanbul
 coverage/

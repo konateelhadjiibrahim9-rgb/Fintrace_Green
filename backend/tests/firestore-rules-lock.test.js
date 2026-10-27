@@ -16,7 +16,7 @@ const {
 const projectId = 'fintrace-green-emulator';
 const rulesPath = process.env.FIRESTORE_RULES_PATH
   ? path.resolve(process.env.FIRESTORE_RULES_PATH)
-  : path.join(__dirname, 'fixtures', 'firestore-lock.rules');
+  : path.join(__dirname, '..', '..', 'firestore.rules');
 const rules = fs.readFileSync(rulesPath, 'utf8');
 
 let testEnv;

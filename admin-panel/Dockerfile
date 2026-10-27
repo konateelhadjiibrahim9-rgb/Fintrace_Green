@@ -7,33 +7,19 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm install
+RUN npm ci --no-audit --no-fund \
+    && test -x node_modules/.bin/vite
 
 # Copy source code
 COPY . .
 
-# Build arguments for Firebase config
-ARG VITE_FIREBASE_API_KEY
-ARG VITE_FIREBASE_AUTH_DOMAIN
-ARG VITE_FIREBASE_PROJECT_ID
-ARG VITE_FIREBASE_STORAGE_BUCKET
-ARG VITE_FIREBASE_MESSAGING_SENDER_ID
-ARG VITE_FIREBASE_APP_ID
-ARG VITE_FIREBASE_MEASUREMENT_ID
+# The Firebase web configuration is the public application configuration used
+# by src/lib/firebase.js. It is not injected as Docker ENV/ARG values, so it is
+# not mistaken for a container secret or persisted in the final nginx image.
 ARG VITE_API_URL
 
-# Set environment variables for build
-ENV VITE_FIREBASE_API_KEY=${VITE_FIREBASE_API_KEY}
-ENV VITE_FIREBASE_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN}
-ENV VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}
-ENV VITE_FIREBASE_STORAGE_BUCKET=${VITE_FIREBASE_STORAGE_BUCKET}
-ENV VITE_FIREBASE_MESSAGING_SENDER_ID=${VITE_FIREBASE_MESSAGING_SENDER_ID}
-ENV VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}
-ENV VITE_FIREBASE_MEASUREMENT_ID=${VITE_FIREBASE_MEASUREMENT_ID}
-ENV VITE_API_URL=${VITE_API_URL}
-
 # Build the application
-RUN npm run build
+RUN VITE_API_URL="${VITE_API_URL}" npm run build
 
 # Production stage
 FROM nginx:alpine

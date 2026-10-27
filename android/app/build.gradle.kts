@@ -17,6 +17,25 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+val requiredReleaseSigningProperties = listOf(
+    "keyAlias",
+    "keyPassword",
+    "storeFile",
+    "storePassword",
+)
+val hasReleaseSigning = requiredReleaseSigningProperties.all { property ->
+    !keystoreProperties.getProperty(property).isNullOrBlank()
+}
+val requireReleaseSigning = System.getenv("FINTRACE_REQUIRE_RELEASE_SIGNING")
+    ?.equals("true", ignoreCase = true) == true
+
+if (requireReleaseSigning && !hasReleaseSigning) {
+    throw GradleException(
+        "Release signing is required, but android/key.properties is incomplete. " +
+            "Provide the CI signing secrets without committing them."
+    )
+}
+
 android {
     namespace = "ci.fintrace.green"
     compileSdk = flutter.compileSdkVersion
@@ -51,10 +70,12 @@ android {
 
     signingConfigs {
         create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-            storePassword = keystoreProperties["storePassword"] as String?
+            if (hasReleaseSigning) {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
         }
     }
 
@@ -76,7 +97,13 @@ android {
         release {
             // Les clés de publication sont injectées par android/key.properties,
             // ignoré par Git et fourni uniquement par la CI ou le poste de release.
-            signingConfig = signingConfigs.getByName("release")
+            // Sans ces propriétés, le build local est uniquement une validation
+            // technique et utilise la clé debug; il ne peut pas être publié.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             isShrinkResources = false
         }

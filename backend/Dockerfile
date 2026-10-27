@@ -6,7 +6,8 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm install --omit=dev
+RUN npm ci --omit=dev --no-audit --no-fund \
+    && node -e "require.resolve('express'); require.resolve('firebase-admin')"
 
 # Copy source code
 COPY . .

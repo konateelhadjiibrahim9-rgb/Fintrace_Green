@@ -204,15 +204,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         vertical: 10,
                         horizontal: 16,
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 2,
                         children: [
                           Text(
                             AppStrings.alreadyHaveAccount,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
-                          const SizedBox(width: 6),
                           Text(
                             AppStrings.login,
                             style: TextStyle(

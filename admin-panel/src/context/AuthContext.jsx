@@ -15,21 +15,10 @@ export function AuthProvider({ children }) {
         try {
           // Get admin metadata from backend using Firebase token
           const token = await firebaseUser.getIdToken();
-          const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000/api'}/auth/me`, {
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-          });
-          
-          if (res.ok) {
-            const data = await res.json();
-            setAdmin(data.data);
-            console.log('[AuthContext] Admin profile loaded:', data.data.email);
-          } else {
-            console.error('[AuthContext] Failed to fetch admin profile:', await res.text());
-            setAdmin(null);
-          }
+          localStorage.setItem('admin_token', token);
+          const res = await authApi.getProfile();
+          setAdmin(res.data);
+          console.log('[AuthContext] Admin profile loaded:', res.data.email);
         } catch (err) {
           console.error('[AuthContext] Error fetching admin profile:', err);
           setAdmin(null);

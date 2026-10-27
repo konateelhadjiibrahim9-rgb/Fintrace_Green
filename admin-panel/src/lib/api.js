@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const API_BASE = import.meta.env.VITE_API_URL?.replace(/\/+$/, '');
+
+if (!API_BASE) {
+  throw new Error('VITE_API_URL doit être configurée pour l’espace administrateur.');
+}
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -96,4 +100,5 @@ export const trackingApi = {
   getRecommendations: (params) => api.get('/tracking/recommendations', { params }),
 };
 
+export { API_BASE };
 export default api;

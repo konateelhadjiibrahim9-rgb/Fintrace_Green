@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import SystemDiagnostic from '../components/SystemDiagnostic';
-import { healthApi } from '../lib/api';
+import { API_BASE, healthApi } from '../lib/api';
 import { AlertCircle, CheckCircle, Activity, Server, Database, Users } from 'lucide-react';
 
 /**
@@ -41,7 +41,7 @@ const DiagnosticPage = () => {
   }, []);
 
   const handleTestApi = useCallback(() => {
-    window.open('http://localhost:3000/api/health', '_blank');
+    window.open(`${API_BASE}/health`, '_blank');
   }, []);
 
   return (

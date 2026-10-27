@@ -1,32 +1,32 @@
+# Standalone Render blueprint for the admin static site.
+# The repository-level render.yaml remains the canonical full-stack blueprint.
 services:
-  - type: web
-    name: fintrace-admin-panel
-    env: docker
+  - type: static
+    name: fintrace-admin
     plan: free
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    autoDeploy: true
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
     envVars:
       - key: VITE_FIREBASE_API_KEY
-        value: AIzaSyAeWGj-gdUt7h-n3Inui_iloc0U4Zg2SGc
         sync: false
       - key: VITE_FIREBASE_AUTH_DOMAIN
-        value: fintrace-green-pro.firebaseapp.com
         sync: false
       - key: VITE_FIREBASE_PROJECT_ID
-        value: fintrace-green-pro
         sync: false
       - key: VITE_FIREBASE_STORAGE_BUCKET
-        value: fintrace-green-pro.firebasestorage.app
         sync: false
       - key: VITE_FIREBASE_MESSAGING_SENDER_ID
-        value: 342190240660
         sync: false
       - key: VITE_FIREBASE_APP_ID
-        value: 1:342190240660:web:0528ce34659649066bd581
         sync: false
       - key: VITE_FIREBASE_MEASUREMENT_ID
-        value: G-Y03HF67S18
         sync: false
       - key: VITE_API_URL
-        value: https://fintrace-backend-5scs.onrender.com
+        value: https://fintrace-backend.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://fintrace-backend.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html

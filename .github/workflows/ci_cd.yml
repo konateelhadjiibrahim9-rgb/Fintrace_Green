@@ -69,7 +69,14 @@ jobs:
 
       - name: Reclaim runner disk space
         run: |
+          set -euo pipefail
           sudo apt-get clean
+          if command -v docker >/dev/null 2>&1; then
+            docker system prune -af --volumes || true
+          fi
+          flutter clean
+          gradle_user_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          rm -rf "$gradle_user_home/caches" "$gradle_user_home/wrapper/dists" "$PWD/android/.gradle"
           android_sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           sudo rm -rf "$android_sdk/system-images" "$android_sdk/emulator"
           df -h /
@@ -114,7 +121,14 @@ jobs:
 
       - name: Reclaim runner disk space
         run: |
+          set -euo pipefail
           sudo apt-get clean
+          if command -v docker >/dev/null 2>&1; then
+            docker system prune -af --volumes || true
+          fi
+          flutter clean
+          gradle_user_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          rm -rf "$gradle_user_home/caches" "$gradle_user_home/wrapper/dists" "$PWD/android/.gradle"
           android_sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           sudo rm -rf "$android_sdk/system-images" "$android_sdk/emulator"
           df -h /

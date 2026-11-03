@@ -3,6 +3,12 @@ import 'package:fin_trace/core/config/firebase_environment.dart';
 
 void main() {
   group('FirebaseEnvironment test guard', () {
+    test('debug builds are forced onto the local emulator target', () {
+      expect(FirebaseEnvironment.isLocalMode, isTrue);
+      expect(FirebaseEnvironment.isTest, isTrue);
+      expect(FirebaseEnvironment.useEmulators, isTrue);
+    });
+
     test('accepts only the dedicated emulator project', () {
       expect(
         () => FirebaseEnvironment.validateTestTarget(

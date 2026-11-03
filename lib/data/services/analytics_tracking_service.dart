@@ -1,7 +1,8 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
+
+import '../../core/config/firebase_environment.dart';
 
 /// Service de tracking des interactions utilisateurs type PostHog/Amplitude
 /// Permet le tracking automatique des clics, navigation, actions, sessions
@@ -16,8 +17,14 @@ class AnalyticsTrackingService {
 
   /// Initialiser le service d'analytics
   static Future<void> initialize() async {
+    if (FirebaseEnvironment.isLocalMode) {
+      _analytics = null;
+      debugPrint('ℹ️ Analytics désactivées en environnement local');
+      return;
+    }
+
     try {
-      await Firebase.initializeApp();
+      await FirebaseEnvironment.initialize();
       _analytics = FirebaseAnalytics.instance;
 
       debugPrint('✅ AnalyticsTrackingService initialisé');

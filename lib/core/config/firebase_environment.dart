@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
 
 import '../../firebase_options.dart';
 
@@ -16,17 +18,21 @@ abstract final class FirebaseEnvironment {
   static const productionProjectId = 'fintrace-green-pro';
   static const emulatorProjectId = 'fintrace-green-emulator';
 
-  static const _environmentName = String.fromEnvironment(
+  static const _declaredEnvironmentName = String.fromEnvironment(
     'FINTRACE_ENV',
     defaultValue: 'development',
   );
-  static const useEmulators = bool.fromEnvironment(
+  static const _environmentOverride = String.fromEnvironment(
+    'ENVIRONMENT',
+    defaultValue: '',
+  );
+  static const _emulatorsRequested = bool.fromEnvironment(
     'FINTRACE_USE_EMULATORS',
     defaultValue: false,
   );
-  static const emulatorHost = String.fromEnvironment(
+  static const _configuredEmulatorHost = String.fromEnvironment(
     'FIREBASE_EMULATOR_HOST',
-    defaultValue: '127.0.0.1',
+    defaultValue: '',
   );
 
   static const authPort = 9099;
@@ -34,6 +40,30 @@ abstract final class FirebaseEnvironment {
   static const storagePort = 9199;
 
   static bool _emulatorsConfigured = false;
+
+  /// Debug builds and the explicit local environment are emulator-only.
+  /// This prevents a debug build from silently using the Firebase project
+  /// configured by google-services.json or the production Flutter options.
+  static bool get isLocalMode =>
+      kDebugMode ||
+      _environmentOverride == 'local' ||
+      _declaredEnvironmentName == 'test' ||
+      _emulatorsRequested;
+
+  static bool get useEmulators => isLocalMode;
+
+  static String get _environmentName =>
+      isLocalMode ? 'test' : _declaredEnvironmentName;
+
+  static String get emulatorHost {
+    if (_configuredEmulatorHost.isNotEmpty) {
+      return _configuredEmulatorHost;
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return '10.0.2.2';
+    }
+    return '127.0.0.1';
+  }
 
   static FintraceEnvironment get current {
     switch (_environmentName) {

@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 import '../../firebase_options.dart';
 
@@ -20,7 +20,7 @@ abstract final class FirebaseEnvironment {
 
   static const _declaredEnvironmentName = String.fromEnvironment(
     'FINTRACE_ENV',
-    defaultValue: 'development',
+    defaultValue: 'production',
   );
   static const _environmentOverride = String.fromEnvironment(
     'ENVIRONMENT',
@@ -41,11 +41,9 @@ abstract final class FirebaseEnvironment {
 
   static bool _emulatorsConfigured = false;
 
-  /// Debug builds and the explicit local environment are emulator-only.
-  /// This prevents a debug build from silently using the Firebase project
-  /// configured by google-services.json or the production Flutter options.
+  /// Emulators are opt-in only. Debug mode must not silently redirect the app
+  /// away from the explicitly configured Firebase environment.
   static bool get isLocalMode =>
-      kDebugMode ||
       _environmentOverride == 'local' ||
       _declaredEnvironmentName == 'test' ||
       _emulatorsRequested;

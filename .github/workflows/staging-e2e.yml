@@ -1,0 +1,127 @@
+name: FinTrace Staging Validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_staging_e2e:
+        description: 'Run the isolated staging Docker/E2E validation'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fintrace-staging-e2e
+  cancel-in-progress: false
+
+jobs:
+  flutter-validation:
+    name: Flutter analysis and unit tests
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
+      - name: Install Flutter dependencies
+        run: flutter pub get
+      - name: Analyze Flutter sources
+        run: flutter analyze --no-pub --no-fatal-infos
+      - name: Run Flutter unit tests
+        run: flutter test
+
+  backend-unit:
+    name: Backend unit and Rules tests
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run backend tests in a clean Node container
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --mount "type=bind,source=$PWD/backend,target=/src,readonly" \
+            node:20-alpine \
+            sh -ec 'cp -a /src/. /app && cd /app && npm ci --no-audit --no-fund && npm test -- --runInBand --coverage=false --forceExit'
+
+  staging-e2e:
+    name: Protected staging Docker and E2E
+    needs: [flutter-validation, backend-unit]
+    if: inputs.run_staging_e2e == true
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 30
+    env:
+      FINTRACE_ENV: staging
+      FIREBASE_PROJECT_ID: fintrace-green-staging
+      FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
+      JWT_SECRET: ${{ secrets.FINTRACE_STAGING_JWT_SECRET }}
+      FIREBASE_API_KEY: ${{ secrets.FINTRACE_STAGING_FIREBASE_API_KEY }}
+      FIREBASE_AUTH_DOMAIN: ${{ secrets.FINTRACE_STAGING_FIREBASE_AUTH_DOMAIN }}
+      FIREBASE_STORAGE_BUCKET: ${{ secrets.FINTRACE_STAGING_FIREBASE_STORAGE_BUCKET }}
+      FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FINTRACE_STAGING_FIREBASE_MESSAGING_SENDER_ID }}
+      FIREBASE_APP_ID: ${{ secrets.FINTRACE_STAGING_FIREBASE_APP_ID }}
+      FIREBASE_MEASUREMENT_ID: ${{ secrets.FINTRACE_STAGING_FIREBASE_MEASUREMENT_ID }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Assert isolated staging target
+        run: |
+          set -euo pipefail
+          test "$FINTRACE_ENV" = staging
+          test "$FIREBASE_PROJECT_ID" = fintrace-green-staging
+          test -n "$JWT_SECRET"
+          test -n "$FIREBASE_API_KEY"
+          test -n "$FIREBASE_AUTH_DOMAIN"
+          test -n "$FIREBASE_STORAGE_BUCKET"
+          test -n "$FIREBASE_MESSAGING_SENDER_ID"
+          test -n "$FIREBASE_APP_ID"
+          test -z "${FIRESTORE_EMULATOR_HOST:-}"
+          test -z "${FIREBASE_AUTH_EMULATOR_HOST:-}"
+
+      - name: Materialize staging-only credentials
+        env:
+          SERVICE_ACCOUNT_JSON: ${{ secrets.FINTRACE_STAGING_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$SERVICE_ACCOUNT_JSON"
+          printf '%s' "$SERVICE_ACCOUNT_JSON" > "$FIREBASE_SERVICE_ACCOUNT_HOST_PATH"
+          chmod 600 "$FIREBASE_SERVICE_ACCOUNT_HOST_PATH"
+          test "$(jq -r '.project_id' "$FIREBASE_SERVICE_ACCOUNT_HOST_PATH")" = fintrace-green-staging
+          cat > backend/.env.staging <<'EOF'
+          NODE_ENV=staging
+          FINTRACE_ENV=staging
+          FIREBASE_PROJECT_ID=fintrace-green-staging
+          FIREBASE_SERVICE_ACCOUNT_PATH=/run/credentials/firebase-admin.json
+          PORT=3000
+          EOF
+
+      - name: Build and start isolated staging stack
+        run: |
+          set -euo pipefail
+          docker compose -f docker-compose.staging.yml config --quiet
+          docker compose -f docker-compose.staging.yml up -d --build --wait
+
+      - name: Run staging E2E with teardown
+        run: |
+          set -euo pipefail
+          docker compose -f docker-compose.staging.yml exec -T backend \
+            npm run test:e2e:staging
+
+      - name: Collect redacted container status on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.staging.yml ps
+          docker compose -f docker-compose.staging.yml logs --tail=200 backend admin-panel nginx
+
+      - name: Remove ephemeral staging credentials and containers
+        if: always()
+        run: |
+          rm -f "$FIREBASE_SERVICE_ACCOUNT_HOST_PATH" backend/.env.staging
+          docker compose -f docker-compose.staging.yml down --remove-orphans

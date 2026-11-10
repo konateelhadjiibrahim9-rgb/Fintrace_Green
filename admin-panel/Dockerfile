@@ -3,11 +3,17 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Standard optional proxy build arguments. They are intentionally value-free:
+# local/CI environments may provide them when container egress requires one.
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ARG NO_PROXY
+
 # Copy package files
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --no-audit --no-fund \
+RUN HTTP_PROXY="${HTTP_PROXY}" HTTPS_PROXY="${HTTPS_PROXY}" NO_PROXY="${NO_PROXY}" npm ci --no-audit --no-fund \
     && test -x node_modules/.bin/vite
 
 # Copy source code
@@ -23,22 +29,27 @@ ARG VITE_FIREBASE_MESSAGING_SENDER_ID
 ARG VITE_FIREBASE_APP_ID
 ARG VITE_FIREBASE_MEASUREMENT_ID
 ARG VITE_API_URL
+ARG VITE_FINTRACE_ENV=production
 
-# Build the application
-RUN test -n "${VITE_FIREBASE_API_KEY}" \
-    && test -n "${VITE_FIREBASE_AUTH_DOMAIN}" \
-    && test -n "${VITE_FIREBASE_PROJECT_ID}" \
-    && test -n "${VITE_FIREBASE_STORAGE_BUCKET}" \
-    && test -n "${VITE_FIREBASE_MESSAGING_SENDER_ID}" \
-    && test -n "${VITE_FIREBASE_APP_ID}" \
-    && VITE_FIREBASE_API_KEY="${VITE_FIREBASE_API_KEY}" \
-       VITE_FIREBASE_AUTH_DOMAIN="${VITE_FIREBASE_AUTH_DOMAIN}" \
-       VITE_FIREBASE_PROJECT_ID="${VITE_FIREBASE_PROJECT_ID}" \
-       VITE_FIREBASE_STORAGE_BUCKET="${VITE_FIREBASE_STORAGE_BUCKET}" \
-       VITE_FIREBASE_MESSAGING_SENDER_ID="${VITE_FIREBASE_MESSAGING_SENDER_ID}" \
-       VITE_FIREBASE_APP_ID="${VITE_FIREBASE_APP_ID}" \
-       VITE_FIREBASE_MEASUREMENT_ID="${VITE_FIREBASE_MEASUREMENT_ID}" \
-       VITE_API_URL="${VITE_API_URL}" npm run build
+# Vite reads only variables present in the build process. These values are
+# public Firebase Web configuration (not Admin credentials); keep secrets out
+# of this image and provide them through build arguments or an ignored local
+# staging environment file.
+ENV VITE_FIREBASE_API_KEY=${VITE_FIREBASE_API_KEY} \
+    VITE_FIREBASE_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN} \
+    VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID} \
+    VITE_FIREBASE_STORAGE_BUCKET=${VITE_FIREBASE_STORAGE_BUCKET} \
+    VITE_FIREBASE_MESSAGING_SENDER_ID=${VITE_FIREBASE_MESSAGING_SENDER_ID} \
+    VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID} \
+    VITE_FIREBASE_MEASUREMENT_ID=${VITE_FIREBASE_MEASUREMENT_ID} \
+    VITE_API_URL=${VITE_API_URL} \
+    VITE_FINTRACE_ENV=${VITE_FINTRACE_ENV}
+
+# Build the application. Build args are available to Vite as VITE_* variables;
+# do not interpolate them into the Docker instruction because BuildKit would
+# otherwise reproduce their values in its logs.
+RUN node -e "const keys = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_STORAGE_BUCKET', 'VITE_FIREBASE_MESSAGING_SENDER_ID', 'VITE_FIREBASE_APP_ID']; const expected = { production: 'fintrace-green-pro', staging: 'fintrace-green-staging' }; const mode = process.env.VITE_FINTRACE_ENV || 'production'; const missing = keys.filter((key) => !process.env[key]); if (missing.length || !expected[mode] || process.env.VITE_FIREBASE_PROJECT_ID !== expected[mode]) { console.error('Invalid FinTrace Firebase build configuration.'); process.exit(1); }" \
+    && npm run build -- --mode "${VITE_FINTRACE_ENV}"
 
 # Production stage
 FROM nginx:alpine

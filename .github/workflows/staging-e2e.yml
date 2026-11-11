@@ -45,9 +45,9 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm \
-            --mount "type=bind,source=$PWD/backend,target=/src,readonly" \
+            --mount "type=bind,source=$PWD,target=/src,readonly" \
             node:20-alpine \
-            sh -ec 'cp -a /src/. /app && cd /app && npm ci --no-audit --no-fund && npm test -- --runInBand --coverage=false --forceExit'
+            sh -ec 'cp -a /src/. /app && cd /app/backend && npm ci --no-audit --no-fund && npm test -- --runInBand --coverage=false --forceExit'
 
   staging-e2e:
     name: Protected staging Docker and E2E

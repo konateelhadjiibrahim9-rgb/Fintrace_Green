@@ -111,6 +111,8 @@ jobs:
           docker compose -f docker-compose.staging.yml up -d --build --wait
 
       - name: Run staging E2E with teardown
+        env:
+          FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
         run: |
           set -euo pipefail
           docker compose -f docker-compose.staging.yml exec -T backend \
@@ -118,6 +120,8 @@ jobs:
 
       - name: Collect redacted container status on failure
         if: failure()
+        env:
+          FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
         run: |
           docker compose -f docker-compose.staging.yml ps
           docker compose -f docker-compose.staging.yml logs --tail=200 backend admin-panel nginx

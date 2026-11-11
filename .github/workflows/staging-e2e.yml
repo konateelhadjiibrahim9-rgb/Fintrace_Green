@@ -59,7 +59,6 @@ jobs:
     env:
       FINTRACE_ENV: staging
       FIREBASE_PROJECT_ID: fintrace-green-staging
-      FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
       JWT_SECRET: ${{ secrets.FINTRACE_STAGING_JWT_SECRET }}
       FIREBASE_API_KEY: ${{ secrets.FINTRACE_STAGING_FIREBASE_API_KEY }}
       FIREBASE_AUTH_DOMAIN: ${{ secrets.FINTRACE_STAGING_FIREBASE_AUTH_DOMAIN }}
@@ -88,6 +87,7 @@ jobs:
       - name: Materialize staging-only credentials
         env:
           SERVICE_ACCOUNT_JSON: ${{ secrets.FINTRACE_STAGING_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
         run: |
           set -euo pipefail
           test -n "$SERVICE_ACCOUNT_JSON"
@@ -103,6 +103,8 @@ jobs:
           EOF
 
       - name: Build and start isolated staging stack
+        env:
+          FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
         run: |
           set -euo pipefail
           docker compose -f docker-compose.staging.yml config --quiet
@@ -122,6 +124,8 @@ jobs:
 
       - name: Remove ephemeral staging credentials and containers
         if: always()
+        env:
+          FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
         run: |
           rm -f "$FIREBASE_SERVICE_ACCOUNT_HOST_PATH" backend/.env.staging
           docker compose -f docker-compose.staging.yml down --remove-orphans

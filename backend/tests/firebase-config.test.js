@@ -2,9 +2,14 @@ describe('Firebase configuration safety', () => {
   const productionProjectId = 'fintrace-green-pro';
   const isolatedEnvironmentKeys = [
     'FINTRACE_ENV',
+    'NODE_ENV',
     'FIREBASE_PROJECT_ID',
     'FIRESTORE_EMULATOR_HOST',
     'FIREBASE_AUTH_EMULATOR_HOST',
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'http_proxy',
+    'https_proxy',
   ];
   const originalEnvironment = new Map();
 
@@ -71,5 +76,34 @@ describe('Firebase configuration safety', () => {
     expect(() => firebaseConfig.getFirebaseCredentialConfiguration()).toThrow(
       /backend de test doit utiliser Firebase Local Emulator Suite/,
     );
+  });
+
+  test('refuses a staging backend pointed at another project', () => {
+    process.env.NODE_ENV = 'staging';
+    process.env.FINTRACE_ENV = 'staging';
+    process.env.FIREBASE_PROJECT_ID = productionProjectId;
+    const firebaseConfig = require('../src/config/firebase');
+
+    expect(() => firebaseConfig.getFirebaseCredentialConfiguration()).toThrow(
+      /staging exige FIREBASE_PROJECT_ID=fintrace-green-staging/,
+    );
+  });
+
+  test('uses an explicit agent only when a network proxy is configured', () => {
+    const firebaseConfig = require('../src/config/firebase');
+    expect(firebaseConfig.getFirebaseHttpAgent()).toBeUndefined();
+
+    process.env.HTTPS_PROXY = 'http://127.0.0.1:3128';
+    expect(firebaseConfig.getFirebaseHttpAgent()).toBeDefined();
+  });
+
+  test('keeps the REST Firestore fallback limited to explicit proxy deployments', () => {
+    const source = require('node:fs').readFileSync(
+      require('node:path').join(__dirname, '..', 'src', 'config', 'firebase.js'),
+      'utf8',
+    );
+    expect(source).toContain('initializeFirestore(firebaseApp, { preferRest: true })');
+    expect(source).toContain('configureStagingFirestoreProxy(httpAgent)');
+    expect(source).toContain("process.env.FINTRACE_ENV === 'staging'");
   });
 });

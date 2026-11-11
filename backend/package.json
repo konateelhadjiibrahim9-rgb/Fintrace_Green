@@ -11,6 +11,7 @@
     "test:admin": "node src/scripts/testAdminLogin.js",
     "reset:admin-password": "node src/scripts/resetAdminPassword.js",
     "reconcile:balances": "node src/scripts/reconcileAccountBalances.js",
+    "test:e2e:staging": "node test-e2e-staging.js",
     "test": "jest --coverage"
   },
   "dependencies": {

@@ -16,6 +16,12 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
+const fintraceEnvironment = import.meta.env.VITE_FINTRACE_ENV || 'production';
+const expectedProjectByEnvironment = Object.freeze({
+  production: 'fintrace-green-pro',
+  staging: 'fintrace-green-staging',
+});
+
 const requiredConfig = [
   'apiKey',
   'authDomain',
@@ -32,8 +38,9 @@ if (missingConfig.length > 0) {
   );
 }
 
-if (import.meta.env.PROD && firebaseConfig.projectId !== 'fintrace-green-pro') {
-  throw new Error('L’espace admin de production doit utiliser fintrace-green-pro.');
+const expectedProjectId = expectedProjectByEnvironment[fintraceEnvironment];
+if (!expectedProjectId || firebaseConfig.projectId !== expectedProjectId) {
+  throw new Error('La configuration Firebase ne correspond pas à l’environnement FinTrace déclaré.');
 }
 
 const app = initializeApp(firebaseConfig);

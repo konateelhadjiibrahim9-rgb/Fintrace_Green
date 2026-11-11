@@ -73,6 +73,9 @@ firebase.json
 .env.local
 .env.development
 .env.production
+.env.staging
+backend/.env.staging
+/fintrace-green-staging-service-account.json
 
 # OS generated files
 Thumbs.db

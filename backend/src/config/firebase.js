@@ -1,7 +1,10 @@
 const admin = require('firebase-admin');
+const { initializeFirestore } = require('firebase-admin/firestore');
 const path = require('path');
 const fs = require('fs');
+const https = require('https');
 const dotenv = require('dotenv');
+const { HttpsProxyAgent } = require('https-proxy-agent');
 const logger = require('../utils/logger');
 
 // Scripts executed directly (rather than through src/index.js) need the same
@@ -14,14 +17,38 @@ let storage;
 let messaging;
 
 const PRODUCTION_PROJECT_ID = 'fintrace-green-pro';
+const STAGING_PROJECT_ID = 'fintrace-green-staging';
 
 function configurationError(message) {
   return new Error(`Configuration Firebase invalide : ${message}`);
 }
 
-function createCredential(serviceAccount, source) {
+function getFirebaseHttpAgent() {
+  const proxyUrl = process.env.HTTPS_PROXY || process.env.https_proxy ||
+    process.env.HTTP_PROXY || process.env.http_proxy;
+  return proxyUrl ? new HttpsProxyAgent(proxyUrl) : undefined;
+}
+
+function configureStagingFirestoreProxy(httpAgent) {
+  const isStagingEnvironment =
+    process.env.NODE_ENV === 'staging' || process.env.FINTRACE_ENV === 'staging';
+
+  if (!httpAgent || !isStagingEnvironment) return;
+
+  // google-gax's REST fallback uses node-fetch, which does not consume the
+  // Admin SDK httpAgent option. node-fetch delegates to https.globalAgent
+  // when no per-request agent is provided. Scope this bridge to the explicit
+  // staging environment so direct production and Emulator Suite processes
+  // keep their native transports.
+  https.globalAgent = httpAgent;
+}
+
+function createCredential(serviceAccount, source, httpAgent) {
   try {
-    return admin.credential.cert(serviceAccount);
+    // Firebase Admin's token client does not automatically inherit proxy
+    // environment variables. Passing the agent to cert keeps Docker-based
+    // staging/CI egress working without changing direct production traffic.
+    return admin.credential.cert(serviceAccount, httpAgent);
   } catch (_) {
     // Do not include credential values or parsing details in logs/errors.
     throw configurationError(`credentials ${source} invalides ou incomplets.`);
@@ -47,6 +74,8 @@ function assertTestProjectIsolated(projectId, credentialProjectId = projectId) {
 function getFirebaseCredentialConfiguration() {
   const isTestEnvironment =
     process.env.NODE_ENV === 'test' || process.env.FINTRACE_ENV === 'test';
+  const isStagingEnvironment =
+    process.env.NODE_ENV === 'staging' || process.env.FINTRACE_ENV === 'staging';
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const useEmulators = isTestEnvironment
     && Boolean(process.env.FIRESTORE_EMULATOR_HOST)
@@ -55,6 +84,12 @@ function getFirebaseCredentialConfiguration() {
   // A backend test process must fail closed. It must never inherit the
   // historical production fallback or silently write to the live project.
   if (isTestEnvironment) assertTestProjectIsolated(projectId);
+
+  if (isStagingEnvironment && projectId !== STAGING_PROJECT_ID) {
+    throw configurationError(
+      `le staging exige FIREBASE_PROJECT_ID=${STAGING_PROJECT_ID}.`,
+    );
+  }
 
   if (isTestEnvironment && !useEmulators) {
     throw configurationError(
@@ -73,8 +108,12 @@ function getFirebaseCredentialConfiguration() {
     };
   }
 
-  const effectiveProjectId = projectId || PRODUCTION_PROJECT_ID;
-  const keyFilePath = path.join(__dirname, '..', '..', 'serviceAccountKey.json');
+  const effectiveProjectId = projectId || (
+    isStagingEnvironment ? STAGING_PROJECT_ID : PRODUCTION_PROJECT_ID
+  );
+  const keyFilePath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH
+    ? path.resolve(process.env.FIREBASE_SERVICE_ACCOUNT_PATH)
+    : path.join(__dirname, '..', '..', 'serviceAccountKey.json');
 
   if (fs.existsSync(keyFilePath)) {
     let serviceAccount;
@@ -91,11 +130,18 @@ function getFirebaseCredentialConfiguration() {
     if (isTestEnvironment) {
       assertTestProjectIsolated(effectiveProjectId, serviceAccount.project_id);
     }
+    if (isStagingEnvironment && serviceAccount.project_id !== STAGING_PROJECT_ID) {
+      throw configurationError(
+        'les credentials staging doivent correspondre à fintrace-green-staging.',
+      );
+    }
 
+    const httpAgent = getFirebaseHttpAgent();
     return {
-      credential: createCredential(serviceAccount, 'serviceAccountKey.json'),
+      credential: createCredential(serviceAccount, 'serviceAccountKey.json', httpAgent),
       projectId: serviceAccount.project_id,
       source: 'serviceAccountKey.json',
+      httpAgent,
     };
   }
 
@@ -109,10 +155,12 @@ function getFirebaseCredentialConfiguration() {
     throw configurationError('FIREBASE_PRIVATE_KEY doit être une clé PEM complète.');
   }
 
+  const httpAgent = getFirebaseHttpAgent();
   return {
-    credential: createCredential({ projectId: effectiveProjectId, clientEmail, privateKey }, 'des variables d’environnement'),
+    credential: createCredential({ projectId: effectiveProjectId, clientEmail, privateKey }, 'des variables d’environnement', httpAgent),
     projectId: effectiveProjectId,
     source: 'variables d’environnement',
+    httpAgent,
   };
 }
 
@@ -124,15 +172,25 @@ function initializeFirebase() {
   if (db) return;
 
   try {
-    const { credential, projectId, source } = getFirebaseCredentialConfiguration();
+    const { credential, projectId, source, httpAgent } = getFirebaseCredentialConfiguration();
     const options = {
       projectId,
       storageBucket: `${projectId}.firebasestorage.app`,
     };
     if (credential) options.credential = credential;
-    admin.initializeApp(options);
+    if (httpAgent) options.httpAgent = httpAgent;
+    const firebaseApp = admin.initializeApp(options);
 
-    db = admin.firestore();
+    // gRPC does not traverse the Docker Desktop proxy used by this Windows
+    // environment. Prefer the officially supported REST transport only when
+    // an explicit proxy agent is configured; direct deployments and local
+    // emulators keep the default gRPC transport.
+    if (httpAgent) {
+      configureStagingFirestoreProxy(httpAgent);
+      db = initializeFirestore(firebaseApp, { preferRest: true });
+    } else {
+      db = admin.firestore(firebaseApp);
+    }
     auth = admin.auth();
     storage = admin.storage();
     messaging = admin.messaging();
@@ -181,4 +239,5 @@ module.exports = {
   validateFirebaseConfiguration,
   getFirebaseCredentialConfiguration,
   assertTestProjectIsolated,
+  getFirebaseHttpAgent,
 };

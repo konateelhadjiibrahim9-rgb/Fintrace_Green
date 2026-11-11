@@ -2,11 +2,17 @@ FROM node:20-alpine
 
 WORKDIR /app
 
+# Standard optional proxy build arguments. They are intentionally value-free:
+# local/CI environments may provide them when container egress requires one.
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ARG NO_PROXY
+
 # Copy package files
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --omit=dev --no-audit --no-fund \
+RUN HTTP_PROXY="${HTTP_PROXY}" HTTPS_PROXY="${HTTPS_PROXY}" NO_PROXY="${NO_PROXY}" npm ci --omit=dev --no-audit --no-fund \
     && node -e "require.resolve('express'); require.resolve('firebase-admin')"
 
 # Copy source code

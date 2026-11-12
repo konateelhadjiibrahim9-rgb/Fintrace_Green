@@ -94,4 +94,15 @@ describe('financial mutation routing contract', () => {
     expect(savingsRoutes).toContain("router.post('/:goalId/contributions'");
     expect(paymentRoutes).toContain("router.post('/methods/user'");
   });
+
+  test('the self-service financial reset remains scoped to its owner document', () => {
+    const accountService = readProjectFile('backend/src/services/account.service.js');
+    const resetMethod = accountService.slice(accountService.indexOf('async resetUserFinancialData'));
+    expect(resetMethod).toContain("userRef.collection('mobileMoneyTransactions')");
+    expect(resetMethod).toContain("userRef.collection('savings_goals')");
+    expect(resetMethod).toContain("userRef.collection('budgets')");
+    expect(resetMethod).not.toContain("db.collection('mobileMoneyTransactions')");
+    expect(resetMethod).not.toContain("db.collection('savings_goals')");
+    expect(resetMethod).not.toContain("db.collection('budgets')");
+  });
 });

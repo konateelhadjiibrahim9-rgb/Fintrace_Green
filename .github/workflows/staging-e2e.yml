@@ -131,5 +131,5 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT_HOST_PATH: ${{ runner.temp }}/fintrace-staging-service-account.json
         run: |
-          rm -f "$FIREBASE_SERVICE_ACCOUNT_HOST_PATH" backend/.env.staging
           docker compose -f docker-compose.staging.yml down --remove-orphans
+          rm -f "$FIREBASE_SERVICE_ACCOUNT_HOST_PATH" backend/.env.staging

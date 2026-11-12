@@ -40,7 +40,11 @@ class SubscriptionsController {
     try {
       const { userId } = req.params;
       const { tier, durationDays } = req.body;
-      const sub = await subscriptionService.grantPremium(userId, { tier, durationDays });
+      const sub = await subscriptionService.grantPremium(userId, {
+        tier,
+        durationDays,
+        grantedBy: req.user.uid,
+      });
       res.status(201).json({ success: true, data: sub });
     } catch (error) { next(error); }
   }

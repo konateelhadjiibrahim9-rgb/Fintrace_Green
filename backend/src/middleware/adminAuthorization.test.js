@@ -1,5 +1,9 @@
 const { resolveAuthorization, normalizeRole } = require('./adminAuthorization');
-const { requireAdmin, requireSuperAdmin } = require('./auth');
+const {
+  requireAdmin,
+  requireSuperAdmin,
+  requireSuperAdminForUserPrivileges,
+} = require('./auth');
 
 describe('admin authorization', () => {
   test('a standard active user is never an administrator', () => {
@@ -35,5 +39,36 @@ describe('admin authorization', () => {
       'SUPERADMIN_REQUIRED',
     ]);
     expect(rejected.every((error) => error.statusCode === 403)).toBe(true);
+  });
+
+  test('a standard admin receives 403 for role/subscription changes, but can update ordinary fields', () => {
+    const admin = resolveAuthorization({ role: 'admin' });
+    const errors = [];
+    const next = (error) => errors.push(error);
+
+    requireSuperAdminForUserPrivileges({ user: admin, body: { role: 'admin' } }, {}, next);
+    requireSuperAdminForUserPrivileges({ user: admin, body: { subscription: 'premium' } }, {}, next);
+    let ordinaryUpdatePassed = false;
+    requireSuperAdminForUserPrivileges(
+      { user: admin, body: { status: 'suspended' } },
+      {},
+      () => { ordinaryUpdatePassed = true; },
+    );
+
+    expect(errors.map((error) => [error.statusCode, error.code])).toEqual([
+      [403, 'SUPERADMIN_REQUIRED'],
+      [403, 'SUPERADMIN_REQUIRED'],
+    ]);
+    expect(ordinaryUpdatePassed).toBe(true);
+  });
+
+  test('a super admin may pass the protected user update gate', () => {
+    let passed = false;
+    requireSuperAdminForUserPrivileges(
+      { user: resolveAuthorization({ role: 'superadmin' }), body: { role: 'admin' } },
+      {},
+      () => { passed = true; },
+    );
+    expect(passed).toBe(true);
   });
 });

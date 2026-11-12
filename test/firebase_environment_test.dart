@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fin_trace/core/config/firebase_environment.dart';
+import 'package:fin_trace/firebase_options_staging.dart';
 
 void main() {
   group('FirebaseEnvironment test guard', () {
@@ -25,6 +26,41 @@ void main() {
           projectId: FirebaseEnvironment.emulatorProjectId,
         ),
         returnsNormally,
+      );
+    });
+
+    test('keeps staging distinct from production and emulator targets', () {
+      expect(
+        FirebaseEnvironment.productionProjectId,
+        isNot('fintrace-green-staging'),
+      );
+      expect(
+        FirebaseEnvironment.emulatorProjectId,
+        isNot('fintrace-green-staging'),
+      );
+      expect(FirebaseEnvironment.isStaging, isFalse);
+      expect(StagingFirebaseOptions.projectId, 'fintrace-green-staging');
+      expect(StagingFirebaseOptions.androidAppId, contains('834446017865'));
+      expect(
+        () => FirebaseEnvironment.validateStagingTarget(
+          environmentName: 'staging',
+          projectId: StagingFirebaseOptions.projectId,
+        ),
+        returnsNormally,
+      );
+      expect(
+        () => FirebaseEnvironment.validateStagingTarget(
+          environmentName: 'staging',
+          projectId: FirebaseEnvironment.productionProjectId,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => FirebaseEnvironment.validateStagingTarget(
+          environmentName: 'production',
+          projectId: StagingFirebaseOptions.projectId,
+        ),
+        throwsA(isA<StateError>()),
       );
     });
 

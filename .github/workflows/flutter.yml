@@ -63,7 +63,7 @@ jobs:
     # The signed AAB remains exclusively in ci_cd.yml after key injection.
     - name: Build Debug APK
       # Validate Android packaging with one ABI to keep the CI artifact within runner disk limits.
-      run: flutter build apk --debug --target-platform android-arm64
+      run: flutter build apk --flavor production --debug --target-platform android-arm64
     
     - name: Build Web
       run: flutter build web --release

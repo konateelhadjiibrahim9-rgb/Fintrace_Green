@@ -127,6 +127,7 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  default-flavor: production
   uses-material-design: true
 
   assets:

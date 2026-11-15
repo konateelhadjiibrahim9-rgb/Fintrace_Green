@@ -71,7 +71,8 @@ jobs:
       run: flutter build apk --flavor production --debug --target-platform android-arm64
     
     - name: Build Web
-      run: flutter build web --release
+      # Build the Wasm target at O2; suppress the separate compatibility dry run.
+      run: flutter build web --release --wasm --no-wasm-dry-run --optimization-level=2
     
     - name: Upload APK artifact
       uses: actions/upload-artifact@v4

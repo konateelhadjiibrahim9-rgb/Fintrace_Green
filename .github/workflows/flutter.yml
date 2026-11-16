@@ -73,17 +73,3 @@ jobs:
     - name: Build Web
       # Build the Wasm target at O2; suppress the separate compatibility dry run.
       run: flutter build web --release --wasm --no-wasm-dry-run --optimization-level=2
-    
-    - name: Upload APK artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: debug-apk
-        path: build/app/outputs/flutter-apk/app-debug.apk
-        retention-days: 1
-    
-    - name: Upload Web artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: release-web
-        path: build/web
-        retention-days: 1

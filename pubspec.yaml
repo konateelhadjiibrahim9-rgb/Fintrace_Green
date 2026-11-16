@@ -79,7 +79,7 @@ dependencies:
   local_auth: ^2.1.0
 
   # Connectivity
-  connectivity_plus: ^5.0.0
+  connectivity_plus: ^6.1.5
 
   # Device Info
   device_info_plus: ^10.0.0
@@ -93,7 +93,7 @@ dependencies:
   open_filex: ^4.6.0
 
   # Secure Storage
-  flutter_secure_storage: ^9.0.0
+  flutter_secure_storage: ^10.2.0
 
   # Payment
   # cinetpay: ^1.0.7  # Désactivé temporairement - problème de compatibilité Android AGP avec flutter_inappwebview

@@ -193,7 +193,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         );
 
         final connectivity = await Connectivity().checkConnectivity();
-        if (connectivity == ConnectivityResult.none) {
+        if (connectivity.contains(ConnectivityResult.none)) {
           await ref.read(syncProvider.notifier).addToSyncQueue(transaction);
           AppSnackbar.showSuccess(
             context,

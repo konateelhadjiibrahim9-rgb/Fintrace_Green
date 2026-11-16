@@ -81,10 +81,20 @@ function requireSuperAdmin(req, res, next) {
   next();
 }
 
+function requireSuperAdminForUserPrivileges(req, res, next) {
+  const body = req.body || {};
+  const changesPrivileges = ['role', 'subscription'].some((field) =>
+    Object.prototype.hasOwnProperty.call(body, field),
+  );
+  if (!changesPrivileges) return next();
+  return requireSuperAdmin(req, res, next);
+}
+
 module.exports = { 
   authenticateUser, 
   requireAdmin, 
   requireSuperAdmin,
+  requireSuperAdminForUserPrivileges,
   authMiddleware: authenticateUser,
   adminMiddleware: requireAdmin,
   loadAuthorization,

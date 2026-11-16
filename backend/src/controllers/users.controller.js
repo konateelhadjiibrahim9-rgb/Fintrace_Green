@@ -25,7 +25,9 @@ class UsersController {
 
   async update(req, res, next) {
     try {
-      const user = await userService.updateUser(req.params.id, req.body);
+      const user = await userService.updateUser(req.params.id, req.body, {
+        allowPrivilegeChanges: req.user?.isSuperAdmin === true,
+      });
       res.json({ success: true, data: user });
     } catch (error) { next(error); }
   }

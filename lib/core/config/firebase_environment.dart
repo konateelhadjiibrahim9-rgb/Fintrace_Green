@@ -6,13 +6,14 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 import '../../firebase_options.dart';
+import '../../firebase_options_staging.dart';
 
 /// Runtime environment used by the application and integration tests.
 ///
 /// The test environment is intentionally opt-in. It uses a separate Firebase
 /// app id and the local Emulator Suite; it must never silently fall back to
 /// the production project.
-enum FintraceEnvironment { development, test, production }
+enum FintraceEnvironment { development, test, staging, production }
 
 abstract final class FirebaseEnvironment {
   static const productionProjectId = 'fintrace-green-pro';
@@ -69,16 +70,20 @@ abstract final class FirebaseEnvironment {
         return FintraceEnvironment.development;
       case 'test':
         return FintraceEnvironment.test;
+      case 'staging':
+        return FintraceEnvironment.staging;
       case 'production':
         return FintraceEnvironment.production;
       default:
         throw StateError(
-          'FINTRACE_ENV doit être development, test ou production.',
+          'FINTRACE_ENV doit être development, test, staging ou production.',
         );
     }
   }
 
   static bool get isTest => current == FintraceEnvironment.test;
+
+  static bool get isStaging => current == FintraceEnvironment.staging;
 
   static FirebaseOptions get options {
     if (isTest) {
@@ -90,6 +95,10 @@ abstract final class FirebaseEnvironment {
         authDomain: 'fintrace-green-emulator.firebaseapp.com',
         storageBucket: 'fintrace-green-emulator.appspot.com',
       );
+    }
+
+    if (isStaging) {
+      return StagingFirebaseOptions.currentPlatform;
     }
 
     return DefaultFirebaseOptions.currentPlatform;
@@ -145,7 +154,9 @@ abstract final class FirebaseEnvironment {
       // Android may auto-create the native default app from google-services
       // before the Dart Firebase registry has observed it. Reuse that app
       // instead of attempting a second initialization.
-      if (error.code != 'duplicate-app' || Firebase.apps.isEmpty) rethrow;
+      if (error.code != 'duplicate-app' || Firebase.apps.isEmpty || isStaging) {
+        rethrow;
+      }
       app = Firebase.app();
     }
 
@@ -176,10 +187,29 @@ abstract final class FirebaseEnvironment {
       return;
     }
 
+    if (isStaging) {
+      validateStagingTarget(
+        environmentName: _environmentName,
+        projectId: projectId,
+      );
+    }
+
     if (current == FintraceEnvironment.production &&
         projectId != productionProjectId) {
       throw StateError(
         'La production FinTrace doit utiliser $productionProjectId, pas $projectId.',
+      );
+    }
+  }
+
+  static void validateStagingTarget({
+    required String environmentName,
+    required String projectId,
+  }) {
+    if (environmentName != 'staging' ||
+        projectId != StagingFirebaseOptions.projectId) {
+      throw StateError(
+        'Le staging FinTrace exige FINTRACE_ENV=staging et le projet Firebase dédié.',
       );
     }
   }

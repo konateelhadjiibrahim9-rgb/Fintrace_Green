@@ -1,6 +1,8 @@
 import java.util.Properties
 import java.io.FileInputStream
 
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -57,17 +59,6 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    // Override tflite_flutter Kotlin JVM target
-    configurations.all {
-        resolutionStrategy {
-            force("org.jetbrains.kotlin:kotlin-stdlib:1.9.22")
-        }
-    }
-
     signingConfigs {
         create("release") {
             if (hasReleaseSigning) {
@@ -93,6 +84,16 @@ android {
         multiDexEnabled = true
     }
 
+    flavorDimensions += "environment"
+    productFlavors {
+        create("production") {
+            dimension = "environment"
+        }
+        create("staging") {
+            dimension = "environment"
+        }
+    }
+
     buildTypes {
         release {
             // Les clés de publication sont injectées par android/key.properties,
@@ -107,6 +108,22 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
         }
+    }
+}
+
+// Production uses the committed production google-services.json. Staging
+// receives FirebaseOptions from StagingFirebaseOptions at runtime, with its
+// public Web API key injected through --dart-define. Do not let the Google
+// Services plugin silently reuse the production JSON for a staging variant.
+tasks.configureEach {
+    if (name.startsWith("processStaging") && name.endsWith("GoogleServices")) {
+        enabled = false
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.fromTarget("17")
     }
 }
 

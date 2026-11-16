@@ -87,7 +87,7 @@ jobs:
       - name: Build debug APK
         # Validate Android packaging with one ABI to keep the CI artifact within runner disk limits.
         # Release AAB packaging remains in the signed release job below.
-        run: flutter build apk --debug --target-platform android-arm64
+        run: flutter build apk --flavor production --debug --target-platform android-arm64
       
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -163,7 +163,7 @@ jobs:
         env:
           FINTRACE_REQUIRE_RELEASE_SIGNING: "true"
         run: |
-          flutter build appbundle --release \
+          flutter build appbundle --flavor production --release \
             -v \
             --dart-define=BUILDTIME=$(date +%s)
       

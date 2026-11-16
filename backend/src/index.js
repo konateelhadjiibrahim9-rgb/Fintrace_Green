@@ -34,6 +34,7 @@ const completeVerificationRoutes = require('./routes/complete-verification.route
   const transactionRuleRoutes = require('./routes/transaction-rules.routes');
 const paymentsRoutes = require('./routes/payments.routes');
 const notificationsRoutes = require('./routes/notifications.routes');
+const readinessController = require('./controllers/readiness.controller');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -111,6 +112,10 @@ app.get('/api/health', (req, res) => {
     environment: process.env.NODE_ENV || 'development',
   });
 });
+
+// Readiness is separate from liveness and verifies the configured Firestore
+// backend before Docker/Compose routes traffic to this service.
+app.get('/api/ready', readinessController.checkReadiness);
 
 // API Routes
 app.use('/api/auth', authRoutes);

@@ -16,7 +16,7 @@ router.get('/', subscriptionsController.getAll);
 router.get('/stats', subscriptionsController.getStats);
 router.get('/:id', subscriptionsController.getById);
 router.put('/:id', subscriptionsController.update);
-router.post('/grant/:userId', subscriptionsController.grantPremium);
+router.post('/grant/:userId', requireSuperAdmin, subscriptionsController.grantPremium);
 router.post('/revoke/:userId', subscriptionsController.revoke);
 
 module.exports = router;

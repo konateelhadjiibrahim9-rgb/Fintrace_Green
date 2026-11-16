@@ -13,6 +13,11 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
+
+    - name: Install Linux Flutter dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libgtk-3-dev mesa-utils
     
     - name: Setup Java
       uses: actions/setup-java@v6
@@ -63,19 +68,8 @@ jobs:
     # The signed AAB remains exclusively in ci_cd.yml after key injection.
     - name: Build Debug APK
       # Validate Android packaging with one ABI to keep the CI artifact within runner disk limits.
-      run: flutter build apk --debug --target-platform android-arm64
+      run: flutter build apk --flavor production --debug --target-platform android-arm64
     
     - name: Build Web
-      run: flutter build web --release
-    
-    - name: Upload APK artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: debug-apk
-        path: build/app/outputs/flutter-apk/app-debug.apk
-    
-    - name: Upload Web artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: release-web
-        path: build/web
+      # Build the Wasm target at O2; suppress the separate compatibility dry run.
+      run: flutter build web --release --wasm --no-wasm-dry-run --optimization-level=2

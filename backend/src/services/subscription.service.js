@@ -131,8 +131,18 @@ class SubscriptionService {
     return { id, ...updated.data() };
   }
 
-  async grantPremium(userId, { tier = 'premium', durationDays = 30 }) {
+  async grantPremium(userId, {
+    tier = 'premium',
+    durationDays = 30,
+    grantedBy,
+  }) {
     const db = getDb();
+    if (!grantedBy) {
+      throw new AppError('L’identité du super administrateur est requise.', 403, 'SUPERADMIN_REQUIRED');
+    }
+    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
+      throw new AppError('Durée de l’octroi Premium invalide.', 400, 'INVALID_DURATION');
+    }
     const now = admin.firestore.Timestamp.now();
     const endDate = new Date();
     endDate.setDate(endDate.getDate() + durationDays);
@@ -163,16 +173,32 @@ class SubscriptionService {
       updatedAt: now,
     };
 
-    const docRef = await db.collection('subscriptions').add(subscription);
-
-    // Update user subscription field
-    await db.collection('users').doc(userId).update({
-      subscription: tier,
-      updatedAt: now,
+    const subscriptionRef = db.collection('subscriptions').doc();
+    const userRef = db.collection('users').doc(userId);
+    const auditRef = db.collection('admin_audit_logs').doc();
+    await db.runTransaction(async (transaction) => {
+      const userSnapshot = await transaction.get(userRef);
+      if (!userSnapshot.exists) {
+        throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
+      }
+      transaction.create(subscriptionRef, subscription);
+      transaction.update(userRef, { subscription: tier, updatedAt: now });
+      transaction.create(auditRef, {
+        action: 'PREMIUM_ADMIN_GRANT',
+        targetUserId: userId,
+        performedBy: grantedBy,
+        details: { tier, durationDays },
+        timestamp: now,
+      });
     });
 
-    logger.info(`Premium granted to user ${userId} for ${durationDays} days`);
-    return { id: docRef.id, ...subscription };
+    logger.info(`Premium administrative grant recorded for user ${userId}`, {
+      performedBy: grantedBy,
+      tier,
+      durationDays,
+      auditId: auditRef.id,
+    });
+    return { id: subscriptionRef.id, ...subscription };
   }
 
   async revokeSubscription(userId) {

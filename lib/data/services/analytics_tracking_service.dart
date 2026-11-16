@@ -89,8 +89,15 @@ class AnalyticsTrackingService {
 
     // Ajouter les métadonnées système
     final enrichedProperties = await _enrichWithMetadata(properties);
+    final analyticsProperties = <String, Object>{
+      for (final entry in enrichedProperties.entries)
+        if (entry.value != null) entry.key: entry.value!,
+    };
 
-    await _analytics?.logEvent(name: eventName, parameters: enrichedProperties);
+    await _analytics?.logEvent(
+      name: eventName,
+      parameters: analyticsProperties,
+    );
 
     debugPrint('📊 Event tracked: $eventName');
   }

@@ -275,7 +275,18 @@ class UserService {
     };
   }
 
-  async updateUser(uid, updates) {
+  async updateUser(uid, updates, { allowPrivilegeChanges = false } = {}) {
+    const privilegeFields = ['role', 'subscription'];
+    if (!allowPrivilegeChanges && privilegeFields.some((field) =>
+      Object.prototype.hasOwnProperty.call(updates || {}, field),
+    )) {
+      throw new AppError(
+        'Seul un super administrateur peut modifier le rôle ou l’abonnement.',
+        403,
+        'SUPERADMIN_REQUIRED',
+      );
+    }
+
     const db = getDb();
     const userRef = db.collection('users').doc(uid);
     const userDoc = await userRef.get();

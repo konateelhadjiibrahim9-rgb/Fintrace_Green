@@ -61,13 +61,6 @@ android {
         jvmTarget = "17"
     }
 
-    // Override tflite_flutter Kotlin JVM target
-    configurations.all {
-        resolutionStrategy {
-            force("org.jetbrains.kotlin:kotlin-stdlib:1.9.22")
-        }
-    }
-
     signingConfigs {
         create("release") {
             if (hasReleaseSigning) {

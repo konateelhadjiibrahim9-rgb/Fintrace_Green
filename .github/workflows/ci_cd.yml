@@ -100,6 +100,9 @@ jobs:
     name: Build Release AAB (Signed)
     runs-on: ubuntu-24.04
     needs: analyze
+    # A cold signed Flutter/Gradle build can exceed the short default used by
+    # hosted runners after the disk-reclamation step clears Gradle caches.
+    timeout-minutes: 30
     # Internal pull requests can access repository secrets and therefore
     # validate the exact signed AAB that will be released. Fork PRs never do.
     if: >-
@@ -164,7 +167,6 @@ jobs:
           FINTRACE_REQUIRE_RELEASE_SIGNING: "true"
         run: |
           flutter build appbundle --flavor production --release \
-            -v \
             --dart-define=BUILDTIME=$(date +%s)
       
       - name: Upload release AAB

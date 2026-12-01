@@ -382,7 +382,7 @@ const testDashboardFix = async () => {
     // 1. Connexion admin
     const login = await axios.post('http://localhost:3000/api/auth/admin/login', {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: '<ADMIN_DEFAULT_PASSWORD>'
     });
     
     // 2. Réinitialisation des compteurs
@@ -476,5 +476,5 @@ Le fix du tableau de bord est **complètement préparé** avec :
 *Next Steps: ✅ APPLY FIX*  
 *Backend API: http://localhost:3000/api*  
 *Dashboard: http://localhost:3000/api/analytics/dashboard*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

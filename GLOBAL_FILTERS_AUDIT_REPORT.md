@@ -312,7 +312,7 @@ if (action) allLogs = allLogs.filter(log => log.action === action);
 
 ### 🔐 **Identifiants de Test**
 📧 **admin@fintrace.ci**  
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 ### 📱 **Scénarios de Test**
 1. **Filtrer les utilisateurs actifs** : Vérifier 13 résultats
@@ -369,5 +369,5 @@ Vous avez maintenant :
 *Subscriptions Page: http://localhost:8080/subscriptions*  
 *Transactions Page: http://localhost:8080/transactions*  
 *Audit Logs Page: http://localhost:8080/audit-log*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

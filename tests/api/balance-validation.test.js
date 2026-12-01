@@ -50,7 +50,7 @@ class BalanceValidator {
     console.log(' Authentification...');
     
     const ADMIN_EMAIL = 'admin@fintrace.ci';
-    const ADMIN_PASSWORD = 'FinTrace@Admin2026!';
+    const ADMIN_PASSWORD = process.env.ADMIN_DEFAULT_PASSWORD;
     
     const response = await fetch(`${API_URL}/auth/admin/login`, {
       method: 'POST',

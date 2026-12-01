@@ -256,7 +256,7 @@ Effectuer une vérification globale et complète de l'ensemble du projet FinTrac
 
 ### 🔐 **Identifiants de Test**
 📧 **admin@fintrace.ci**  
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 ### 📱 **Pages Frontend (quand démarré)**
 - **Dashboard** : http://localhost:8080
@@ -321,5 +321,5 @@ La vérification globale du projet FinTrace Green est complète :
 *Next Step: ✅ START FRONTEND*  
 *Backend API: http://localhost:3000/api*  
 *Frontend URL: http://localhost:8080*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

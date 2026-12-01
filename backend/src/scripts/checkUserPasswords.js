@@ -9,7 +9,7 @@ async function checkUserPasswords() {
     console.log('1️⃣ Connexion administrateur...');
     const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     });
     
     const token = loginResponse.data.data.token;
@@ -40,7 +40,7 @@ async function checkUserPasswords() {
     
     // Afficher les utilisateurs de test avec mots de passe connus
     const testUsers = [
-      { email: 'admin@fintrace.ci', password: 'FinTrace@Admin2026!', role: 'Super Admin' },
+      { email: 'admin@fintrace.ci', password: process.env.ADMIN_DEFAULT_PASSWORD, role: 'Super Admin' },
       { email: 'test@fintrace.ci', password: 'TestUser123!', role: 'Test User' },
       { email: 'test.admin@fintrace.ci', password: 'TestAdmin123!', role: 'Test Admin' }
     ];

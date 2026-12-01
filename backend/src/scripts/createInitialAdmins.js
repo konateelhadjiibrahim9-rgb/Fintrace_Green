@@ -16,7 +16,7 @@ async function createInitialAdmins() {
     const admins = [
       {
         email: 'fintracegreen@gmail.com',
-        password: 'FinTrace@Admin2026!',
+        password: process.env.ADMIN_DEFAULT_PASSWORD,
         fullName: 'FinTrace Admin',
         role: 'superadmin',
         status: 'active',
@@ -24,7 +24,7 @@ async function createInitialAdmins() {
       },
       {
         email: 'admin@fintrace.ci',
-        password: 'FinTrace@Admin2026!',
+        password: process.env.ADMIN_DEFAULT_PASSWORD,
         fullName: 'FinTrace CI Admin',
         role: 'admin',
         status: 'active',

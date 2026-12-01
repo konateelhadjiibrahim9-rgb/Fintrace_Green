@@ -40,7 +40,7 @@ J'ai créé une version simplifiée du controller analytics qui fonctionne sans 
 ### 🏢 **Administrateur**
 - **URL** : http://localhost:5174
 - **Email** : admin@fintrace.ci
-- **Mot de passe** : FinTrace@Admin2026!
+- **Mot de passe** : <ADMIN_DEFAULT_PASSWORD>
 - **Permissions** : Super-administrateur
 - **Status** : ✅ Connexion validée
 
@@ -79,7 +79,7 @@ J'ai créé une version simplifiée du controller analytics qui fonctionne sans 
 ### **1. Admin Panel**
 🔗 **URL** : http://localhost:5174
 - 📧 Email : admin@fintrace.ci
-- 🔑 Mot de passe : FinTrace@Admin2026!
+- 🔑 Mot de passe : <ADMIN_DEFAULT_PASSWORD>
 - 📊 Dashboard : Analytics fonctionnels
 - 👥 Utilisateurs : Gestion complète
 - 💰 Transactions : Suivi détaillé
@@ -123,7 +123,7 @@ Les indexes composites sont en cours de déploiement. Une fois activés, vous po
 
 ### **1. Connexion Admin**
 1. Allez sur : http://localhost:5174
-2. Entrez : admin@fintrace.ci / FinTrace@Admin2026!
+2. Entrez : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 3. Accédez au dashboard
 
 ### **2. Navigation**
@@ -203,4 +203,4 @@ Votre interface d'administration est maintenant prête avec :
 *Admin Panel: ✅ READY*  
 *Next Step: Start Flutter Frontend*  
 *Admin Panel: http://localhost:5174*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*

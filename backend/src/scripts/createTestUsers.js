@@ -402,7 +402,7 @@ async function createTestUsers() {
     console.log(`   • Expirés: ${testUsers.filter(u => u.subscription.status === 'expired').length}`);
     console.log(`\n🌐 Accès admin panel:`);
     console.log(`   • URL: http://localhost:8080/users`);
-    console.log(`   • Login: admin@fintrace.ci / FinTrace@Admin2026!`);
+    console.log(`   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)`);
     console.log(`\n🔑 Identifiants de test:`);
     console.log(`   • Email: marie.konan@example.com`);
     console.log(`   • Mot de passe: Test1234!`);

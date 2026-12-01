@@ -19,7 +19,7 @@ async function createLocalAdmin() {
     console.log('🔧 Création de l\'administrateur local...');
     
     const adminEmail = 'admin@fintrace.ci';
-    const adminPassword = 'FinTrace@Admin2026!';
+    const adminPassword = process.env.ADMIN_DEFAULT_PASSWORD;
     
     // Hasher le mot de passe
     const hashedPassword = await bcrypt.hash(adminPassword, 12);

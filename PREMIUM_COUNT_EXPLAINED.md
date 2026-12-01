@@ -148,5 +148,5 @@ Si vous voyez le chiffre 8 quelque part, il s'agit probablement du **total des a
 *Next Step: UNDERSTAND THE DIFFERENCE*  
 *Dashboard URL: http://localhost:8080/*  
 *Subscriptions URL: http://localhost:8080/subscriptions*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

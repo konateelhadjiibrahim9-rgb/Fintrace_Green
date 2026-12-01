@@ -288,6 +288,10 @@ class CompleteVerificationController {
         phone: { verified: false }
       };
 
+      // SÉCURITÉ: les sessions OTP doivent appartenir à l'utilisateur authentifié.
+      if (emailSessionId) await otpService.assertSessionOwner(emailSessionId, userId);
+      if (phoneSessionId) await otpService.assertSessionOwner(phoneSessionId, userId);
+
       // Vérifier l'email si un code est fourni
       if (emailCode && emailSessionId) {
         try {

@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const verificationController = require('../controllers/verification.controller');
-const { authenticateUser } = require('../middleware/auth');
+const { authenticateUser, requireAdmin } = require('../middleware/auth');
+const { requireSelfOrAdmin } = require('../middleware/ownership');
 const { authLimiter } = require('../middleware/rateLimiter');
 
 /**
@@ -10,24 +11,24 @@ const { authLimiter } = require('../middleware/rateLimiter');
  */
 
 // Envoyer un code OTP (avec rate limiting pour éviter les abus)
-router.post('/send-otp', authLimiter, verificationController.sendOTP);
+router.post('/send-otp', authenticateUser, authLimiter, verificationController.sendOTP);
 
 // Vérifier un code OTP
-router.post('/verify-otp', authLimiter, verificationController.verifyOTP);
+router.post('/verify-otp', authenticateUser, authLimiter, verificationController.verifyOTP);
 
 // Renvoyer un code OTP
-router.post('/resend-otp', authLimiter, verificationController.resendOTP);
+router.post('/resend-otp', authenticateUser, authLimiter, verificationController.resendOTP);
 
 // Récupérer le statut d'une session
-router.get('/status/:sessionId', verificationController.getStatus);
+router.get('/status/:sessionId', authenticateUser, verificationController.getStatus);
 
 // Récupérer le statut de vérification d'un utilisateur
-router.get('/user/:userId/status', verificationController.getUserVerificationStatus);
+router.get('/user/:userId/status', authenticateUser, requireSelfOrAdmin('userId'), verificationController.getUserVerificationStatus);
 
 // Nettoyer les sessions expirées (protégé - admin uniquement)
-router.post('/cleanup', authenticateUser, verificationController.cleanupSessions);
+router.post('/cleanup', authenticateUser, requireAdmin, verificationController.cleanupSessions);
 
 // Vérifier la configuration
-router.get('/config', verificationController.getConfig);
+router.get('/config', authenticateUser, requireAdmin, verificationController.getConfig);
 
 module.exports = router;

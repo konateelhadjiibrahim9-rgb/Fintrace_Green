@@ -15,11 +15,16 @@ class VerificationController {
    */
   async sendOTP(req, res, next) {
     try {
-      const { userId, method, contact, fullName } = req.body;
+      const { method, contact, fullName } = req.body;
+      // SÉCURITÉ: l'identité vient du jeton vérifié, jamais du corps de la requête.
+      const userId = req.user.uid;
+      if (req.body.userId && req.body.userId !== userId) {
+        throw new AppError('Accès refusé à cette ressource', 403, 'FORBIDDEN_RESOURCE');
+      }
 
       // Validation des paramètres
-      if (!userId || !method || !contact) {
-        throw new AppError('Paramètres manquants: userId, method, contact', 400, 'MISSING_PARAMS');
+      if (!method || !contact) {
+        throw new AppError('Paramètres manquants: method, contact', 400, 'MISSING_PARAMS');
       }
 
       if (!['email', 'sms'].includes(method)) {
@@ -109,6 +114,8 @@ class VerificationController {
         throw new AppError('Paramètres manquants: sessionId, code', 400, 'MISSING_PARAMS');
       }
 
+      await otpService.assertSessionOwner(sessionId, req.user.uid);
+
       // Vérifier le code
       const result = await otpService.verifyOTP(sessionId, code);
 
@@ -154,6 +161,8 @@ class VerificationController {
       if (!sessionId) {
         throw new AppError('Paramètre manquant: sessionId', 400, 'MISSING_PARAMS');
       }
+
+      await otpService.assertSessionOwner(sessionId, req.user.uid);
 
       // Récupérer l'ancienne session pour les informations
       const oldSessionRef = otpService.db.collection('otpSessions').doc(sessionId);
@@ -229,6 +238,8 @@ class VerificationController {
       if (!sessionId) {
         throw new AppError('Paramètre manquant: sessionId', 400, 'MISSING_PARAMS');
       }
+
+      await otpService.assertSessionOwner(sessionId, req.user.uid);
 
       const status = await otpService.getSessionStatus(sessionId);
 

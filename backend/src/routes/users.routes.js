@@ -5,6 +5,7 @@ const {
   authenticateUser,
   requireAdmin,
   requireSuperAdminForUserPrivileges,
+  requireSuperAdminForPrivilegedCreate,
 } = require('../middleware/auth');
 
 // Route pour mettre à jour le FCM token (accessible aux utilisateurs authentifiés)
@@ -13,7 +14,7 @@ router.post('/fcm-token', authenticateUser, usersController.updateFCMToken);
 // Routes admin (requièrent authentification et droits admin)
 router.use(authenticateUser, requireAdmin);
 
-router.post('/', usersController.create);
+router.post('/', requireSuperAdminForPrivilegedCreate, usersController.create);
 router.get('/', usersController.getAll);
 router.get('/:id', usersController.getById);
 router.put('/:id', requireSuperAdminForUserPrivileges, usersController.update);

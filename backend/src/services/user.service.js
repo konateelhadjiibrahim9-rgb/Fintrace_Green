@@ -4,6 +4,7 @@ const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const SessionService = require('./session.service');
 const UniquenessService = require('./uniqueness.service');
+const { assertCanManageTarget } = require('../middleware/ownership');
 
 let sessionService = null;
 let uniquenessService = null;
@@ -41,7 +42,19 @@ function toDate(val) {
 }
 
 class UserService {
-  async createUser(userData) {
+  async createUser(userData, { allowPrivilegeChanges = false } = {}) {
+    // SÉCURITÉ: sans autorisation super admin, on ne crée qu'un utilisateur
+    // standard, quel que soit le contenu de la requête.
+    if (!allowPrivilegeChanges) {
+      userData = {
+        ...userData,
+        role: 'user',
+        isAdmin: false,
+        permissions: [],
+        subscription: 'free',
+      };
+    }
+
     const db = getDb();
     const auth = getAuth();
 
@@ -275,7 +288,7 @@ class UserService {
     };
   }
 
-  async updateUser(uid, updates, { allowPrivilegeChanges = false } = {}) {
+  async updateUser(uid, updates, { allowPrivilegeChanges = false, actor } = {}) {
     const privilegeFields = ['role', 'subscription'];
     if (!allowPrivilegeChanges && privilegeFields.some((field) =>
       Object.prototype.hasOwnProperty.call(updates || {}, field),
@@ -291,6 +304,18 @@ class UserService {
     const userRef = db.collection('users').doc(uid);
     const userDoc = await userRef.get();
     if (!userDoc.exists) throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
+
+    // SÉCURITÉ: seul un super admin peut agir sur un compte admin (sauf soi-même,
+    // et jamais sur son propre statut).
+    if (actor) {
+      if (actor.uid === uid) {
+        if (updates.status !== undefined) {
+          throw new AppError('Vous ne pouvez pas modifier votre propre statut.', 403, 'SELF_STATUS_FORBIDDEN');
+        }
+      } else {
+        assertCanManageTarget(actor, userDoc.data());
+      }
+    }
 
     const allowedFields = ['fullName', 'phoneNumber', 'status', 'subscription', 'role'];
     const sanitized = {};
@@ -314,12 +339,20 @@ class UserService {
     return { uid, ...updated.data() };
   }
 
-  async deleteUser(uid) {
+  async deleteUser(uid, { actor } = {}) {
     const db = getDb();
     const auth = getAuth();
 
+    // SÉCURITÉ: on ne supprime pas son propre compte via l'API d'administration
+    if (actor && actor.uid === uid) {
+      throw new AppError('Vous ne pouvez pas supprimer votre propre compte.', 403, 'SELF_DELETE_FORBIDDEN');
+    }
+
     const userDoc = await db.collection('users').doc(uid).get();
     if (!userDoc.exists) throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
+
+    // SÉCURITÉ: seul un super admin peut supprimer un compte admin
+    if (actor) assertCanManageTarget(actor, userDoc.data());
 
     const userData = userDoc.data();
 

@@ -210,6 +210,22 @@ class OTPService {
   }
 
   /**
+   * Refuse l'accès à une session OTP qui n'appartient pas à l'utilisateur.
+   * Une session inexistante n'est pas traitée ici : l'appelant renvoie alors
+   * sa propre erreur « session introuvable », sans révéler l'existence d'une
+   * session appartenant à quelqu'un d'autre.
+   * @param {string} sessionId - ID de la session
+   * @param {string} userId - UID authentifié
+   */
+  async assertSessionOwner(sessionId, userId) {
+    this._ensureFirebase();
+    const sessionDoc = await this.db.collection('otpSessions').doc(String(sessionId)).get();
+    if (sessionDoc.exists && sessionDoc.data().userId !== userId) {
+      throw new AppError('Session introuvable', 404, 'SESSION_NOT_FOUND');
+    }
+  }
+
+  /**
    * Récupère le statut d'une session OTP
    * @param {string} sessionId - ID de la session
    * @returns {Promise<Object>} Statut de la session

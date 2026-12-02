@@ -122,11 +122,16 @@ class UniquenessController {
    */
   async updateEmail(req, res, next) {
     try {
-      const { userId, oldEmail, newEmail } = req.body;
+      const { oldEmail, newEmail } = req.body;
+      // SÉCURITÉ: l'identité vient du jeton vérifié, jamais du corps de la requête.
+      const userId = req.user.uid;
+      if (req.body.userId && req.body.userId !== userId) {
+        throw new AppError('Accès refusé à cette ressource', 403, 'FORBIDDEN_RESOURCE');
+      }
 
-      if (!userId || !oldEmail || !newEmail) {
+      if (!oldEmail || !newEmail) {
         throw new AppError(
-          'userId, oldEmail et newEmail sont requis',
+          'oldEmail et newEmail sont requis',
           400,
           'MISSING_FIELDS'
         );
@@ -150,11 +155,16 @@ class UniquenessController {
    */
   async updatePhone(req, res, next) {
     try {
-      const { userId, oldPhone, newPhone } = req.body;
+      const { oldPhone, newPhone } = req.body;
+      // SÉCURITÉ: l'identité vient du jeton vérifié, jamais du corps de la requête.
+      const userId = req.user.uid;
+      if (req.body.userId && req.body.userId !== userId) {
+        throw new AppError('Accès refusé à cette ressource', 403, 'FORBIDDEN_RESOURCE');
+      }
 
-      if (!userId || !oldPhone || !newPhone) {
+      if (!oldPhone || !newPhone) {
         throw new AppError(
-          'userId, oldPhone et newPhone sont requis',
+          'oldPhone et newPhone sont requis',
           400,
           'MISSING_FIELDS'
         );

@@ -14,19 +14,22 @@ class MobileMoneyVerificationController {
    */
   async sendOTP(req, res, next) {
     try {
-      const { userId, phoneNumber, provider, accountData } = req.body;
+      const { phoneNumber, provider, accountData } = req.body;
+      // SÉCURITÉ: l'identité vient du jeton vérifié, jamais du corps de la requête.
+      const userId = req.user.uid;
+      if (req.body.userId && req.body.userId !== userId) {
+        throw new AppError('Accès refusé à cette ressource', 403, 'FORBIDDEN_RESOURCE');
+      }
 
       logger.info('sendOTP request received', {
         userId,
         phoneNumber: phoneNumber ? phoneNumber.replace(/\d(?=\d{4})/g, '*') : null,
         provider,
-        accountData,
-        reqUser: req.user,
       });
 
       // Validation
       if (!userId || !phoneNumber || !provider) {
-        logger.error('Missing required fields', { userId, phoneNumber, provider });
+        logger.error('Missing required fields', { hasUserId: !!userId, hasPhoneNumber: !!phoneNumber, provider });
         throw new AppError(
           'userId, phoneNumber et provider sont requis',
           400,
@@ -95,6 +98,7 @@ class MobileMoneyVerificationController {
       // Nettoyer le code (enlever espaces)
       const cleanCode = code.toString().replace(/\s/g, '');
 
+      await mobileMoneyVerificationService.assertSessionOwner(sessionId, req.user.uid);
       const result = await mobileMoneyVerificationService.verifyOTP(sessionId, cleanCode);
 
       if (result.success) {
@@ -132,6 +136,7 @@ class MobileMoneyVerificationController {
         throw new AppError('sessionId est requis', 400, 'MISSING_SESSION_ID');
       }
 
+      await mobileMoneyVerificationService.assertSessionOwner(sessionId, req.user.uid);
       const result = await mobileMoneyVerificationService.resendOTP(sessionId);
 
       if (result.success) {
@@ -164,6 +169,7 @@ class MobileMoneyVerificationController {
     try {
       const { sessionId } = req.params;
 
+      await mobileMoneyVerificationService.assertSessionOwner(sessionId, req.user.uid);
       const status = await mobileMoneyVerificationService.getSessionStatus(sessionId);
 
       if (!status.exists) {

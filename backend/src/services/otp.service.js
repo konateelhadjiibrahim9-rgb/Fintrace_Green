@@ -1,6 +1,7 @@
 const admin = require('firebase-admin');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
+const { generateCode, assertConfigured, hashCode, codeMatches, contactKey, consumeRateLimit } = require('../utils/otpSecurity');
 
 /**
  * Service de gestion des codes OTP (One-Time Password)
@@ -16,6 +17,10 @@ class OTPService {
     this.OTP_EXPIRY_MINUTES = 10;
     this.OTP_LENGTH = 6;
     this.MAX_ATTEMPTS = 3;
+
+    // Limite de demandes de code : 5 par fenêtre de 15 minutes
+    this.RATE_LIMIT_MAX = 5;
+    this.RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
   }
 
   _ensureFirebase() {
@@ -28,16 +33,31 @@ class OTPService {
   }
 
   /**
-   * Génère un code OTP aléatoire
+   * Génère un code OTP aléatoire (générateur cryptographique)
    * @returns {string} Code OTP à 6 chiffres
    */
   generateOTP() {
-    const digits = '0123456789';
-    let otp = '';
-    for (let i = 0; i < this.OTP_LENGTH; i++) {
-      otp += digits[Math.floor(Math.random() * 10)];
+    return generateCode();
+  }
+
+  /**
+   * Décompte une demande de code pour une clé (utilisateur ou contact).
+   * Compteur en transaction Firestore : fiable même avec plusieurs instances,
+   * contrairement à un limiteur en mémoire. Refuse au-delà de la limite.
+   * @param {string} key - Identifiant du compteur
+   */
+  async _consumeRateLimit(key) {
+    const allowed = await consumeRateLimit(this.db, key, {
+      max: this.RATE_LIMIT_MAX,
+      windowMs: this.RATE_LIMIT_WINDOW_MS,
+    });
+    if (!allowed) {
+      throw new AppError(
+        'Trop de codes demandés. Veuillez réessayer dans quelques minutes.',
+        429,
+        'OTP_RATE_LIMITED',
+      );
     }
-    return otp;
   }
 
   /**
@@ -50,13 +70,22 @@ class OTPService {
   async createVerificationSession(userId, method, contact) {
     try {
       this._ensureFirebase();
+      assertConfigured(); // avant tout décompte de quota
+
+      // Limites par utilisateur ET par destinataire : empêche d'inonder un
+      // numéro / une adresse, même depuis plusieurs comptes.
+      await this._consumeRateLimit(`user_${userId}_${method}`);
+      await this._consumeRateLimit(`contact_${contactKey(contact)}`);
+
+      const sessionRef = this.db.collection('otpSessions').doc();
       const otp = this.generateOTP();
       const now = new Date();
       const expiryTime = new Date(now.getTime() + this.OTP_EXPIRY_MINUTES * 60000);
 
+      // SÉCURITÉ: seule l'empreinte (HMAC) du code est stockée, jamais le code.
       const sessionData = {
         userId,
-        otp,
+        otpHash: hashCode(sessionRef.id, otp),
         method, // 'email' ou 'sms'
         contact,
         attempts: 0,
@@ -64,30 +93,34 @@ class OTPService {
         createdAt: now.toISOString(),
         expiresAt: expiryTime.toISOString(),
         verified: false,
-        status: 'pending', // pending, verified, expired, failed
+        status: 'pending', // pending, verified, expired, failed, resended
       };
 
-      // Stocker la session dans Firestore
-      const sessionRef = this.db.collection('otpSessions').doc();
       await sessionRef.set(sessionData);
 
-      logger.info(`Session OTP créée pour ${method}: ${contact.substring(0, 3)}...`);
+      logger.info(`Session OTP créée pour ${method}: ${this.maskContact(contact, method)}`);
 
       return {
         sessionId: sessionRef.id,
-        otp, // Retourné pour les tests (en production, ne pas exposer)
+        // Uniquement pour l'envoi par e-mail/SMS par l'appelant : ne jamais
+        // l'inclure dans une réponse API (voir canExposeOtp).
+        otp,
         expiresAt: sessionData.expiresAt,
         method,
         contact: this.maskContact(contact, method),
       };
     } catch (error) {
-      logger.error('Erreur création session OTP:', error);
+      if (error instanceof AppError) throw error;
+      logger.error('Erreur création session OTP:', error.code === 'OTP_SECRET_MISSING' ? error.message : error);
       throw new AppError('Erreur lors de la création du code de vérification', 500, 'OTP_CREATION_ERROR');
     }
   }
 
   /**
    * Vérifie un code OTP
+   *
+   * Lecture, contrôle et décompte des tentatives se font dans UNE transaction :
+   * des requêtes parallèles ne peuvent plus contourner la limite d'essais.
    * @param {string} sessionId - ID de la session OTP
    * @param {string} code - Code OTP saisi par l'utilisateur
    * @returns {Promise<Object>} Résultat de la vérification
@@ -95,53 +128,65 @@ class OTPService {
   async verifyOTP(sessionId, code) {
     try {
       this._ensureFirebase();
-      const sessionRef = this.db.collection('otpSessions').doc(sessionId);
-      const sessionDoc = await sessionRef.get();
-
-      if (!sessionDoc.exists) {
-        throw new AppError('Session de vérification introuvable', 404, 'SESSION_NOT_FOUND');
-      }
-
-      const session = sessionDoc.data();
-
-      // Vérifier si déjà vérifié
-      if (session.verified) {
-        return { success: true, message: 'Compte déjà vérifié' };
-      }
-
-      // Vérifier expiration
+      const sessionRef = this.db.collection('otpSessions').doc(String(sessionId));
       const now = new Date();
-      const expiryTime = new Date(session.expiresAt);
-      if (now > expiryTime) {
-        await sessionRef.update({ status: 'expired' });
-        throw new AppError('Code de vérification expiré', 400, 'OTP_EXPIRED');
-      }
 
-      // Vérifier nombre de tentatives
-      if (session.attempts >= session.maxAttempts) {
-        await sessionRef.update({ status: 'failed' });
-        throw new AppError('Trop de tentatives échouées. Veuillez demander un nouveau code.', 400, 'OTP_MAX_ATTEMPTS');
-      }
+      // La transaction RETOURNE les refus (au lieu de les lever) : lever
+      // annulerait l'écriture du compteur de tentatives.
+      const outcome = await this.db.runTransaction(async (tx) => {
+        const snap = await tx.get(sessionRef);
+        if (!snap.exists) {
+          return { error: ['Session de vérification introuvable', 404, 'SESSION_NOT_FOUND'] };
+        }
+        const session = snap.data();
 
-      // Incrémenter les tentatives
-      await sessionRef.update({ attempts: session.attempts + 1 });
+        if (session.verified) return { alreadyVerified: true };
 
-      // Vérifier le code
-      if (session.otp !== code) {
-        const remainingAttempts = session.maxAttempts - (session.attempts + 1);
-        throw new AppError(
-          `Code incorrect. ${remainingAttempts} tentative${remainingAttempts > 1 ? 's' : ''} restante${remainingAttempts > 1 ? 's' : ''}.`,
-          400,
-          'OTP_INVALID'
-        );
-      }
+        // Un code renvoyé annule l'ancien : l'ancienne session ne vaut plus rien.
+        if (session.status === 'resended') {
+          return { error: ['Ce code a été remplacé par un nouveau. Utilisez le dernier code reçu.', 400, 'OTP_SESSION_REPLACED'] };
+        }
 
-      // Code correct - Marquer comme vérifié
-      await sessionRef.update({
-        verified: true,
-        status: 'verified',
-        verifiedAt: now.toISOString(),
+        if (now > new Date(session.expiresAt)) {
+          tx.update(sessionRef, { status: 'expired' });
+          return { error: ['Code de vérification expiré', 400, 'OTP_EXPIRED'] };
+        }
+
+        if (session.attempts >= session.maxAttempts) {
+          tx.update(sessionRef, { status: 'failed' });
+          return { error: ['Trop de tentatives échouées. Veuillez demander un nouveau code.', 400, 'OTP_MAX_ATTEMPTS'] };
+        }
+
+        const attempts = session.attempts + 1;
+
+        if (!codeMatches(sessionRef.id, session, code)) {
+          tx.update(sessionRef, {
+            attempts,
+            ...(attempts >= session.maxAttempts && { status: 'failed' }),
+          });
+          const remaining = session.maxAttempts - attempts;
+          return {
+            error: [
+              `Code incorrect. ${remaining} tentative${remaining > 1 ? 's' : ''} restante${remaining > 1 ? 's' : ''}.`,
+              400,
+              'OTP_INVALID',
+            ],
+          };
+        }
+
+        tx.update(sessionRef, {
+          attempts,
+          verified: true,
+          status: 'verified',
+          verifiedAt: now.toISOString(),
+        });
+        return { session };
       });
+
+      if (outcome.error) throw new AppError(...outcome.error);
+      if (outcome.alreadyVerified) return { success: true, message: 'Compte déjà vérifié' };
+
+      const { session } = outcome;
 
       // Mettre à jour le profil utilisateur
       await this.db.collection('users').doc(session.userId).update({

@@ -1,4 +1,5 @@
 const otpService = require('../services/otp.service');
+const { canExposeOtp } = require('../utils/otpSecurity');
 const emailService = require('../services/email.service');
 const smsService = require('../services/sms.service');
 const logger = require('../utils/logger');
@@ -81,7 +82,7 @@ class VerificationController {
       }
 
       // En production, ne pas retourner le code OTP
-      const isDevelopment = process.env.NODE_ENV === 'development';
+      const exposeDevOtp = canExposeOtp();
       
       logger.info(`OTP envoyé via ${method} à ${otpService.maskContact(contact, method)}`);
 
@@ -94,7 +95,7 @@ class VerificationController {
           contact: session.contact, // Masqué
           expiresAt: session.expiresAt,
           // En développement uniquement
-          ...(isDevelopment && { otp: session.otp, _note: 'OTP visible en mode développement uniquement' }),
+          ...(exposeDevOtp && { otp: session.otp, _note: 'OTP visible car EXPOSE_DEV_OTP=true en développement' }),
         },
       });
     } catch (error) {
@@ -206,7 +207,7 @@ class VerificationController {
       // Marquer l'ancienne session comme remplacée
       await oldSessionRef.update({ status: 'resended', replacedBy: newSession.sessionId });
 
-      const isDevelopment = process.env.NODE_ENV === 'development';
+      const exposeDevOtp = canExposeOtp();
 
       logger.info(`OTP renvoyé via ${oldSession.method}`);
 
@@ -219,7 +220,7 @@ class VerificationController {
           contact: newSession.contact,
           expiresAt: newSession.expiresAt,
           // En développement uniquement
-          ...(isDevelopment && { otp: newSession.otp, _note: 'OTP visible en mode développement uniquement' }),
+          ...(exposeDevOtp && { otp: newSession.otp, _note: 'OTP visible car EXPOSE_DEV_OTP=true en développement' }),
         },
       });
     } catch (error) {

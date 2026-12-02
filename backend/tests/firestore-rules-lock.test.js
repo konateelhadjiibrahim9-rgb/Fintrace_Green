@@ -285,11 +285,11 @@ rulesDescribe('invoices and settings: owner allowlists', () => {
     );
   });
 
-  test('invoice updates are limited to metadata or the paid transition', async () => {
+  test('invoice owners can update metadata but cannot claim payment', async () => {
     await assertSucceeds(updateDoc(aliceInvoice(), { title: 'Internet fibre' }));
     await assertFails(updateDoc(aliceInvoice(), { userId: 'bob' }));
     await assertFails(updateDoc(aliceInvoice(), { status: 'CANCELLED' }));
-    await assertSucceeds(
+    await assertFails(
       updateDoc(aliceInvoice(), {
         status: 'PAID',
         paidAt: '2026-10-02T00:00:00.000Z',

@@ -123,14 +123,6 @@ service cloud.firestore {
             'accountId', 'title', 'description', 'amount', 'category',
             'dueDate'
           ]);
-        allow update: if owner(uid)
-          && resource.data.userId == uid
-          && request.resource.data.userId == uid
-          && resource.data.status == 'PENDING'
-          && request.resource.data.status == 'PAID'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'paidAt', 'paymentNote'
-          ]);
         allow delete: if owner(uid) && resource.data.userId == uid;
       }
 

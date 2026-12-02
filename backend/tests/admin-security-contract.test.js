@@ -20,5 +20,8 @@ describe('admin privilege route contract', () => {
   test('administrative Premium grants require superadmin authorization', () => {
     const routes = read('src/routes/subscriptions.routes.js');
     expect(routes).toContain("router.post('/grant/:userId', requireSuperAdmin, subscriptionsController.grantPremium)");
+    expect(routes).toMatch(
+      /const \{[\s\S]*?\brequireSuperAdmin\b[\s\S]*?\} = require\('\.\.\/middleware\/auth'\);/,
+    );
   });
 });

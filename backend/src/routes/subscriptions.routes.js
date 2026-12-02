@@ -1,7 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const subscriptionsController = require('../controllers/subscriptions.controller');
-const { authenticateUser, requireAdmin } = require('../middleware/auth');
+const {
+  authenticateUser,
+  requireAdmin,
+  requireSuperAdmin,
+} = require('../middleware/auth');
 
 router.get('/me', authenticateUser, (req, res, next) => {
   subscriptionsController.getCurrentForUser(req, res, next);

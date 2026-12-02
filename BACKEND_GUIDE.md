@@ -103,7 +103,7 @@ Affichera :
 ```
 ✅ Super Admin créé avec succès!
    📧 Email: admin@fintrace.ci
-   🔑 Mot de passe: FinTrace@Admin2026!
+   🔑 Mot de passe: <ADMIN_DEFAULT_PASSWORD>
    🆔 ID: xxxxxxxxxx
 ⚠️  IMPORTANT: Changez le mot de passe après la première connexion!
 ```
@@ -351,7 +351,7 @@ npm run dev
 
 # 6. Ouvrir http://localhost:5173 et se connecter avec :
 #    Email: admin@fintrace.ci
-#    Mot de passe: FinTrace@Admin2026!
+#    Mot de passe: <ADMIN_DEFAULT_PASSWORD>
 ```
 
 ---

@@ -49,7 +49,7 @@
 ### 🏢 **Administrateur**
 - **URL** : http://localhost:5174
 - **Email** : admin@fintrace.ci
-- **Mot de passe** : FinTrace@Admin2026!
+- **Mot de passe** : <ADMIN_DEFAULT_PASSWORD>
 - **Permissions** : Super-administrateur
 - **Status** : ✅ Connexion validée
 
@@ -300,4 +300,4 @@ Une application complète qui allie :
 *Next Step: LAUNCH*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*  
 *Admin Panel: http://localhost:5174*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*

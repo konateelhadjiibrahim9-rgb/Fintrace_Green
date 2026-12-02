@@ -49,7 +49,7 @@ async function debugAuth() {
     console.log(`   Email: ${adminData.email}`);
     console.log(`   Hash: ${adminData.password.substring(0, 20)}...`);
     
-    const testPasswords = ['admin123', 'FinTrace@Admin2026!'];
+    const testPasswords = ['admin123', process.env.ADMIN_DEFAULT_PASSWORD];
     for (const pwd of testPasswords) {
       const isValid = await bcrypt.compare(pwd, adminData.password);
       console.log(`   "${pwd}": ${isValid ? '✅ VALIDE' : '❌ INVALIDE'}`);

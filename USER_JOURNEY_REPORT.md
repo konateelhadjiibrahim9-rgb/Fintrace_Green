@@ -63,7 +63,7 @@ Parcours utilisateur effectué avec MCP Chrome DevTools pour tester l'applicatio
 
 **Test de Connexion**:
 - Email saisi: admin@fintrace.ci
-- Mot de passe saisi: FinTrace@Admin2026!
+- Mot de passe saisi: <ADMIN_DEFAULT_PASSWORD>
 - Action: Clic sur "Se connecter"
 - **Résultat**: ⚠️ Bouton bloqué sur "Connexion..."
 - **Problème**: Le bouton reste en état de chargement sans progression

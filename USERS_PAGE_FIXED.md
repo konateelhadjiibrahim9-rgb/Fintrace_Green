@@ -171,7 +171,7 @@ user.createdAt._seconds ?
 
 ### **1. Accès à la Page**
 1. **Ouvrir** : http://localhost:8080
-2. **Se connecter** : admin@fintrace.ci / FinTrace@Admin2026!
+2. **Se connecter** : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 3. **Naviguer** : Menu "Utilisateurs"
 
 ### **2. Actions Disponibles**
@@ -225,7 +225,7 @@ La page **Utilisateurs** de l'admin panel **FinTrace Green** est maintenant :
 
 🔗 **http://localhost:8080/users**
 📧 **admin@fintrace.ci**
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 Vous avez maintenant :
 - ✅ Liste complète des 3 utilisateurs
@@ -251,5 +251,5 @@ Vous avez maintenant :
 *ESG: ✅ INTEGRATED*  
 *Next Step: USE USERS PAGE*  
 *Admin Panel: http://localhost:8080*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

@@ -249,7 +249,7 @@ await db.collection('users').doc('test_user_007').update({
 
 ### 🔐 **Identifiants**
 📧 **admin@fintrace.ci**  
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 ---
 
@@ -305,5 +305,5 @@ Vous avez maintenant :
 *Users: http://localhost:8080/users*  
 *Admins: http://localhost:8080/admins*  
 *Transactions: http://localhost:8080/transactions*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

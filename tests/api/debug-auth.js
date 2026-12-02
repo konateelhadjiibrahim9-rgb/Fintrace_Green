@@ -29,7 +29,7 @@ async function debugAuth() {
   console.log('='.repeat(60));
   
   const email = 'admin@fintrace.ci';
-  const password = 'FinTrace@Admin2026!';
+  const password = process.env.ADMIN_DEFAULT_PASSWORD;
   
   console.log(`\n📧 Email: ${email}`);
   console.log(`🔑 Password: ${password}`);

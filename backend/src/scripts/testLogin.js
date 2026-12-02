@@ -6,7 +6,7 @@ async function testAdminLogin() {
     
     const loginData = {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     };
     
     const response = await axios.post('http://localhost:3000/api/auth/admin/login', loginData, {
@@ -28,7 +28,7 @@ async function testAdminLogin() {
       
       console.log('\n📋 Utilisez ces identifiants pour vous connecter:');
       console.log('   📧 Email: admin@fintrace.ci');
-      console.log('   🔑 Mot de passe: FinTrace@Admin2026!');
+      console.log('   🔑 Mot de passe: (voir ADMIN_DEFAULT_PASSWORD)');
     }
     
   } catch (error) {

@@ -2,7 +2,7 @@ require('dotenv').config();
 const axios = require('axios');
 
 const API_BASE = 'http://localhost:3000/api';
-const ADMIN_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOiJ4YUZUS2xmQ3RWa3cxMkt5OEd2OSIsImVtYWlsIjoiYWRtaW5AZmludHJhY2UuY2kiLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MzkyMTAwMywiZXhwIjoxNzc0MDA3NDAzfQ.-9mJgVo4cbWaK8fIS3_ry45UVEy98kZ58WnKqjE_8lo';
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN;
 
 const api = axios.create({
   baseURL: API_BASE,

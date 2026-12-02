@@ -7,7 +7,7 @@ async function testAuditLogs() {
     // 1. Login admin
     const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     });
     
     const token = loginResponse.data.data.token;
@@ -103,7 +103,7 @@ async function testAuditLogs() {
     console.log('\n🌐 Accès pour tester manuellement:');
     console.log('   • Page journal d\'audit: http://localhost:8080/audit-log');
     console.log('   • API audit logs: http://localhost:3000/api/admin/audit-logs');
-    console.log('   • Login: admin@fintrace.ci / FinTrace@Admin2026!');
+    console.log('   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)');
 
     console.log('\n🏁 Test terminé');
 

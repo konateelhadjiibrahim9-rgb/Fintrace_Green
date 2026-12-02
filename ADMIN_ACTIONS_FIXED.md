@@ -226,7 +226,7 @@ const statusBadge = (isActive) => {
 
 ### 🔐 **Identifiants**
 📧 **admin@fintrace.ci**  
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 ---
 
@@ -279,5 +279,5 @@ Vous avez maintenant :
 *Next Step: USE ADMIN MANAGEMENT ACTIONS*  
 *Admins Page: http://localhost:8080/admins*  
 *API URL: http://localhost:3000/api/users*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

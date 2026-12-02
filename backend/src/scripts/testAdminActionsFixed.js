@@ -7,7 +7,7 @@ async function testAdminActionsFixed() {
     // 1. Login admin
     const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     });
     
     const token = loginResponse.data.data.token;
@@ -185,7 +185,7 @@ async function testAdminActionsFixed() {
     console.log('\n🌐 Test frontend:');
     console.log('   • Page administrateurs: http://localhost:8080/admins');
     console.log('   • Actions disponibles: Voir profil, Suspendre, Réactiver, Révoquer, Supprimer');
-    console.log('   • Login: admin@fintrace.ci / FinTrace@Admin2026!');
+    console.log('   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)');
 
     console.log('\n🏁 Test terminé');
 

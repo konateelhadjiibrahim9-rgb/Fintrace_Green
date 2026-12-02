@@ -9,7 +9,7 @@ async function auditGlobalFilters() {
     console.log('1️⃣ Connexion administrateur...');
     const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     });
     
     const token = loginResponse.data.data.token;
@@ -273,7 +273,7 @@ async function auditGlobalFilters() {
     console.log('   • Abonnements: http://localhost:8080/subscriptions');
     console.log('   • Transactions: http://localhost:8080/transactions');
     console.log('   • Audit Logs: http://localhost:8080/audit-log');
-    console.log('   • Login: admin@fintrace.ci / FinTrace@Admin2026!');
+    console.log('   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)');
 
     console.log('\n🏁 Audit global des filtres terminé');
 

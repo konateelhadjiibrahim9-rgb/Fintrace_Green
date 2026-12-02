@@ -92,7 +92,7 @@ The FinTrace Green platform has been thoroughly analyzed and is **OPERATIONALLY 
 ## 🖥️ Admin Panel Status
 
 ### Authentication System
-- ✅ **Login**: `admin@fintrace.ci` / `FinTrace@Admin2026!`
+- ✅ **Login**: `admin@fintrace.ci` / `<ADMIN_DEFAULT_PASSWORD>`
 - ✅ **Token Management**: JWT tokens working
 - ✅ **Session Persistence**: Local storage active
 

@@ -560,7 +560,7 @@ async function createTestTransactions() {
 
     console.log(`\n🌐 Accès admin panel:`);
     console.log(`   • URL: http://localhost:8080/transactions`);
-    console.log(`   • Login: admin@fintrace.ci / FinTrace@Admin2026!`);
+    console.log(`   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)`);
     console.log(`\n📊 Types de transactions créées:`);
     
     const typesCount = {};

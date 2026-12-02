@@ -82,7 +82,7 @@ async function checkBackend() {
     log('\n2. Vérification de l\'authentification admin...', 'yellow');
     const authResponse = await axios.post(`${BACKEND_URL}/api/auth/admin/login`, {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     }, { timeout: 5000 });
     
     if (authResponse.data.success) {

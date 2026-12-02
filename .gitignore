@@ -18,10 +18,10 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# Les réglages VS Code locaux peuvent contenir des jetons (serveurs MCP, etc.).
+# Seul un exemple sans secret est versionné : .vscode/settings.example.json
+.vscode/*
+!.vscode/settings.example.json
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -154,3 +154,21 @@ jspm_packages/
 # Temporary folders
 tmp/
 temp/
+
+# --- Données, dumps et fichiers générés : ne jamais committer ---
+users.json
+**/users_export_*.json
+logcat.txt
+ui_dump.xml
+**/temp_reports/
+build_output.txt
+full_analysis.txt
+analysis*.txt
+analyze_*.txt
+*.dart.backup
+
+# --- Clés de compte de service (les fichiers .example restent versionnés) ---
+**/serviceAccountKey*.json
+!**/serviceAccountKey*.json.example
+**/*service-account*.json
+!**/*service-account*.json.example

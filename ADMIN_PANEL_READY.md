@@ -35,7 +35,7 @@
 ### 🏢 **Administrateur**
 - **URL** : http://localhost:5174
 - **Email** : admin@fintrace.ci
-- **Mot de passe** : FinTrace@Admin2026!
+- **Mot de passe** : <ADMIN_DEFAULT_PASSWORD>
 - **Permissions** : Super-administrateur
 - **Status** : ✅ Connexion validée
 
@@ -65,7 +65,7 @@
 ### ✅ **Authentification Admin**
 - **Problème** : Mauvais mot de passe
 - **Solution** : Identification du bon mot de passe
-- **Identifiants** : admin@fintrace.ci / FinTrace@Admin2026!
+- **Identifiants** : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 - **Status** : ✅ Connexion réussie
 
 ---
@@ -96,7 +96,7 @@
 ### **1. Admin Panel**
 🔗 **URL** : http://localhost:5174
 - 📧 Email : admin@fintrace.ci
-- 🔑 Mot de passe : FinTrace@Admin2026!
+- 🔑 Mot de passe : <ADMIN_DEFAULT_PASSWORD>
 - 📊 Dashboard : Analytics ESG
 - 👥 Utilisateurs : Gestion complète
 - 💰 Transactions : Suivi détaillé
@@ -222,4 +222,4 @@ Votre solution de finance durable est maintenant opérationnelle avec :
 *Backend API: ✅ RUNNING*  
 *Next Step: Start Flutter Frontend*  
 *Admin Panel: http://localhost:5174*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*

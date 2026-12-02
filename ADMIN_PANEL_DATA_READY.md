@@ -64,7 +64,7 @@ L'admin panel n'affichait pas les données car :
 ### 🔐 **Authentification**
 ```
 POST /api/auth/admin/login
-✅ admin@fintrace.ci / FinTrace@Admin2026!
+✅ admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 ```
 
 ### 📊 **Analytics**
@@ -133,7 +133,7 @@ http://localhost:5174
 ### **2. Se Connecter**
 ```
 Email: admin@fintrace.ci
-Mot de passe: FinTrace@Admin2026!
+Mot de passe: <ADMIN_DEFAULT_PASSWORD>
 ```
 
 ### **3. Vérifier le Dashboard**
@@ -237,4 +237,4 @@ Actualisez votre page et vous verrez :
 *Admin Panel: ✅ READY WITH DATA*  
 *Next Step: REFRESH PAGE*  
 *Admin Panel: http://localhost:5174*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*

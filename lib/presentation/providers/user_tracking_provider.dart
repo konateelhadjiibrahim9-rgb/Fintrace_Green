@@ -11,10 +11,7 @@ import '../../data/services/user_tracking_service.dart';
 /// ```
 final userTrackingServiceProvider =
     Provider.family<UserTrackingService, String>((ref, userId) {
-      return UserTrackingService(
-        userId: userId,
-        baseUrl: 'http://192.168.100.22:3000/api', // Changez selon votre config
-      );
+      return UserTrackingService(userId: userId);
     });
 
 /// Provider pour le service de tracking initialisé automatiquement

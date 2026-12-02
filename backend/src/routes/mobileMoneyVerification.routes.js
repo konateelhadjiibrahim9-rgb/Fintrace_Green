@@ -5,7 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const mobileMoneyVerificationController = require('../controllers/mobileMoneyVerification.controller');
-const { authenticateUser } = require('../middleware/auth');
+const { authenticateUser, requireAdmin } = require('../middleware/auth');
 
 /**
  * @route   POST /api/mobile-money-verification/send-otp
@@ -40,6 +40,6 @@ router.get('/status/:sessionId', authenticateUser, mobileMoneyVerificationContro
  * @desc    Nettoie les sessions expirées (admin uniquement)
  * @access  Private (admin uniquement)
  */
-router.post('/cleanup', authenticateUser, mobileMoneyVerificationController.cleanup);
+router.post('/cleanup', authenticateUser, requireAdmin, mobileMoneyVerificationController.cleanup);
 
 module.exports = router;

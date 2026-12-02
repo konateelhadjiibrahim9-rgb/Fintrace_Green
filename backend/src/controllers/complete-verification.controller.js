@@ -1,4 +1,5 @@
 const otpService = require('../services/otp.service');
+const { canExposeOtp } = require('../utils/otpSecurity');
 const emailService = require('../services/email.service');
 const smsService = require('../services/sms.service');
 const uploadService = require('../services/upload.service');
@@ -242,7 +243,7 @@ class CompleteVerificationController {
 
       logger.info(`OTP envoyé via ${method} à ${otpService.maskContact(contact, method)} pour user ${userId}`);
 
-      const isDevelopment = process.env.NODE_ENV === 'development';
+      const exposeDevOtp = canExposeOtp();
 
       res.status(200).json({
         success: true,
@@ -253,7 +254,7 @@ class CompleteVerificationController {
           contact: session.contact,
           expiresAt: session.expiresAt,
           nextStep: method === 'email' ? 'verify_email' : 'verify_phone',
-          ...(isDevelopment && { otp: session.otp, _note: 'OTP visible en mode développement uniquement' })
+          ...(exposeDevOtp && { otp: session.otp, _note: 'OTP visible car EXPOSE_DEV_OTP=true en développement' })
         }
       });
 

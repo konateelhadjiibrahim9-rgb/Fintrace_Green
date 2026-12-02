@@ -7,6 +7,16 @@ const crypto = require('crypto');
 const { getDb } = require('../config/firebase');
 const smsService = require('./sms.service');
 const logger = require('../utils/logger');
+const { AppError } = require('../middleware/errorHandler');
+const {
+  generateCode,
+  assertConfigured,
+  hashCode,
+  codeMatches,
+  contactKey,
+  consumeRateLimit,
+  canExposeOtp,
+} = require('../utils/otpSecurity');
 
 class MobileMoneyVerificationService {
   constructor() {
@@ -24,10 +34,33 @@ class MobileMoneyVerificationService {
   }
 
   /**
+   * Refuse l'accès à une session qui n'appartient pas à l'utilisateur.
+   * Une session inexistante n'est pas traitée ici (l'appelant répond « introuvable »).
+   */
+  async assertSessionOwner(sessionId, userId) {
+    this._ensureDb();
+    const doc = await this.db.collection(this.collection).doc(String(sessionId)).get();
+    if (doc.exists && doc.data().userId !== userId) {
+      throw new AppError('Session de vérification introuvable', 404, 'SESSION_NOT_FOUND');
+    }
+  }
+
+  /** Limite les envois de SMS : 5 par 15 minutes, par utilisateur et par numéro. */
+  async _consumeSendQuota(userId, phoneNumber) {
+    assertConfigured(); // échoue avant de consommer un quota
+    const opts = { max: 5, windowMs: 15 * 60 * 1000 };
+    const okUser = await consumeRateLimit(this.db, `mm_user_${userId}`, opts);
+    const okPhone = await consumeRateLimit(this.db, `contact_${contactKey(phoneNumber)}`, opts);
+    if (!okUser || !okPhone) {
+      throw new AppError('Trop de codes demandés. Veuillez réessayer dans quelques minutes.', 429, 'OTP_RATE_LIMITED');
+    }
+  }
+
+  /**
    * Génère un code OTP à 6 chiffres
    */
   generateOTP() {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return generateCode();
   }
 
   /**
@@ -41,6 +74,7 @@ class MobileMoneyVerificationService {
   }) {
     try {
       this._ensureDb();
+      await this._consumeSendQuota(userId, phoneNumber);
       const sessionId = crypto.randomUUID();
       const otp = this.generateOTP();
       const now = new Date();
@@ -52,7 +86,7 @@ class MobileMoneyVerificationService {
         phoneNumber,
         provider,
         accountData,
-        otp,
+        otpHash: hashCode(sessionId, otp), // jamais le code en clair
         attempts: 0,
         verified: false,
         createdAt: now.toISOString(),
@@ -73,7 +107,7 @@ class MobileMoneyVerificationService {
           throw new Error('Failed to send verification SMS');
         }
         // Si mode mock, logger le code pour les tests
-        if (smsResult.provider === 'mock') {
+        if (smsResult.provider === 'mock' && canExposeOtp()) {
           logger.info(`[SMS MOCK] Code OTP pour ${this.maskPhoneNumber(phoneNumber)}: ${otp}`);
         }
       }
@@ -90,8 +124,8 @@ class MobileMoneyVerificationService {
         sessionId,
         message: `Code de vérification envoyé par SMS au ${this.maskPhoneNumber(phoneNumber)}`,
         expiresAt: expiresAt.toISOString(),
-        // En développement, retourner le code pour les tests
-        ...(process.env.NODE_ENV === 'development' && { code: otp }),
+        // Le code n'est renvoyé que si EXPOSE_DEV_OTP=true en développement
+        ...(canExposeOtp() && { code: otp }),
       };
     } catch (error) {
       logger.error('Error creating verification session', error);
@@ -105,72 +139,78 @@ class MobileMoneyVerificationService {
   async verifyOTP(sessionId, code) {
     try {
       this._ensureDb();
-      const sessionRef = this.db.collection(this.collection).doc(sessionId);
-      const sessionDoc = await sessionRef.get();
-
-      if (!sessionDoc.exists) {
-        return {
-          success: false,
-          message: 'Session de vérification introuvable',
-        };
-      }
-
-      const session = sessionDoc.data();
-
-      // Vérifier si déjà vérifié
-      if (session.verified) {
-        return {
-          success: true,
-          message: 'Compte déjà vérifié',
-          data: {
-            sessionId,
-            verified: true,
-            accountData: session.accountData,
-          },
-        };
-      }
-
-      // Vérifier expiration
+      const sessionRef = this.db.collection(this.collection).doc(String(sessionId));
       const now = new Date();
-      const expiresAt = new Date(session.expiresAt);
-      if (now > expiresAt) {
-        await sessionRef.update({ status: 'expired' });
-        return {
-          success: false,
-          message: 'Le code de vérification a expiré. Veuillez demander un nouveau code.',
-          expired: true,
-        };
-      }
 
-      // Vérifier nombre de tentatives
-      if (session.attempts >= this.maxAttempts) {
-        await sessionRef.update({ status: 'failed' });
-        return {
-          success: false,
-          message: 'Nombre maximum de tentatives atteint. Veuillez demander un nouveau code.',
-          maxAttemptsReached: true,
-        };
-      }
+      // Lecture, contrôle et décompte des tentatives dans UNE transaction :
+      // des requêtes parallèles ne peuvent plus contourner la limite d'essais.
+      const outcome = await this.db.runTransaction(async (tx) => {
+        const snap = await tx.get(sessionRef);
+        if (!snap.exists) {
+          return { response: { success: false, message: 'Session de vérification introuvable' } };
+        }
+        const session = snap.data();
 
-      // Incrémenter les tentatives
-      await sessionRef.update({ attempts: session.attempts + 1 });
+        if (session.verified) {
+          return {
+            response: {
+              success: true,
+              message: 'Compte déjà vérifié',
+              data: { sessionId, verified: true, accountData: session.accountData },
+            },
+          };
+        }
 
-      // Vérifier le code
-      if (session.otp !== code) {
-        const remainingAttempts = this.maxAttempts - (session.attempts + 1);
-        return {
-          success: false,
-          message: `Code incorrect. Il vous reste ${remainingAttempts} tentative${remainingAttempts > 1 ? 's' : ''}.`,
-          remainingAttempts,
-        };
-      }
+        if (now > new Date(session.expiresAt)) {
+          tx.update(sessionRef, { status: 'expired' });
+          return {
+            response: {
+              success: false,
+              message: 'Le code de vérification a expiré. Veuillez demander un nouveau code.',
+              expired: true,
+            },
+          };
+        }
 
-      // Code correct - marquer comme vérifié
-      await sessionRef.update({
-        verified: true,
-        status: 'verified',
-        verifiedAt: now.toISOString(),
+        if (session.attempts >= this.maxAttempts) {
+          tx.update(sessionRef, { status: 'failed' });
+          return {
+            response: {
+              success: false,
+              message: 'Nombre maximum de tentatives atteint. Veuillez demander un nouveau code.',
+              maxAttemptsReached: true,
+            },
+          };
+        }
+
+        const attempts = session.attempts + 1;
+
+        if (!codeMatches(sessionRef.id, session, code)) {
+          tx.update(sessionRef, {
+            attempts,
+            ...(attempts >= this.maxAttempts && { status: 'failed' }),
+          });
+          const remainingAttempts = this.maxAttempts - attempts;
+          return {
+            response: {
+              success: false,
+              message: `Code incorrect. Il vous reste ${remainingAttempts} tentative${remainingAttempts > 1 ? 's' : ''}.`,
+              remainingAttempts,
+            },
+          };
+        }
+
+        tx.update(sessionRef, {
+          attempts,
+          verified: true,
+          status: 'verified',
+          verifiedAt: now.toISOString(),
+        });
+        return { session };
       });
+
+      if (outcome.response) return outcome.response;
+      const { session } = outcome;
 
       logger.info(`MM account verification successful`, {
         sessionId,
@@ -221,6 +261,8 @@ class MobileMoneyVerificationService {
         };
       }
 
+      await this._consumeSendQuota(session.userId, session.phoneNumber);
+
       // Générer nouveau code
       const newOtp = this.generateOTP();
       const now = new Date();
@@ -228,7 +270,8 @@ class MobileMoneyVerificationService {
 
       // Mettre à jour la session
       await sessionRef.update({
-        otp: newOtp,
+        otpHash: hashCode(sessionRef.id, newOtp),
+        otp: null, // efface un éventuel code en clair d'une ancienne session
         attempts: 0,
         createdAt: now.toISOString(),
         expiresAt: newExpiresAt.toISOString(),
@@ -251,7 +294,7 @@ class MobileMoneyVerificationService {
         success: true,
         message: `Nouveau code envoyé au ${this.maskPhoneNumber(session.phoneNumber)}`,
         expiresAt: newExpiresAt.toISOString(),
-        ...(process.env.NODE_ENV === 'development' && { code: newOtp }),
+        ...(canExposeOtp() && { code: newOtp }),
       };
     } catch (error) {
       logger.error('Error resending OTP', error);

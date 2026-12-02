@@ -1,4 +1,5 @@
 const logger = require('../utils/logger');
+const { redact } = require('../utils/redact');
 
 class AppError extends Error {
   constructor(message, statusCode, code) {
@@ -16,8 +17,9 @@ function errorHandler(err, req, res, next) {
 
   logger.error(`[${req.method}] ${req.path} - ${statusCode}: ${err.message}`, {
     stack: err.stack,
-    body: req.body,
-    params: req.params,
+    // SÉCURITÉ: ne jamais journaliser le corps brut (mots de passe, OTP, jetons, images)
+    body: redact(req.body),
+    params: redact(req.params),
   });
 
   res.status(statusCode).json({

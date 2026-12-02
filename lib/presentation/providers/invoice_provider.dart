@@ -67,32 +67,6 @@ class InvoiceNotifier extends StateNotifier<AsyncValue<List<InvoiceModel>>> {
     }
   }
 
-  Future<void> markAsPaid(
-    String userId,
-    String invoiceId,
-    String? paymentNote,
-  ) async {
-    final previous = state;
-    try {
-      await _repository.markAsPaid(userId, invoiceId, paymentNote);
-      if (state.hasValue) {
-        final list = state.value!;
-        final index = list.indexWhere((i) => i.id == invoiceId);
-        if (index >= 0) {
-          list[index] = list[index].copyWith(
-            status: 'PAID',
-            paidAt: DateTime.now(),
-            paymentNote: paymentNote,
-          );
-          state = AsyncValue.data([...list]);
-        }
-      }
-    } catch (e) {
-      state = previous;
-      rethrow;
-    }
-  }
-
   Future<void> delete(String userId, String invoiceId) async {
     final previous = state;
     try {

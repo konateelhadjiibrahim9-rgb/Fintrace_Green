@@ -133,31 +133,6 @@ class InvoiceRepository {
     }
   }
 
-  // Mark as paid
-  Future<void> markAsPaid(
-    String userId,
-    String invoiceId,
-    String? paymentNote,
-  ) async {
-    try {
-      _assertOwner(userId);
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('invoices')
-          .doc(invoiceId)
-          .update({
-            'status': 'PAID',
-            'paidAt': DateTime.now(),
-            'paymentNote': paymentNote,
-          });
-      AppLogger.info('Invoice marked as paid: $invoiceId');
-    } catch (e) {
-      AppLogger.error('Error marking invoice as paid', e, StackTrace.current);
-      rethrow;
-    }
-  }
-
   // Delete invoice
   Future<void> delete(String userId, String invoiceId) async {
     try {

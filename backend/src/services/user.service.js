@@ -340,14 +340,13 @@ class UserService {
   }
 
   async deleteUser(uid, { actor } = {}) {
-    const db = getDb();
-    const auth = getAuth();
-
     // SÉCURITÉ: on ne supprime pas son propre compte via l'API d'administration
     if (actor && actor.uid === uid) {
       throw new AppError('Vous ne pouvez pas supprimer votre propre compte.', 403, 'SELF_DELETE_FORBIDDEN');
     }
 
+    const db = getDb();
+    const auth = getAuth();
     const userDoc = await db.collection('users').doc(uid).get();
     if (!userDoc.exists) throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
 

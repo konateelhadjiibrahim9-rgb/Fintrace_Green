@@ -40,6 +40,8 @@ describe('admin account protection', () => {
   const standardAdmin = { uid: 'admin-1', isAdmin: true, isSuperAdmin: false };
   const superAdmin = { uid: 'super-1', isAdmin: true, isSuperAdmin: true };
 
+  beforeEach(() => jest.clearAllMocks());
+
   function mockUserDoc(profile) {
     const update = jest.fn().mockResolvedValue(undefined);
     const get = jest.fn().mockResolvedValue({ exists: true, data: () => profile });
@@ -65,6 +67,7 @@ describe('admin account protection', () => {
     await expect(userService.deleteUser('admin-1', { actor: standardAdmin }))
       .rejects.toMatchObject({ statusCode: 403, code: 'SELF_DELETE_FORBIDDEN' });
     expect(getDb).not.toHaveBeenCalled();
+    expect(getAuth).not.toHaveBeenCalled();
   });
 
   test('nobody can change their own status', async () => {

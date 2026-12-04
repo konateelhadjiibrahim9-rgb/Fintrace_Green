@@ -76,16 +76,6 @@ class SMSService {
       env: 'production', // Force l'environnement de production
     };
 
-    // Log pour débogage - vérifier les credentials réels
-    const actualSenderId = process.env.AFRICASTALKING_SENDER_ID || '';
-    logger.info('Credentials Africa\'s Talking:', {
-      username: credentials.username,
-      apiKeyLength: credentials.apiKey?.length,
-      apiKeyPrefix: credentials.apiKey?.substring(0, 10) + '...',
-      env: credentials.env,
-      senderId: actualSenderId || '(vide - routage par défaut)'
-    });
-
     if (!credentials.apiKey || !credentials.username) {
       throw new Error('Configuration Africa\'s Talking manquante');
     }

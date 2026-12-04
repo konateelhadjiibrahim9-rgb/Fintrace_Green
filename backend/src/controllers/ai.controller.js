@@ -1,125 +1,45 @@
 const aiService = require('../services/ai.service');
+const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
-const { body, validationResult } = require('express-validator');
 
-/**
- * Contrôleur pour les endpoints d'analyse IA
- */
+function getAuthenticatedUid(req) {
+  if (!req.user?.uid) throw new AppError('Authentification requise.', 401, 'AUTH_REQUIRED');
+  return req.user.uid;
+}
+
 class AIController {
-  /**
-   * Analyse ESG des transactions
-   */
-  async analyzeESG(req, res) {
+  /** Financial records are loaded server-side; client body is deliberately ignored. */
+  async analyzeBudget(req, res, next) {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-
-      const { transactions, userProfile } = req.body;
-
-      logger.info('Demande analyse ESG reçue', {
-        userId: req.user?.uid,
-        transactionCount: transactions?.length,
-      });
-
-      const analysis = await aiService.analyzeESG(transactions, userProfile);
-
-      res.json({
-        success: true,
-        data: analysis,
-      });
+      const userId = getAuthenticatedUid(req);
+      const analysis = await aiService.analyzeBudgetForUser(userId);
+      logger.info('AI budget analysis generated', { userId });
+      res.json({ success: true, data: analysis });
     } catch (error) {
-      logger.error('Erreur contrôleur analyse ESG:', error.message);
-      res.status(500).json({
-        success: false,
-        error: error.message,
-      });
+      next(error);
     }
   }
 
-  /**
-   * Analyse budgétaire
-   */
-  async analyzeBudget(req, res) {
+  async analyzeESG(req, res, next) {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-
-      const { transactions, budget } = req.body;
-
-      logger.info('Demande analyse budgétaire reçue', {
-        userId: req.user?.uid,
-        transactionCount: transactions?.length,
-      });
-
-      const analysis = await aiService.analyzeBudget(transactions, budget);
-
-      res.json({
-        success: true,
-        data: analysis,
-      });
+      const userId = getAuthenticatedUid(req);
+      const analysis = await aiService.analyzeESGForUser(userId);
+      logger.info('AI ESG analysis generated', { userId });
+      res.json({ success: true, data: analysis });
     } catch (error) {
-      logger.error('Erreur contrôleur analyse budgétaire:', error.message);
-      res.status(500).json({
-        success: false,
-        error: error.message,
-      });
+      next(error);
     }
   }
 
-  /**
-   * Analyse de reçu/facture (multimodal)
-   */
-  async analyzeReceipt(req, res) {
+  async analyzeReceipt(req, res, next) {
     try {
-      if (!req.file) {
-        return res.status(400).json({
-          success: false,
-          error: 'Aucune image fournie',
-        });
-      }
-
-      logger.info('Demande analyse reçu reçue', {
-        userId: req.user?.uid,
-        fileSize: req.file.size,
-      });
-
-      const analysis = await aiService.analyzeReceipt(req.file.buffer);
-
-      res.json({
-        success: true,
-        data: analysis,
-      });
+      getAuthenticatedUid(req);
+      if (!req.file) throw new AppError('Aucune image fournie.', 400, 'INVALID_RECEIPT');
+      const analysis = await aiService.analyzeReceipt(req.file.buffer, req.file.mimetype);
+      res.json({ success: true, data: analysis });
     } catch (error) {
-      logger.error('Erreur contrôleur analyse reçu:', error.message);
-      res.status(500).json({
-        success: false,
-        error: error.message,
-      });
+      next(error);
     }
-  }
-
-  /**
-   * Validation middleware pour analyse ESG
-   */
-  validateESGAnalysis() {
-    return [
-      body('transactions').isArray().withMessage('Transactions doit être un tableau'),
-      body('userProfile').isObject().withMessage('UserProfile doit être un objet'),
-    ];
-  }
-
-  /**
-   * Validation middleware pour analyse budgétaire
-   */
-  validateBudgetAnalysis() {
-    return [
-      body('transactions').isArray().withMessage('Transactions doit être un tableau'),
-      body('budget').isObject().withMessage('Budget doit être un objet'),
-    ];
   }
 }
 

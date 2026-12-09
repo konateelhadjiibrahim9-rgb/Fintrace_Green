@@ -23,6 +23,24 @@ TransactionModel _expense({
   );
 }
 
+class _FaultyTransaction extends TransactionModel {
+  _FaultyTransaction()
+    : super(
+        id: 'faulty',
+        userId: 'ai-test-user',
+        title: 'Dépense invalide',
+        description: '',
+        amount: 10,
+        type: TransactionType.expense,
+        category: 'Autre',
+        date: Timestamp.now(),
+        createdAt: Timestamp.now(),
+      );
+
+  @override
+  String get category => throw StateError('Données de transaction invalides');
+}
+
 void main() {
   final service = AIService();
 
@@ -55,4 +73,18 @@ void main() {
 
     expect(insights, isEmpty);
   });
+
+  test(
+    'propage une erreur de calcul au lieu de la convertir en liste vide',
+    () async {
+      await expectLater(
+        service.generateInsights(
+          userId: 'ai-test-user',
+          transactions: [_FaultyTransaction()],
+          budgets: const {},
+        ),
+        throwsA(isA<StateError>()),
+      );
+    },
+  );
 }

@@ -18,8 +18,9 @@ class AIService {
       insights.addAll(
         await _generateSavingsRecommendations(userId, transactions),
       );
-    } catch (e) {
-      AppLogger.error('Erreur génération insights IA', e);
+    } catch (e, st) {
+      AppLogger.error('Erreur génération insights IA', e, st);
+      rethrow;
     }
 
     return insights;

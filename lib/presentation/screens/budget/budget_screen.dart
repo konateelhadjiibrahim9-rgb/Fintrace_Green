@@ -1,8 +1,11 @@
+// TODO: migrate after material_ui is declared and resolved for this app.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
+import 'package:fin_trace/core/utils/user_facing_error.dart';
 import 'package:fin_trace/data/models/budget_model.dart';
 import 'package:fin_trace/presentation/providers/budget_provider.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
@@ -56,7 +59,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: _selectedCategory,
+                initialValue: _selectedCategory,
                 decoration: InputDecoration(
                   labelText: 'Catégorie',
                   border: OutlineInputBorder(
@@ -91,10 +94,14 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              if (_selectedCategory == null || _limitController.text.isEmpty) {
+              final limitAmount = double.tryParse(_limitController.text);
+              if (_selectedCategory == null ||
+                  limitAmount == null ||
+                  !limitAmount.isFinite ||
+                  limitAmount <= 0) {
                 AppSnackbar.showError(
                   context,
-                  'Veuillez remplir tous les champs',
+                  'Choisissez une catégorie et saisissez un montant valide supérieur à zéro.',
                 );
                 return;
               }
@@ -103,17 +110,23 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                 id: const Uuid().v4(),
                 userId: userId,
                 category: _selectedCategory!,
-                limitAmount: double.parse(_limitController.text),
+                limitAmount: limitAmount,
                 createdAt: DateTime.now(),
                 updatedAt: DateTime.now(),
               );
 
-              await ref
-                  .read(budgetCreationProvider.notifier)
-                  .createBudget(budget);
-              if (mounted && context.mounted) {
-                Navigator.pop(context);
-                AppSnackbar.showSuccess(context, 'Budget créé');
+              try {
+                await ref
+                    .read(budgetCreationProvider.notifier)
+                    .createBudget(budget);
+                if (mounted && context.mounted) {
+                  Navigator.pop(context);
+                  AppSnackbar.showSuccess(context, 'Budget créé');
+                }
+              } catch (error) {
+                if (mounted && context.mounted) {
+                  AppSnackbar.showError(context, userFacingErrorMessage(error));
+                }
               }
             },
             child: const Text('Créer'),
@@ -383,7 +396,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             ),
             child: Text(
               '$count budget${count > 1 ? 's' : ''}',
-              style: TextStyle(
+              style: const TextStyle(
                 color: AppColors.primaryColor,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
@@ -448,7 +461,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: Colors.white, width: 2),
             ),
-            child: Icon(
+            child: const Icon(
               Icons.pie_chart_outline,
               size: 64,
               color: AppColors.primaryColor,
@@ -558,21 +571,21 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                   icon: Icon(Icons.more_vert, color: Colors.grey[400]),
                   itemBuilder: (context) => [
                     PopupMenuItem(
-                      child: Row(
+                      child: const Row(
                         children: [
-                          Icon(Icons.edit, color: Colors.grey[600], size: 18),
-                          const SizedBox(width: 8),
-                          const Text('Modifier'),
+                          Icon(Icons.edit, color: Color(0xFF757575), size: 18),
+                          SizedBox(width: 8),
+                          Text('Modifier'),
                         ],
                       ),
                       onTap: () => _showEditBudgetDialog(bp.budget),
                     ),
                     PopupMenuItem(
-                      child: Row(
+                      child: const Row(
                         children: [
-                          const Icon(Icons.delete, color: Colors.red, size: 18),
-                          const SizedBox(width: 8),
-                          const Text(
+                          Icon(Icons.delete, color: Colors.red, size: 18),
+                          SizedBox(width: 8),
+                          Text(
                             'Supprimer',
                             style: TextStyle(color: Colors.red),
                           ),
@@ -713,16 +726,33 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              final updated = budget.copyWith(
-                limitAmount: double.parse(_limitController.text),
-                updatedAt: DateTime.now(),
-              );
-              await ref
-                  .read(budgetCreationProvider.notifier)
-                  .updateBudget(updated);
-              if (mounted && context.mounted) {
-                Navigator.pop(context);
-                AppSnackbar.showSuccess(context, 'Budget mis à jour');
+              final limitAmount = double.tryParse(_limitController.text);
+              if (limitAmount == null ||
+                  !limitAmount.isFinite ||
+                  limitAmount <= 0) {
+                AppSnackbar.showError(
+                  context,
+                  'Saisissez un montant valide supérieur à zéro.',
+                );
+                return;
+              }
+
+              try {
+                final updated = budget.copyWith(
+                  limitAmount: limitAmount,
+                  updatedAt: DateTime.now(),
+                );
+                await ref
+                    .read(budgetCreationProvider.notifier)
+                    .updateBudget(updated);
+                if (mounted && context.mounted) {
+                  Navigator.pop(context);
+                  AppSnackbar.showSuccess(context, 'Budget mis à jour');
+                }
+              } catch (error) {
+                if (mounted && context.mounted) {
+                  AppSnackbar.showError(context, userFacingErrorMessage(error));
+                }
               }
             },
             child: const Text('Mettre à jour'),
@@ -744,12 +774,18 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              await ref
-                  .read(budgetCreationProvider.notifier)
-                  .deleteBudget(userId, budgetId);
-              if (mounted && context.mounted) {
-                Navigator.pop(context);
-                AppSnackbar.showSuccess(context, 'Budget supprimé');
+              try {
+                await ref
+                    .read(budgetCreationProvider.notifier)
+                    .deleteBudget(userId, budgetId);
+                if (mounted && context.mounted) {
+                  Navigator.pop(context);
+                  AppSnackbar.showSuccess(context, 'Budget supprimé');
+                }
+              } catch (error) {
+                if (mounted && context.mounted) {
+                  AppSnackbar.showError(context, userFacingErrorMessage(error));
+                }
               }
             },
             child: const Text('Supprimer'),

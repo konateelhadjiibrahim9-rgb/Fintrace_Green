@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/repositories/firebase_budget_repository.dart';
 import 'package:fin_trace/data/models/budget_model.dart';
-import 'package:fin_trace/core/utils/app_logger.dart';
+import 'package:fin_trace/core/utils/monthly_budget_calculator.dart';
 import 'package:fin_trace/presentation/providers/transaction_provider.dart';
 import 'package:fin_trace/presentation/providers/unified_transaction_provider.dart';
 import 'package:fin_trace/data/models/transaction_model.dart';
@@ -66,20 +66,19 @@ final budgetsWithProgressProvider =
         userId,
       );
 
-      // Regrouper les dépenses par catégorie
-      final Map<String, double> expensesByCategory = {};
-      for (final unifiedTx in allUnifiedTransactions) {
-        if (unifiedTx.type == TransactionType.expense) {
-          final category = unifiedTx.categoryName ?? 'Dépense';
-          AppLogger.info(
-            '📊 Dépense trouvée (${unifiedTx.accountType == AccountType.mobileMoney ? "MM" : "Banque"}): $category = ${unifiedTx.amount}',
-          );
-          expensesByCategory[category] =
-              (expensesByCategory[category] ?? 0) + unifiedTx.amount;
-        }
-      }
-      AppLogger.info(
-        '📊 Dépenses par catégorie (unifiées): $expensesByCategory',
+      // La progression suit le mois calendaire local et inclut les dépenses
+      // bancaires comme Mobile Money. Les erreurs de récupération remontent
+      // jusqu'au provider et ne sont jamais converties en zéro dépense.
+      final expensesByCategory = calculateCurrentMonthExpensesByCategory(
+        allUnifiedTransactions.map(
+          (transaction) => BudgetExpenseEntry(
+            date: transaction.date,
+            category: transaction.categoryName,
+            amount: transaction.amount,
+            isExpense: transaction.type == TransactionType.expense,
+          ),
+        ),
+        now: DateTime.now(),
       );
 
       // Calculer les budgets avec leur progression
@@ -125,6 +124,7 @@ class _BudgetCreationNotifier extends StateNotifier<AsyncValue<void>> {
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -137,6 +137,7 @@ class _BudgetCreationNotifier extends StateNotifier<AsyncValue<void>> {
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -149,6 +150,7 @@ class _BudgetCreationNotifier extends StateNotifier<AsyncValue<void>> {
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+      Error.throwWithStackTrace(e, st);
     }
   }
 }

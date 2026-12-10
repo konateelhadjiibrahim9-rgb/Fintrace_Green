@@ -10,6 +10,12 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    function activeBusinessMember(businessId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
     // Administration remains a controlled server/admin concern. These checks
     // are only used for the existing admin read surfaces; all admin writes are
     // performed with the Admin SDK.
@@ -20,6 +26,18 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/admins/$(auth.uid)) ||
         exists(/databases/$(database)/documents/admin_users/$(auth.uid))
       );
+    }
+
+    // Business records and membership are server-written. Active members can
+    // read their own business workspace and its member directory.
+    match /businesses/{businessId} {
+      allow get, list: if activeBusinessMember(businessId);
+      allow create, update, delete: if false;
+
+      match /members/{memberUid} {
+        allow get, list: if activeBusinessMember(businessId);
+        allow create, update, delete: if false;
+      }
     }
 
     // ----------------------------------------------------------------------

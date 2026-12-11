@@ -1,7 +1,7 @@
 # Compte rendu — WO-02 Multi-caisses et journal PME
 
 - **Date :** 2026-12-11
-- **Statut :** Implémenté et commité ; PR à ouvrir après publication.
+- **Statut :** Implémenté et commité ; PR #13 ouverte en brouillon.
 - **Branche :** `feat/wo-02-cashboxes-journal` (base WO-01 `c69b178`).
 - **Commits :** `087a790` backend/Firestore ; `f653f80` Flutter/tests.
 
@@ -51,6 +51,7 @@ Fichiers créés :
 - Une première commande `flutter analyze` sans `--no-pub` a déclenché une résolution de dépendances et modifié `pubspec.lock`. Le diff a été constaté, puis le fichier a été restauré à HEAD ; il est propre et absent des changements finaux. L’analyse de référence est celle avec `--no-pub`.
 - `git diff --check` : exécuté et réussi après changements WO-02 et documentation.
 - GitHub navigateur : la PR WO-01 #12 est encore ouverte et prête pour revue (non fusionnée). `FinTrace CI/CD Pipeline` (run `48684849318`) et `Flutter CI/CD` (run `48684849252`) sont terminés avec succès. Les checks ont passé tests/analyse, scan sécurité, builds APK/AAB et build Flutter ; le déploiement Google Play interne est ignoré sur PR.
+- GitHub navigateur : PR WO-02 #13 créée en brouillon vers `feat/prochaine-etape-fintrace` : https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green/pull/13. Au contrôle juste après création, l’onglet Checks affichait 0 check et l’historique Actions ne présentait pas encore de run WO-02 ; démarrage CI non confirmé.
 - Firebase/Render/Africa’s Talking : aucune vérification de console n’était nécessaire à WO-02.
 
 ## Limites et suite

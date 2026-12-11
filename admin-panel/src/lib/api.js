@@ -51,6 +51,10 @@ export const usersApi = {
   getActivity: (id, params) => api.get(`/users/${id}/activity`, { params }),
 };
 
+export const businessesApi = {
+  getAll: (params) => api.get('/businesses/admin', { params }),
+};
+
 export const subscriptionsApi = {
   getAll: (params) => api.get('/subscriptions', { params }),
   getById: (id) => api.get(`/subscriptions/${id}`),

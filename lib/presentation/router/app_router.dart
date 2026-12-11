@@ -21,6 +21,7 @@ import '../screens/analytics/ai_analytics_screen.dart';
 import '../screens/budget/budget_screen.dart';
 import '../screens/profile/profile_screen_v3.dart';
 import '../screens/profile/about_screen.dart';
+import '../screens/businesses/businesses_screen.dart';
 import '../screens/settings/advanced_settings_screen.dart';
 import '../../presentation/providers/firebase_auth_provider.dart';
 
@@ -222,6 +223,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/about',
         name: 'about',
         builder: (context, state) => const AboutScreen(),
+      ),
+      GoRoute(
+        path: '/businesses',
+        name: 'businesses',
+        builder: (context, state) => const BusinessesScreen(),
       ),
       GoRoute(
         path: '/settings/advanced',

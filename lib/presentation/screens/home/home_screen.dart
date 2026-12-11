@@ -194,9 +194,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               case 'settings':
                 context.push('/settings/advanced');
                 break;
+              case 'businesses':
+                context.push('/businesses');
+                break;
             }
           },
           itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: 'businesses',
+              child: Row(
+                children: [
+                  Icon(Icons.storefront_outlined),
+                  SizedBox(width: 8),
+                  Text('Mes entreprises'),
+                ],
+              ),
+            ),
             const PopupMenuItem(
               value: 'settings',
               child: Row(

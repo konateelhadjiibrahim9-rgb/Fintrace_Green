@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:fin_trace/data/models/business_model.dart';
+import 'package:fin_trace/data/models/business_journal_outbox_item.dart';
 import 'package:fin_trace/data/services/api_client.dart';
 import 'package:uuid/uuid.dart';
 
@@ -54,6 +55,20 @@ class BusinessLedgerRepository {
       _uuid = uuid ?? const Uuid();
 
   String newIdempotencyKey() => _uuid.v4();
+
+  Future<BusinessJournalEntryModel> sendOutboxItem(
+    BusinessJournalOutboxItem item,
+  ) => createJournalEntry(
+    item.businessId,
+    entryType: item.entryType,
+    cashboxId: item.cashboxId,
+    targetCashboxId: item.targetCashboxId,
+    amount: item.amount,
+    category: item.category,
+    description: item.description,
+    date: item.date,
+    idempotencyKey: item.idempotencyKey,
+  );
 
   Future<List<BusinessCashboxModel>> getCashboxes(String businessId) async {
     final response = await _api.get(

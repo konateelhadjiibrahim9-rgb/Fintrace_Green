@@ -7,6 +7,7 @@ import '../../providers/esg_provider.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/premium_aware_widget.dart';
 import '../../providers/subscription_provider.dart';
+import 'premium_esg_load_gate.dart';
 
 /// Écran de rapport ESG détaillé avec export
 class ESGReportScreen extends ConsumerWidget {
@@ -35,7 +36,11 @@ class ESGReportScreen extends ConsumerWidget {
     // Charger les données ESG au démarrage
     if (esgState.categoryFootprints.isEmpty && !esgState.isLoading) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(esgProvider.notifier).refreshAllData(user.uid);
+        if (!context.mounted) return;
+        runPremiumESGDataLoad(
+          hasPremiumAccess: ref.read(isPremiumUserProvider),
+          load: () => ref.read(esgProvider.notifier).refreshAllData(user.uid),
+        );
       });
     }
 
@@ -114,9 +119,9 @@ class ESGReportScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'FinTrace Green',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,

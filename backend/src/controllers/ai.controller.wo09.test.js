@@ -6,6 +6,9 @@ jest.mock('../utils/logger', () => ({ info: jest.fn(), error: jest.fn() }));
 jest.mock('../middleware/auth', () => ({
   authenticateUser: function authenticateUser(req, res, next) { return next(); },
 }));
+jest.mock('../middleware/premiumAuthorization', () => ({
+  requirePremium: function requirePremium(req, res, next) { return next(); },
+}));
 
 const aiService = require('../services/ai.service');
 const controller = require('./ai.controller');
@@ -29,20 +32,21 @@ describe('WO-09 authenticated AI API payload contracts', () => {
       const route = aiRoutes.stack.find((layer) => layer.route?.path === path)?.route;
       expect(route).toBeDefined();
       expect(route.stack[0].handle.name).toBe('authenticateUser');
+      expect(route.stack[1].handle.name).toBe('requirePremium');
       expect(route.stack.length).toBeGreaterThan(1);
     },
   );
 
   test('budget validator rejects a missing or invalid calendar period', async () => {
     const route = aiRoutes.stack.find((layer) => layer.route?.path === '/budget')?.route;
-    expect(route.stack).toHaveLength(7);
+    expect(route.stack).toHaveLength(8);
     const req = {
       body: {
         transactions: [],
         budget: { byCategory: {}, period: { year: 2026, month: 13 } },
       },
     };
-    for (const layer of route.stack.slice(1, -1)) {
+    for (const layer of route.stack.slice(2, -1)) {
       await layer.handle(req, {}, (error) => { if (error) throw error; });
     }
     expect(validationResult(req).array()).toEqual(
@@ -57,7 +61,7 @@ describe('WO-09 authenticated AI API payload contracts', () => {
         budget: { byCategory: {}, period: { year: 2026, month: 12 } },
       },
     };
-    for (const layer of route.stack.slice(1, -1)) {
+    for (const layer of route.stack.slice(2, -1)) {
       await layer.handle(validReq, {}, (error) => { if (error) throw error; });
     }
     expect(validationResult(validReq).isEmpty()).toBe(true);
@@ -75,7 +79,7 @@ describe('WO-09 authenticated AI API payload contracts', () => {
             : {}),
         },
       };
-      for (const layer of route.stack.slice(1, -1)) {
+      for (const layer of route.stack.slice(2, -1)) {
         await layer.handle(req, {}, (error) => { if (error) throw error; });
       }
       expect(validationResult(req).array()).toEqual(

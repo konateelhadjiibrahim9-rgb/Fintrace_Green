@@ -38,6 +38,20 @@ service cloud.firestore {
         allow get, list: if activeBusinessMember(businessId);
         allow create, update, delete: if false;
       }
+
+      match /cashboxes/{cashboxId} {
+        allow get, list: if activeBusinessMember(businessId);
+        allow create, update, delete: if false;
+      }
+
+      match /journalEntries/{entryId} {
+        allow get, list: if activeBusinessMember(businessId);
+        allow create, update, delete: if false;
+      }
+
+      match /journalIdempotency/{keyHash} {
+        allow read, write: if false;
+      }
     }
 
     // ----------------------------------------------------------------------

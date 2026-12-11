@@ -6,6 +6,7 @@ const {
   validateMemberInput,
   assertCanManageMembers,
   assertCanUseBusiness,
+  assertBusinessPermission,
 } = require('./business.policy');
 
 function timestamp() {
@@ -64,6 +65,12 @@ class BusinessService {
   async getBusiness(uid, businessId) {
     const { business, member } = await this._loadMembership(uid, businessId);
     return { ...serialize(business, businessId), role: member.role };
+  }
+
+  async requirePermission(uid, businessId, permission) {
+    const context = await this._loadMembership(uid, businessId);
+    assertBusinessPermission(context.member, permission);
+    return { businessId, ...context };
   }
 
   async listMembers(uid, businessId) {

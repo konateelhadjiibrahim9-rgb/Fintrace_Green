@@ -3,6 +3,7 @@ const {
   validateMemberInput,
   assertCanManageMembers,
   assertCanUseBusiness,
+  assertBusinessPermission,
 } = require('./business.policy');
 
 describe('business policy', () => {
@@ -42,5 +43,16 @@ describe('business policy', () => {
     expect(() => assertCanUseBusiness({ role: 'owner', status: 'removed' })).toThrow(
       expect.objectContaining({ code: 'BUSINESS_ACCESS_DENIED' }),
     );
+  });
+
+  test('business role permissions keep viewers read-only and members out of cashbox configuration', () => {
+    expect(() => assertBusinessPermission({ role: 'member', status: 'active' }, 'journal:write')).not.toThrow();
+    expect(() => assertBusinessPermission({ role: 'viewer', status: 'active' }, 'journal:write')).toThrow(
+      expect.objectContaining({ code: 'BUSINESS_PERMISSION_DENIED' }),
+    );
+    expect(() => assertBusinessPermission({ role: 'member', status: 'active' }, 'cashbox:manage')).toThrow(
+      expect.objectContaining({ code: 'BUSINESS_PERMISSION_DENIED' }),
+    );
+    expect(() => assertBusinessPermission({ role: 'manager', status: 'active' }, 'cashbox:manage')).not.toThrow();
   });
 });

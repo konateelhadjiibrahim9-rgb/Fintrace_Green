@@ -35,6 +35,8 @@ beforeAll(async () => {
   await seed('businesses/shop-1/members/alice', { uid: 'alice', role: 'owner', status: 'active' });
   await seed('businesses/shop-1/members/bob', { uid: 'bob', role: 'viewer', status: 'active' });
   await seed('businesses/shop-1/members/charlie', { uid: 'charlie', role: 'member', status: 'removed' });
+  await seed('businesses/shop-1/cashboxes/cash-1', { name: 'Espèces', status: 'active', currentBalance: 5000 });
+  await seed('businesses/shop-1/journalEntries/entry-1', { amount: 5000, entryType: 'income', cashboxId: 'cash-1' });
 });
 
 afterAll(async () => {
@@ -45,12 +47,16 @@ rulesDescribe('business Firestore access', () => {
   test('active members can read the business and member directory', async () => {
     await assertSucceeds(getDoc(doc(alice.firestore(), 'businesses/shop-1')));
     await assertSucceeds(getDoc(doc(bob.firestore(), 'businesses/shop-1/members/alice')));
+    await assertSucceeds(getDoc(doc(alice.firestore(), 'businesses/shop-1/cashboxes/cash-1')));
+    await assertSucceeds(getDoc(doc(bob.firestore(), 'businesses/shop-1/journalEntries/entry-1')));
   });
 
   test('non-members and removed members cannot read business data', async () => {
     await assertFails(getDoc(doc(charlie.firestore(), 'businesses/shop-1')));
     await assertFails(getDoc(doc(charlie.firestore(), 'businesses/shop-1/members/alice')));
     await assertFails(getDoc(doc(charlie.firestore(), 'businesses/shop-1/members/charlie')));
+    await assertFails(getDoc(doc(charlie.firestore(), 'businesses/shop-1/cashboxes/cash-1')));
+    await assertFails(getDoc(doc(charlie.firestore(), 'businesses/shop-1/journalEntries/entry-1')));
   });
 
   test('clients cannot create, change roles, or delete business membership', async () => {
@@ -62,5 +68,16 @@ rulesDescribe('business Firestore access', () => {
       uid: 'bob', role: 'owner', status: 'active',
     }));
     await assertFails(deleteDoc(doc(alice.firestore(), 'businesses/shop-1/members/bob')));
+  });
+
+  test('cashbox and journal writes remain backend-only for every client role', async () => {
+    await assertFails(setDoc(doc(alice.firestore(), 'businesses/shop-1/cashboxes/cash-2'), {
+      name: 'Caisse falsifiée', status: 'active', currentBalance: 999999,
+    }));
+    await assertFails(setDoc(doc(alice.firestore(), 'businesses/shop-1/journalEntries/entry-2'), {
+      entryType: 'income', cashboxId: 'cash-1', amount: 999999,
+    }));
+    await assertFails(deleteDoc(doc(bob.firestore(), 'businesses/shop-1/journalEntries/entry-1')));
+    await assertFails(getDoc(doc(alice.firestore(), 'businesses/shop-1/journalIdempotency/key')));
   });
 });

@@ -3,7 +3,7 @@
 - **Date :** 2026-12-11
 - **Branche :** `feat/wo-03-offline-journal-sync`
 - **Base :** `b9b12fe` (branche créée depuis `main`)
-- **Statut :** implémentation validée et publiée sur la branche ; code `03a097a`, commit documentaire à inscrire après création
+- **Statut :** implémentation validée, commits atomiques créés et branche poussée sur `origin`
 - **Objectif AEJ :** persister les écritures PME hors ligne en F CFA et les synchroniser sans doublons après reconnexion.
 
 ## Fichiers créés ou modifiés
@@ -42,4 +42,4 @@
 - La synchronisation automatique fonctionne pendant que l’application est active et au démarrage suivant ; un service natif d’arrière-plan n’est pas implémenté.
 - Le journal serveur reste la source de vérité. L’élément `synced` est conservé localement pour traçabilité ; aucun mécanisme de purge n’est défini.
 - Les conflits ne modifient pas silencieusement l’écriture originale : le parcours propose une écriture corrigée avec une nouvelle clé. Les besoins de correction de catégorie/caisse ou d’annulation comptable restent à préciser.
-- La validation utilisateur a été reçue. Le commit code `03a097a` est créé ; le commit documentaire et la publication sont réalisés dans la passe de finalisation WO-03.
+- La validation utilisateur a été reçue. Les commits atomiques code et documentation sont créés et la branche `feat/wo-03-offline-journal-sync` est publiée sur `origin`.

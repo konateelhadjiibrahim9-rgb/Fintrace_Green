@@ -1,8 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/business_model.dart';
+import 'package:fin_trace/data/models/business_journal_outbox_item.dart';
 import 'package:fin_trace/data/repositories/business_ledger_repository.dart';
 import 'package:fin_trace/presentation/providers/business_ledger_provider.dart';
 
@@ -363,6 +362,15 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
   @override
   Widget build(BuildContext context) {
     final boxesAsync = ref.watch(businessCashboxesProvider(widget.businessId));
+    final syncState = ref.watch(businessJournalSyncProvider);
+    final queuedItems = syncState.items
+        .where(
+          (item) =>
+              item.businessId == widget.businessId &&
+              item.status != BusinessJournalOutboxStatus.synced &&
+              item.resolutionItemId == null,
+        )
+        .toList();
     final filter = BusinessJournalFilter(
       startDate: widget.range.start,
       endDate: widget.range.end,
@@ -481,6 +489,8 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
             ],
           ),
         ),
+        if (queuedItems.isNotEmpty || syncState.error != null)
+          _BusinessJournalOutboxCard(items: queuedItems, state: syncState),
         journal.when(
           loading: () =>
               const Expanded(child: Center(child: CircularProgressIndicator())),
@@ -571,8 +581,7 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
     String? sourceId = active.first.id;
     String? targetId = active.length > 1 ? active[1].id : null;
     var date = DateTime.now();
-    String? pendingFingerprint;
-    String? pendingIdempotencyKey;
+    BusinessJournalOutboxItem? queuedItem;
     final created = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -685,27 +694,10 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
                   return;
                 }
                 try {
-                  final requestFingerprint = jsonEncode({
-                    'entryType': type,
-                    'cashboxId': sourceId,
-                    'targetCashboxId': type == 'transfer' ? targetId : null,
-                    'amount': parsedAmount,
-                    'category': type == 'transfer'
-                        ? null
-                        : category.text.trim(),
-                    'description': description.text.trim(),
-                    'date': date.toUtc().toIso8601String(),
-                  });
-                  if (requestFingerprint != pendingFingerprint) {
-                    pendingFingerprint = requestFingerprint;
-                    pendingIdempotencyKey = ref
-                        .read(businessLedgerRepositoryProvider)
-                        .newIdempotencyKey();
-                  }
-                  await ref
-                      .read(businessLedgerRepositoryProvider)
-                      .createJournalEntry(
-                        widget.businessId,
+                  queuedItem = await ref
+                      .read(businessJournalSyncProvider.notifier)
+                      .enqueue(
+                        businessId: widget.businessId,
                         entryType: type,
                         cashboxId: sourceId!,
                         targetCashboxId: type == 'transfer' ? targetId : null,
@@ -713,7 +705,6 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
                         category: type == 'transfer' ? null : category.text,
                         description: description.text,
                         date: date,
-                        idempotencyKey: pendingIdempotencyKey,
                       );
                   ref.invalidate(businessCashboxesProvider(widget.businessId));
                   ref.invalidate(businessJournalProvider);
@@ -733,10 +724,169 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
     category.dispose();
     description.dispose();
     if (created == true && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Écriture enregistrée.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            queuedItem?.status == BusinessJournalOutboxStatus.synced
+                ? 'Écriture synchronisée avec le serveur.'
+                : 'Écriture enregistrée sur cet appareil. Synchronisation en attente.',
+          ),
+        ),
+      );
     }
+  }
+}
+
+class _BusinessJournalOutboxCard extends ConsumerWidget {
+  final List<BusinessJournalOutboxItem> items;
+  final BusinessJournalSyncState state;
+
+  const _BusinessJournalOutboxCard({required this.items, required this.state});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(state.isOnline ? Icons.sync : Icons.cloud_off),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    state.isSyncing
+                        ? 'Synchronisation du journal…'
+                        : state.isOnline
+                        ? 'Écritures en attente de synchronisation'
+                        : 'Hors ligne — écritures conservées sur cet appareil',
+                  ),
+                ),
+                if (state.isOnline && !state.isSyncing && items.isNotEmpty)
+                  TextButton(
+                    onPressed: () => ref
+                        .read(businessJournalSyncProvider.notifier)
+                        .synchronize(),
+                    child: const Text('Synchroniser'),
+                  ),
+              ],
+            ),
+            if (state.error != null)
+              Text(
+                state.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ...items
+                .take(3)
+                .map(
+                  (item) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${item.entryType == 'income'
+                          ? 'Entrée'
+                          : item.entryType == 'expense'
+                          ? 'Sortie'
+                          : 'Transfert'} · ${item.amount} F CFA',
+                    ),
+                    subtitle: Text(_statusText(item)),
+                    trailing: item.status == BusinessJournalOutboxStatus.failed
+                        ? IconButton(
+                            tooltip: 'Réessayer',
+                            onPressed: () => ref
+                                .read(businessJournalSyncProvider.notifier)
+                                .retry(item.id),
+                            icon: const Icon(Icons.refresh),
+                          )
+                        : item.status == BusinessJournalOutboxStatus.conflict &&
+                              item.resolutionItemId == null
+                        ? IconButton(
+                            tooltip: 'Corriger le conflit',
+                            onPressed: () => _resolve(context, ref, item),
+                            icon: const Icon(Icons.edit),
+                          )
+                        : null,
+                  ),
+                ),
+            if (items.length > 3)
+              Text('Et ${items.length - 3} autre(s) écriture(s) en attente.'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _statusText(BusinessJournalOutboxItem item) {
+    return switch (item.status) {
+      BusinessJournalOutboxStatus.pending =>
+        'En attente · essais ${item.attempts}',
+      BusinessJournalOutboxStatus.syncing =>
+        'Envoi en cours · essais ${item.attempts}',
+      BusinessJournalOutboxStatus.failed =>
+        'Échec · ${item.lastError ?? 'réessai possible'}',
+      BusinessJournalOutboxStatus.conflict =>
+        'Conflit · ${item.lastError ?? 'correction requise'}',
+      BusinessJournalOutboxStatus.synced => 'Synchronisée',
+    };
+  }
+
+  Future<void> _resolve(
+    BuildContext context,
+    WidgetRef ref,
+    BusinessJournalOutboxItem item,
+  ) async {
+    final amountController = TextEditingController(
+      text: item.amount.toString(),
+    );
+    final descriptionController = TextEditingController(
+      text: item.description ?? '',
+    );
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Corriger l’écriture en conflit'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'L’écriture originale reste conservée. Une correction sera envoyée avec une nouvelle clé d’idempotence.',
+            ),
+            TextField(
+              controller: amountController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Montant (F CFA)'),
+            ),
+            TextField(
+              controller: descriptionController,
+              decoration: const InputDecoration(labelText: 'Description'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Mettre en file'),
+          ),
+        ],
+      ),
+    );
+    final amount = int.tryParse(amountController.text.trim());
+    final description = descriptionController.text;
+    amountController.dispose();
+    descriptionController.dispose();
+    if (accepted != true || amount == null || amount <= 0 || !context.mounted) {
+      return;
+    }
+    await ref
+        .read(businessJournalSyncProvider.notifier)
+        .resolveConflict(item.id, amount: amount, description: description);
   }
 }
 

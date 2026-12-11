@@ -1,6 +1,6 @@
-# Proposition — WO-13 : isolation des secrets de release
+# WO-13 — Isolation des secrets de release
 
-**État :** proposition pour revue uniquement. Aucun workflow n’a été modifié.
+**État :** implémentation poussée pour revue. Les workflows ci-dessous ont été modifiés ; les contrôles CI de la PR restent à obtenir.
 
 ## Constat vérifié sur `origin/main` (`b9b12fe`)
 
@@ -12,7 +12,7 @@
 - Les jobs d’analyse, debug et scan de `ci_cd.yml` ne référencent pas les secrets de release ; conserver leur exécution en PR.
 - Les secrets ont été chargés dans les runs #14 et #15. Recommander la rotation/révocation des secrets concernés et l’examen des journaux d’accès ; cette proposition ne réalise pas cette rotation.
 
-## Contrat proposé
+## Contrat implémenté
 
 1. **Checks PR sans secret.** Garder `analyze`, `backend_unit`, `build_debug` et `security_scan` sur PR. Définir des permissions minimales au niveau workflow/job (`contents: read`) et ne pas injecter de secrets dans ces jobs.
 2. **Aucun build signé sur PR.** Conditionner le job signé à `github.ref == 'refs/heads/main'` et à un événement explicitement autorisé (`push` ou `workflow_dispatch`). Supprimer le chemin spécial pour PR internes. Un PR interne et un PR fork doivent produire le même ensemble de jobs sans secret.
@@ -20,7 +20,7 @@
 4. **Staging manuel depuis main seulement.** Le job E2E qui reçoit les secrets staging exige `github.event_name == 'workflow_dispatch'`, l’opt-in staging et `github.ref == 'refs/heads/main'`. Garder l’approbation et les restrictions de branches de l’environnement `staging` comme défense supplémentaire. Le dispatch d’une branche non-main ne doit pas lancer de job secret.
 5. **Checks non signés préservés.** Ne pas déplacer les checks PR derrière le job de build signé ni les faire dépendre de secrets ou de l’environnement de déploiement.
 
-## Matrice de validation proposée
+## Matrice de comportement attendue
 
 | Événement/référence | Checks non signés | Build signé / secrets | Publication ou staging |
 | --- | --- | --- | --- |
@@ -35,10 +35,14 @@
 
 Les secrets ont été chargés dans les runs #14 et #15. Le propriétaire devrait faire tourner ou révoquer les secrets concernés, puis examiner les journaux d’accès pour la période des runs. Cette action opérationnelle est hors du présent changement et n’a pas été exécutée.
 
-## Points à trancher avant l’implémentation
+## Vérifications et points restant à trancher
 
-- Confirmer si le build signé doit être produit à chaque push `main` ou uniquement par dispatch manuel. Dans les deux cas, il ne reçoit que le code déjà intégré à `main`.
-- Vérifier la configuration réelle de l’environnement `staging` (approbateurs et restrictions de branches) et des environnements Play dans GitHub ; le dépôt ne permet pas d’en prouver l’état.
-- Confirmer la politique de `develop` : les checks non signés peuvent y rester, mais aucun secret ne doit y être exposé tant que la branche n’est pas une référence de confiance explicitement approuvée.
+- Les trois YAML ont été chargés avec PyYAML et analysés localement ; les conditions de jobs secrets ont été vérifiées statiquement.
+- `git diff --check` est propre. Les checks CI GitHub seront observés sur la PR avant toute fusion.
+- Les règles effectives des environnements `staging`/Play ne sont pas lisibles depuis le dépôt et restent à vérifier dans GitHub.
+- Les secrets des runs #14 et #15 doivent être renouvelés/révoqués par leur propriétaire et les journaux d’accès examinés ; cette action n’a pas été réalisée ici.
 
-**Décision demandée :** valider cette proposition et donner le GO avant toute modification de workflow.
+- La configuration actuelle autorise le build signé sur push `main` et sur dispatch `main`; confirmer que cette fréquence convient à la politique de livraison.
+- Confirmer la politique de `develop` : aucun secret n’y est exposé par les conditions ajoutées.
+
+**Suite :** attendre les checks de la PR et la revue avant toute intégration dans `main`.

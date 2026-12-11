@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:fin_trace/data/models/business_model.dart';
 import 'package:fin_trace/data/repositories/business_repository.dart';
 import 'package:fin_trace/presentation/providers/business_provider.dart';
@@ -79,11 +80,31 @@ class BusinessesScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.storefront_outlined),
-                    title: Text(selected.name),
-                    subtitle: Text(
-                      '${_roleLabel(selected.role)} · ${selected.currency}',
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.storefront_outlined),
+                          title: Text(selected.name),
+                          subtitle: Text(
+                            '${_roleLabel(selected.role)} · ${selected.currency}',
+                          ),
+                        ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () => context.push(
+                              '/businesses/${selected.id}/ledger',
+                              extra: selected,
+                            ),
+                            icon: const Icon(
+                              Icons.account_balance_wallet_outlined,
+                            ),
+                            label: const Text('Ouvrir le journal PME'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

@@ -1,0 +1,991 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fin_trace/data/models/business_model.dart';
+import 'package:fin_trace/data/repositories/business_ledger_repository.dart';
+import 'package:fin_trace/presentation/providers/business_ledger_provider.dart';
+
+class BusinessLedgerScreen extends ConsumerStatefulWidget {
+  final String businessId;
+  final String businessName;
+  final String? role;
+
+  const BusinessLedgerScreen({
+    super.key,
+    required this.businessId,
+    required this.businessName,
+    this.role,
+  });
+
+  @override
+  ConsumerState<BusinessLedgerScreen> createState() =>
+      _BusinessLedgerScreenState();
+}
+
+class _BusinessLedgerScreenState extends ConsumerState<BusinessLedgerScreen> {
+  late DateTimeRange _range;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _range = DateTimeRange(
+      start: DateTime(now.year, now.month),
+      end: DateTime(now.year, now.month, now.day, 23, 59, 59, 999),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final role = widget.role;
+    final canManage =
+        role == null || const ['owner', 'admin', 'manager'].contains(role);
+    final canPost =
+        role == null ||
+        const ['owner', 'admin', 'manager', 'member'].contains(role);
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.businessName, overflow: TextOverflow.ellipsis),
+          actions: [
+            IconButton(
+              tooltip: 'Choisir la période',
+              onPressed: _selectPeriod,
+              icon: const Icon(Icons.date_range),
+            ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(icon: Icon(Icons.account_balance_wallet), text: 'Caisses'),
+              Tab(icon: Icon(Icons.receipt_long), text: 'Journal'),
+              Tab(icon: Icon(Icons.fact_check_outlined), text: 'Synthèse'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _CashboxesTab(businessId: widget.businessId, canManage: canManage),
+            _JournalTab(
+              businessId: widget.businessId,
+              range: _range,
+              canPost: canPost,
+            ),
+            _ReconciliationTab(businessId: widget.businessId, range: _range),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectPeriod() async {
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      initialDateRange: _range,
+      helpText: 'Période du journal et de la synthèse',
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _range = DateTimeRange(
+        start: DateTime(
+          selected.start.year,
+          selected.start.month,
+          selected.start.day,
+        ),
+        end: DateTime(
+          selected.end.year,
+          selected.end.month,
+          selected.end.day,
+          23,
+          59,
+          59,
+          999,
+        ),
+      );
+    });
+  }
+}
+
+class _CashboxesTab extends ConsumerWidget {
+  final String businessId;
+  final bool canManage;
+  const _CashboxesTab({required this.businessId, required this.canManage});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cashboxes = ref.watch(businessCashboxesProvider(businessId));
+    return cashboxes.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _LedgerError(
+        error: error,
+        retry: () => ref.invalidate(businessCashboxesProvider(businessId)),
+      ),
+      data: (items) => Column(
+        children: [
+          if (canManage)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _showCreateCashbox(context, ref),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Ajouter une caisse'),
+                ),
+              ),
+            ),
+          Expanded(
+            child: items.isEmpty
+                ? const _EmptyLedger(
+                    message: 'Aucune caisse dans cette entreprise.',
+                  )
+                : RefreshIndicator(
+                    onRefresh: () async =>
+                        ref.invalidate(businessCashboxesProvider(businessId)),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final box = items[index];
+                        return Card(
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              child: Icon(_cashboxIcon(box.type)),
+                            ),
+                            title: Text(box.name),
+                            subtitle: Text(
+                              '${_cashboxTypeLabel(box)} · ${box.status == 'active' ? 'Active' : 'Archivée'}',
+                            ),
+                            isThreeLine: false,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_money(box.currentBalance)),
+                                if (canManage)
+                                  PopupMenuButton<String>(
+                                    onSelected: (value) async {
+                                      try {
+                                        await ref
+                                            .read(
+                                              businessLedgerRepositoryProvider,
+                                            )
+                                            .updateCashbox(
+                                              businessId,
+                                              box.id,
+                                              status: value,
+                                            );
+                                        ref.invalidate(
+                                          businessCashboxesProvider(businessId),
+                                        );
+                                      } catch (error) {
+                                        if (context.mounted) {
+                                          _showError(context, error);
+                                        }
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      if (box.status == 'active')
+                                        const PopupMenuItem(
+                                          value: 'archived',
+                                          child: Text('Archiver'),
+                                        )
+                                      else
+                                        const PopupMenuItem(
+                                          value: 'active',
+                                          child: Text('Réactiver'),
+                                        ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showCreateCashbox(BuildContext context, WidgetRef ref) async {
+    final name = TextEditingController();
+    final opening = TextEditingController(text: '0');
+    var type = BusinessCashboxType.cash;
+    var provider = 'orangeMoney';
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Nouvelle caisse'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  autofocus: true,
+                  maxLength: 80,
+                  decoration: const InputDecoration(
+                    labelText: 'Nom de la caisse',
+                  ),
+                ),
+                DropdownButtonFormField<BusinessCashboxType>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'Type'),
+                  items: BusinessCashboxType.values
+                      .map(
+                        (value) => DropdownMenuItem(
+                          value: value,
+                          child: Text(_typeLabel(value)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) => setDialogState(
+                    () => type = value ?? BusinessCashboxType.cash,
+                  ),
+                ),
+                if (type == BusinessCashboxType.mobileMoney)
+                  DropdownButtonFormField<String>(
+                    initialValue: provider,
+                    decoration: const InputDecoration(labelText: 'Opérateur'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'orangeMoney',
+                        child: Text('Orange Money'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'mtnMobileMoney',
+                        child: Text('MTN MoMo'),
+                      ),
+                      DropdownMenuItem(value: 'wave', child: Text('Wave')),
+                      DropdownMenuItem(
+                        value: 'moovMoney',
+                        child: Text('Moov Money'),
+                      ),
+                    ],
+                    onChanged: (value) =>
+                        setDialogState(() => provider = value ?? 'orangeMoney'),
+                  ),
+                TextField(
+                  controller: opening,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Solde initial (F CFA)',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final value = int.tryParse(opening.text.trim());
+                if (name.text.trim().length < 2 || value == null || value < 0) {
+                  _showError(context, 'Nom ou solde initial invalide.');
+                  return;
+                }
+                try {
+                  await ref
+                      .read(businessLedgerRepositoryProvider)
+                      .createCashbox(
+                        businessId,
+                        name: name.text,
+                        type: type,
+                        provider: type == BusinessCashboxType.mobileMoney
+                            ? provider
+                            : null,
+                        openingBalance: value,
+                      );
+                  ref.invalidate(businessCashboxesProvider(businessId));
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (error) {
+                  if (dialogContext.mounted) _showError(dialogContext, error);
+                }
+              },
+              child: const Text('Créer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    name.dispose();
+    opening.dispose();
+    if (created == true && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Caisse créée.')));
+    }
+  }
+}
+
+class _JournalTab extends ConsumerStatefulWidget {
+  final String businessId;
+  final DateTimeRange range;
+  final bool canPost;
+  const _JournalTab({
+    required this.businessId,
+    required this.range,
+    required this.canPost,
+  });
+
+  @override
+  ConsumerState<_JournalTab> createState() => _JournalTabState();
+}
+
+class _JournalTabState extends ConsumerState<_JournalTab> {
+  String? _cashboxId;
+  String? _entryType;
+  int _page = 1;
+  final _category = TextEditingController();
+  String _appliedCategory = '';
+
+  @override
+  void dispose() {
+    _category.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _JournalTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.range != widget.range) _page = 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final boxesAsync = ref.watch(businessCashboxesProvider(widget.businessId));
+    final filter = BusinessJournalFilter(
+      startDate: widget.range.start,
+      endDate: widget.range.end,
+      cashboxId: _cashboxId,
+      category: _appliedCategory.isEmpty ? null : _appliedCategory,
+      entryType: _entryType,
+      page: _page,
+    );
+    final journal = ref.watch(
+      (businessJournalProvider((widget.businessId, filter))),
+    );
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: boxesAsync.when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (error, _) => Text(
+                        BusinessLedgerRepository.readableError(error),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      data: (boxes) => DropdownButtonFormField<String?>(
+                        initialValue: _cashboxId,
+                        decoration: const InputDecoration(labelText: 'Caisse'),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Toutes les caisses'),
+                          ),
+                          ...boxes.map(
+                            (box) => DropdownMenuItem<String?>(
+                              value: box.id,
+                              child: Text(
+                                box.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) => setState(() {
+                          _cashboxId = value;
+                          _page = 1;
+                        }),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<String?>(
+                      initialValue: _entryType,
+                      decoration: const InputDecoration(labelText: 'Sens'),
+                      items: const [
+                        DropdownMenuItem(value: null, child: Text('Tout')),
+                        DropdownMenuItem(
+                          value: 'income',
+                          child: Text('Entrées'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'expense',
+                          child: Text('Sorties'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'transfer',
+                          child: Text('Transferts'),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() {
+                        _entryType = value;
+                        _page = 1;
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _category,
+                      decoration: const InputDecoration(
+                        labelText: 'Catégorie',
+                        hintText: 'Ex. ventes, stock',
+                      ),
+                      onSubmitted: (value) => setState(() {
+                        _appliedCategory = value.trim();
+                        _page = 1;
+                      }),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Appliquer la catégorie',
+                    onPressed: () => setState(() {
+                      _appliedCategory = _category.text.trim();
+                      _page = 1;
+                    }),
+                    icon: const Icon(Icons.search),
+                  ),
+                  if (widget.canPost)
+                    IconButton.filledTonal(
+                      tooltip: 'Ajouter une écriture',
+                      onPressed: () => boxesAsync.whenData(
+                        (boxes) => _showCreateEntry(context, boxes),
+                      ),
+                      icon: const Icon(Icons.add),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        journal.when(
+          loading: () =>
+              const Expanded(child: Center(child: CircularProgressIndicator())),
+          error: (error, _) => Expanded(
+            child: _LedgerError(
+              error: error,
+              retry: () => ref.invalidate(
+                businessJournalProvider((widget.businessId, filter)),
+              ),
+            ),
+          ),
+          data: (page) => Expanded(
+            child: Column(
+              children: [
+                _TotalsHeader(totals: page.totals),
+                Expanded(
+                  child: page.entries.isEmpty
+                      ? const _EmptyLedger(
+                          message: 'Aucune écriture sur cette période.',
+                        )
+                      : RefreshIndicator(
+                          onRefresh: () async => ref.invalidate(
+                            businessJournalProvider((
+                              widget.businessId,
+                              filter,
+                            )),
+                          ),
+                          child: ListView.builder(
+                            itemCount: page.entries.length,
+                            itemBuilder: (context, index) => _EntryTile(
+                              entry: page.entries[index],
+                              boxes: boxesAsync.valueOrNull ?? const [],
+                            ),
+                          ),
+                        ),
+                ),
+                if (page.totalPages > 1)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          tooltip: 'Page précédente',
+                          onPressed: _page > 1
+                              ? () => setState(() => _page--)
+                              : null,
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        Text('Page ${page.page} sur ${page.totalPages}'),
+                        IconButton(
+                          tooltip: 'Page suivante',
+                          onPressed: _page < page.totalPages
+                              ? () => setState(() => _page++)
+                              : null,
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showCreateEntry(
+    BuildContext context,
+    List<BusinessCashboxModel> boxes,
+  ) async {
+    final active = boxes.where((box) => box.status == 'active').toList();
+    if (active.isEmpty) {
+      _showError(
+        context,
+        'Créez une caisse active avant d’ajouter une écriture.',
+      );
+      return;
+    }
+    final amount = TextEditingController();
+    final category = TextEditingController();
+    final description = TextEditingController();
+    var type = 'income';
+    String? sourceId = active.first.id;
+    String? targetId = active.length > 1 ? active[1].id : null;
+    var date = DateTime.now();
+    String? pendingFingerprint;
+    String? pendingIdempotencyKey;
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Nouvelle écriture'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'Type'),
+                  items: const [
+                    DropdownMenuItem(value: 'income', child: Text('Entrée')),
+                    DropdownMenuItem(value: 'expense', child: Text('Sortie')),
+                    DropdownMenuItem(
+                      value: 'transfer',
+                      child: Text('Transfert interne'),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => type = value ?? 'income'),
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: sourceId,
+                  decoration: const InputDecoration(labelText: 'Caisse source'),
+                  items: active
+                      .map(
+                        (box) => DropdownMenuItem(
+                          value: box.id,
+                          child: Text(box.name),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) => setDialogState(() => sourceId = value),
+                ),
+                if (type == 'transfer')
+                  DropdownButtonFormField<String?>(
+                    initialValue: targetId,
+                    decoration: const InputDecoration(
+                      labelText: 'Caisse destinataire',
+                    ),
+                    items: active
+                        .where((box) => box.id != sourceId)
+                        .map(
+                          (box) => DropdownMenuItem<String?>(
+                            value: box.id,
+                            child: Text(box.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setDialogState(() => targetId = value),
+                  ),
+                TextField(
+                  controller: amount,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Montant entier (F CFA)',
+                  ),
+                ),
+                if (type != 'transfer')
+                  TextField(
+                    controller: category,
+                    decoration: const InputDecoration(labelText: 'Catégorie'),
+                  ),
+                TextField(
+                  controller: description,
+                  maxLength: 300,
+                  decoration: const InputDecoration(
+                    labelText: 'Description (facultative)',
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final selected = await showDatePicker(
+                      context: context,
+                      initialDate: date,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime.now(),
+                    );
+                    if (selected != null) setDialogState(() => date = selected);
+                  },
+                  icon: const Icon(Icons.event),
+                  label: Text(
+                    'Date : ${MaterialLocalizations.of(context).formatMediumDate(date)}',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final parsedAmount = int.tryParse(amount.text.trim());
+                if (parsedAmount == null ||
+                    parsedAmount <= 0 ||
+                    sourceId == null ||
+                    (type == 'transfer' &&
+                        (targetId == null || targetId == sourceId)) ||
+                    (type != 'transfer' && category.text.trim().length < 2)) {
+                  _showError(
+                    dialogContext,
+                    'Vérifiez le type, les caisses, le montant et la catégorie.',
+                  );
+                  return;
+                }
+                try {
+                  final requestFingerprint = jsonEncode({
+                    'entryType': type,
+                    'cashboxId': sourceId,
+                    'targetCashboxId': type == 'transfer' ? targetId : null,
+                    'amount': parsedAmount,
+                    'category': type == 'transfer'
+                        ? null
+                        : category.text.trim(),
+                    'description': description.text.trim(),
+                    'date': date.toUtc().toIso8601String(),
+                  });
+                  if (requestFingerprint != pendingFingerprint) {
+                    pendingFingerprint = requestFingerprint;
+                    pendingIdempotencyKey = ref
+                        .read(businessLedgerRepositoryProvider)
+                        .newIdempotencyKey();
+                  }
+                  await ref
+                      .read(businessLedgerRepositoryProvider)
+                      .createJournalEntry(
+                        widget.businessId,
+                        entryType: type,
+                        cashboxId: sourceId!,
+                        targetCashboxId: type == 'transfer' ? targetId : null,
+                        amount: parsedAmount,
+                        category: type == 'transfer' ? null : category.text,
+                        description: description.text,
+                        date: date,
+                        idempotencyKey: pendingIdempotencyKey,
+                      );
+                  ref.invalidate(businessCashboxesProvider(widget.businessId));
+                  ref.invalidate(businessJournalProvider);
+                  ref.invalidate(businessCashboxSummaryProvider);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (error) {
+                  if (dialogContext.mounted) _showError(dialogContext, error);
+                }
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    amount.dispose();
+    category.dispose();
+    description.dispose();
+    if (created == true && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Écriture enregistrée.')));
+    }
+  }
+}
+
+class _ReconciliationTab extends ConsumerWidget {
+  final String businessId;
+  final DateTimeRange range;
+  const _ReconciliationTab({required this.businessId, required this.range});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final boxesAsync = ref.watch(businessCashboxesProvider(businessId));
+    return boxesAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _LedgerError(
+        error: error,
+        retry: () => ref.invalidate(businessCashboxesProvider(businessId)),
+      ),
+      data: (boxes) => boxes.isEmpty
+          ? const _EmptyLedger(message: 'Aucune caisse à rapprocher.')
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: boxes.length,
+              itemBuilder: (context, index) {
+                final box = boxes[index];
+                final summary = ref.watch(
+                  businessCashboxSummaryProvider((
+                    businessId,
+                    box.id,
+                    range.start,
+                    range.end,
+                  )),
+                );
+                return summary.when(
+                  loading: () => const Card(
+                    child: ListTile(
+                      title: Text('Calcul du rapprochement…'),
+                      trailing: CircularProgressIndicator(),
+                    ),
+                  ),
+                  error: (error, _) => Card(
+                    child: ListTile(
+                      title: Text(box.name),
+                      subtitle: Text(
+                        BusinessLedgerRepository.readableError(error),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ),
+                  data: (value) => Card(
+                    child: ListTile(
+                      leading: Icon(
+                        value.balanced ? Icons.check_circle : Icons.warning,
+                        color: value.balanced ? Colors.green : Colors.orange,
+                      ),
+                      title: Text(box.name),
+                      subtitle: Text(
+                        'Entrées ${_money(value.period.grossIncome)} · Sorties ${_money(value.period.grossExpense)}\n'
+                        'Transferts reçus ${_money(value.period.transfersIn)} · émis ${_money(value.period.transfersOut)}',
+                      ),
+                      isThreeLine: true,
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(_money(value.recordedCurrentBalance)),
+                          Text(
+                            value.balanced
+                                ? 'Rapproché'
+                                : 'Écart ${_money(value.difference)}',
+                            style: TextStyle(
+                              color: value.balanced ? Colors.green : Colors.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class _TotalsHeader extends StatelessWidget {
+  final BusinessJournalTotals totals;
+  const _TotalsHeader({required this.totals});
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 18,
+        runSpacing: 8,
+        children: [
+          Text(
+            'Entrées ${_money(totals.grossIncome)}',
+            style: const TextStyle(color: Colors.green),
+          ),
+          Text(
+            'Sorties ${_money(totals.grossExpense)}',
+            style: const TextStyle(color: Colors.red),
+          ),
+          Text('Transferts internes : ${totals.transferCount}'),
+        ],
+      ),
+    ),
+  );
+}
+
+class _EntryTile extends StatelessWidget {
+  final BusinessJournalEntryModel entry;
+  final List<BusinessCashboxModel> boxes;
+  const _EntryTile({required this.entry, required this.boxes});
+
+  @override
+  Widget build(BuildContext context) {
+    final source = _boxName(boxes, entry.cashboxId);
+    final target = entry.targetCashboxId == null
+        ? null
+        : _boxName(boxes, entry.targetCashboxId!);
+    final isTransfer = entry.entryType == 'transfer';
+    final color = entry.entryType == 'income'
+        ? Colors.green
+        : entry.entryType == 'expense'
+        ? Colors.red
+        : Colors.blue;
+    final label = isTransfer
+        ? 'Transfert interne'
+        : entry.entryType == 'income'
+        ? 'Entrée'
+        : 'Sortie';
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: color.withValues(alpha: 0.12),
+        child: Icon(
+          isTransfer
+              ? Icons.swap_horiz
+              : entry.entryType == 'income'
+              ? Icons.south_west
+              : Icons.north_east,
+          color: color,
+        ),
+      ),
+      title: Text(
+        entry.description.isEmpty ? entry.category : entry.description,
+      ),
+      subtitle: Text(
+        '$label · ${entry.category} · ${_shortDate(entry.date)}\n'
+        '$source${target == null ? '' : ' → $target'}',
+      ),
+      isThreeLine: true,
+      trailing: Text(
+        '${entry.entryType == 'income'
+            ? '+'
+            : entry.entryType == 'expense'
+            ? '−'
+            : ''}${_money(entry.amount)}',
+        style: TextStyle(color: color, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+class _LedgerError extends StatelessWidget {
+  final Object error;
+  final VoidCallback retry;
+  const _LedgerError({required this.error, required this.retry});
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.error_outline,
+            color: Theme.of(context).colorScheme.error,
+            size: 36,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            BusinessLedgerRepository.readableError(error),
+            textAlign: TextAlign.center,
+          ),
+          TextButton.icon(
+            onPressed: retry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Réessayer'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _EmptyLedger extends StatelessWidget {
+  final String message;
+  const _EmptyLedger({required this.message});
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.inbox_outlined, size: 42),
+          const SizedBox(height: 8),
+          Text(message),
+        ],
+      ),
+    ),
+  );
+}
+
+String _money(int amount) =>
+    '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} F CFA';
+String _shortDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+String _boxName(List<BusinessCashboxModel> boxes, String id) =>
+    boxes.where((box) => box.id == id).map((box) => box.name).firstOrNull ?? id;
+String _typeLabel(BusinessCashboxType type) => switch (type) {
+  BusinessCashboxType.cash => 'Espèces',
+  BusinessCashboxType.bank => 'Banque',
+  BusinessCashboxType.mobileMoney => 'Mobile Money',
+};
+String _cashboxTypeLabel(BusinessCashboxModel box) {
+  if (box.type != BusinessCashboxType.mobileMoney) return _typeLabel(box.type);
+  return switch (box.provider) {
+    'orangeMoney' => 'Orange Money',
+    'mtnMobileMoney' => 'MTN MoMo',
+    'wave' => 'Wave',
+    'moovMoney' => 'Moov Money',
+    _ => 'Mobile Money',
+  };
+}
+
+IconData _cashboxIcon(BusinessCashboxType type) => switch (type) {
+  BusinessCashboxType.cash => Icons.payments_outlined,
+  BusinessCashboxType.bank => Icons.account_balance_outlined,
+  BusinessCashboxType.mobileMoney => Icons.phone_android,
+};
+
+void _showError(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(BusinessLedgerRepository.readableError(error))),
+  );
+}

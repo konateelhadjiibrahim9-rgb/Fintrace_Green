@@ -52,7 +52,11 @@ jobs:
   staging-e2e:
     name: Protected staging Docker and E2E
     needs: [flutter-validation, backend-unit]
-    if: inputs.run_staging_e2e == true
+    # The selected dispatch ref must be trusted main before staging secrets load.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.run_staging_e2e == true
     runs-on: ubuntu-24.04
     environment: staging
     timeout-minutes: 30

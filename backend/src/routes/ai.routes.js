@@ -27,10 +27,20 @@ const upload = multer({
  */
 
 // Analyse ESG
-router.post('/esg', authenticateUser, aiController.analyzeESG);
+router.post(
+  '/esg',
+  authenticateUser,
+  aiController.validateESGAnalysis(),
+  aiController.analyzeESG
+);
 
 // Analyse budgétaire
-router.post('/budget', authenticateUser, aiController.analyzeBudget);
+router.post(
+  '/budget',
+  authenticateUser,
+  aiController.validateBudgetAnalysis(),
+  aiController.analyzeBudget
+);
 
 // Analyse de reçu/facture
 router.post(

@@ -5,6 +5,8 @@ import '../../../data/models/esg_score_model.dart';
 import '../../providers/firebase_auth_provider.dart';
 import '../../providers/esg_provider.dart';
 import '../../widgets/common/loading_widget.dart';
+import '../../widgets/premium_aware_widget.dart';
+import '../../providers/subscription_provider.dart';
 
 /// Écran de rapport ESG détaillé avec export
 class ESGReportScreen extends ConsumerWidget {
@@ -12,6 +14,12 @@ class ESGReportScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isPremiumUserProvider)) {
+      return const PremiumOnlyFeature(
+        featureName: 'Rapports ESG',
+        child: SizedBox.shrink(),
+      );
+    }
     final authState = ref.watch(firebaseAuthProvider);
     final user = authState.value;
     final esgState = ref.watch(esgProvider);

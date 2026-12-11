@@ -119,6 +119,13 @@ class AIController {
     return [
       body('transactions').isArray().withMessage('Transactions doit être un tableau'),
       body('budget').isObject().withMessage('Budget doit être un objet'),
+      body('budget.period').isObject().withMessage('La période du budget est obligatoire'),
+      body('budget.period.year')
+        .isInt({ min: 2000, max: 2100 })
+        .withMessage('L’année du budget doit être comprise entre 2000 et 2100'),
+      body('budget.period.month')
+        .isInt({ min: 1, max: 12 })
+        .withMessage('Le mois du budget doit être compris entre 1 et 12'),
     ];
   }
 }

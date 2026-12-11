@@ -4,6 +4,8 @@ import '../../../data/models/esg_score_model.dart';
 import '../../providers/firebase_auth_provider.dart';
 import '../../providers/esg_provider.dart';
 import '../../widgets/common/loading_widget.dart';
+import '../../widgets/premium_aware_widget.dart';
+import '../../providers/subscription_provider.dart';
 
 /// Dashboard principal ESG avec visualisations complètes
 class CarbonDashboardScreen extends ConsumerStatefulWidget {
@@ -48,6 +50,12 @@ class _CarbonDashboardScreenState extends ConsumerState<CarbonDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(isPremiumUserProvider)) {
+      return const PremiumOnlyFeature(
+        featureName: 'Empreinte carbone et ESG',
+        child: SizedBox.shrink(),
+      );
+    }
     final authState = ref.watch(firebaseAuthProvider);
     final user = authState.value;
     final esgState = ref.watch(esgProvider);

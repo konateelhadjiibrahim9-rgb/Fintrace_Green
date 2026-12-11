@@ -31,8 +31,16 @@ final unifiedTotalBalanceProvider = FutureProvider.family<double, String>((
 /// Service unifié pour la gestion des transactions de tous types de comptes
 class UnifiedTransactionService {
   final Ref ref;
+  final Future<List<TransactionModel>> Function(String userId)?
+  classicTransactionsLoader;
+  final Future<List<MobileMoneyTransaction>> Function(String userId)?
+  mobileMoneyTransactionsLoader;
 
-  UnifiedTransactionService(this.ref);
+  UnifiedTransactionService(
+    this.ref, {
+    this.classicTransactionsLoader,
+    this.mobileMoneyTransactionsLoader,
+  });
 
   /// Récupère toutes les transactions pour un utilisateur (classiques + Mobile Money)
   Future<List<UnifiedTransaction>> getAllTransactions(String userId) async {
@@ -148,6 +156,7 @@ class UnifiedTransactionService {
 
   // Méthodes privées pour les comptes classiques
   Future<List<TransactionModel>> _getClassicTransactions(String userId) async {
+    if (classicTransactionsLoader case final loader?) return loader(userId);
     final repository = ref.read(firebaseTransactionRepositoryProvider);
     return await repository.getAllTransactions(userId: userId);
   }
@@ -209,17 +218,13 @@ class UnifiedTransactionService {
   Future<List<MobileMoneyTransaction>> _getMobileMoneyTransactions(
     String userId,
   ) async {
-    try {
-      final repository = ref.read(mobileMoneyTransactionRepositoryProvider);
-      final transactions = await repository.getTransactions(userId: userId);
-      AppLogger.info(
-        '📱 Récupéré ${transactions.length} transactions Mobile Money pour $userId',
-      );
-      return transactions;
-    } catch (e, st) {
-      AppLogger.error('❌ Erreur récupération transactions Mobile Money', e, st);
-      return [];
-    }
+    if (mobileMoneyTransactionsLoader case final loader?) return loader(userId);
+    final repository = ref.read(mobileMoneyTransactionRepositoryProvider);
+    final transactions = await repository.getTransactions(userId: userId);
+    AppLogger.info(
+      '📱 Récupéré ${transactions.length} transactions Mobile Money pour $userId',
+    );
+    return transactions;
   }
 
   Future<List<MobileMoneyTransaction>> _getMobileMoneyAccountTransactions(

@@ -4,6 +4,62 @@ const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const quotaService = require('./quota.service');
 
+const ACCOUNT_SORT_FIELDS = new Set([
+  'accountType',
+  'createdAt',
+  'currency',
+  'isDefault',
+  'type',
+  'updatedAt',
+]);
+const ACCOUNT_DATE_SORT_FIELDS = new Set(['createdAt', 'updatedAt']);
+
+function invalidPagination(parameterName) {
+  return new AppError(
+    `${parameterName} doit être un entier sûr supérieur ou égal à 1`,
+    400,
+    'INVALID_PAGINATION',
+  );
+}
+
+function parsePaginationValue(value, defaultValue, parameterName) {
+  if (value === undefined) return defaultValue;
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    throw invalidPagination(parameterName);
+  }
+
+  const normalized = typeof value === 'string' ? value.trim() : value;
+  const parsed = typeof normalized === 'number'
+    ? normalized
+    : (/^\d+$/.test(normalized) ? Number(normalized) : NaN);
+
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw invalidPagination(parameterName);
+  }
+  return parsed;
+}
+
+function normalizeAccountListOptions({ page, limit, sortBy, order }) {
+  const safePage = parsePaginationValue(page, 1, 'page');
+  const safeLimit = Math.min(100, parsePaginationValue(limit, 20, 'limit'));
+  const safeSortBy = sortBy === undefined ? 'createdAt' : sortBy;
+  const safeOrder = order === undefined ? 'desc' : order;
+
+  if (typeof safeSortBy !== 'string' || !ACCOUNT_SORT_FIELDS.has(safeSortBy)) {
+    throw new AppError('Champ de tri non autorisé pour les comptes', 400, 'INVALID_SORT_FIELD');
+  }
+  if (typeof safeOrder !== 'string' || !['asc', 'desc'].includes(safeOrder.trim().toLowerCase())) {
+    throw new AppError('order doit valoir asc ou desc', 400, 'INVALID_SORT_ORDER');
+  }
+
+  return {
+    page: safePage,
+    limit: safeLimit,
+    sortBy: safeSortBy,
+    order: safeOrder.trim().toLowerCase(),
+  };
+}
+
 function toDate(val) {
   if (!val) return null;
   if (val instanceof Date) return val;
@@ -55,9 +111,8 @@ function incrementTransactionQuota(transaction, context, now) {
 
 class AccountService {
   async getAllAccounts({ page = 1, limit = 20, userId, type, sortBy = 'createdAt', order = 'desc' }) {
+    ({ page, limit, sortBy, order } = normalizeAccountListOptions({ page, limit, sortBy, order }));
     const db = getDb();
-    page = Math.max(1, parseInt(page, 10) || 1);
-    limit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
 
     let query = db.collection('users');
     let allAccounts = [];
@@ -150,8 +205,8 @@ class AccountService {
     // Tri
     const dir = String(order).toLowerCase() === 'asc' ? 1 : -1;
     allAccounts.sort((a, b) => {
-      const av = sortBy === 'createdAt' || sortBy === 'updatedAt' ? toDate(a[sortBy]) : a[sortBy];
-      const bv = sortBy === 'createdAt' || sortBy === 'updatedAt' ? toDate(b[sortBy]) : b[sortBy];
+      const av = ACCOUNT_DATE_SORT_FIELDS.has(sortBy) ? toDate(a[sortBy]) : a[sortBy];
+      const bv = ACCOUNT_DATE_SORT_FIELDS.has(sortBy) ? toDate(b[sortBy]) : b[sortBy];
       if (av == null && bv == null) return 0;
       if (av == null) return 1;
       if (bv == null) return -1;
@@ -161,7 +216,7 @@ class AccountService {
     });
 
     const total = allAccounts.length;
-    const offset = (page - 1) * limit;
+    const offset = page > total ? total : (page - 1) * limit;
     const paginated = allAccounts.slice(offset, offset + limit);
 
     return {

@@ -19,6 +19,9 @@ router.delete('/me/:accountId', authMiddleware, accountsController.deleteCurrent
  * @route   GET /api/accounts
  * @desc    Récupère tous les comptes (avec pagination)
  * @access  Admin
+ * @query   sortBy: accountType, createdAt, currency, isDefault, type ou updatedAt (défaut createdAt)
+ * @query   order: asc|desc (défaut desc); page >= 1 (défaut 1); limit >= 1 (défaut 20, plafond 100)
+ * @query   Paramètre invalide: HTTP 400
  */
 router.get('/', authMiddleware, requireAdmin, async (req, res, next) => {
   try {
@@ -34,6 +37,7 @@ router.get('/', authMiddleware, requireAdmin, async (req, res, next) => {
  * @route   GET /api/accounts/user/:userId
  * @desc    Récupère les comptes d'un utilisateur spécifique
  * @access  Admin
+ * @query   Mêmes paramètres de tri et pagination que GET /api/accounts.
  */
 router.get('/user/:userId', authMiddleware, requireAdmin, async (req, res, next) => {
   try {

@@ -662,8 +662,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
           Text(
             'Créez votre premier compte pour\ncommencer à gérer vos finances',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: Colors.grey[600]),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
           ),
           const SizedBox(height: 32),
           ElevatedButton.icon(

@@ -4,6 +4,7 @@ enum BusinessJournalOutboxStatus { pending, syncing, synced, failed, conflict }
 
 class BusinessJournalOutboxItem {
   final String id;
+  final String ownerUid;
   final String businessId;
   final String idempotencyKey;
   final String entryType;
@@ -21,6 +22,7 @@ class BusinessJournalOutboxItem {
 
   const BusinessJournalOutboxItem({
     required this.id,
+    required this.ownerUid,
     required this.businessId,
     required this.idempotencyKey,
     required this.entryType,
@@ -49,6 +51,7 @@ class BusinessJournalOutboxItem {
   };
 
   BusinessJournalOutboxItem copyWith({
+    String? ownerUid,
     BusinessJournalOutboxStatus? status,
     int? attempts,
     String? lastError,
@@ -70,10 +73,12 @@ class BusinessJournalOutboxItem {
     attempts: attempts ?? this.attempts,
     lastError: clearLastError ? null : lastError ?? this.lastError,
     resolutionItemId: resolutionItemId ?? this.resolutionItemId,
+    ownerUid: ownerUid ?? this.ownerUid,
   );
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    'ownerUid': ownerUid,
     'businessId': businessId,
     'idempotencyKey': idempotencyKey,
     ...payload,
@@ -94,6 +99,7 @@ class BusinessJournalOutboxItem {
     );
     return BusinessJournalOutboxItem(
       id: json['id'] as String,
+      ownerUid: json['ownerUid'] as String? ?? '',
       businessId: json['businessId'] as String,
       idempotencyKey: json['idempotencyKey'] as String,
       entryType: json['entryType'] as String,

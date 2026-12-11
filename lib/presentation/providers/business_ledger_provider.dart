@@ -4,7 +4,11 @@ import 'package:fin_trace/data/models/business_journal_outbox_item.dart';
 import 'package:fin_trace/data/services/business_journal_outbox_service.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 
 final businessLedgerRepositoryProvider = Provider(
   (ref) => BusinessLedgerRepository(),
@@ -46,21 +50,40 @@ class BusinessJournalSyncNotifier
   final BusinessJournalOutboxService _outbox;
   final BusinessLedgerRepository _repository;
   final Connectivity _connectivity;
+  final String? _ownerUid;
+  bool _disposed = false;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  StreamSubscription<User?>? _authSubscription;
   late final Future<void> _ready;
 
   BusinessJournalSyncNotifier(
     this._outbox,
     this._repository, {
+    String? ownerUid,
     Connectivity? connectivity,
-  }) : _connectivity = connectivity ?? Connectivity(),
+  }) : _ownerUid = ownerUid,
+       _connectivity = connectivity ?? Connectivity(),
        super(const BusinessJournalSyncState()) {
-    _ready = _initialize();
+    if (ownerUid != null) {
+      _authSubscription = FirebaseAuth.instance.authStateChanges().listen((
+        user,
+      ) {
+        if (user?.uid != ownerUid && !_disposed) {
+          state = state.copyWith(
+            items: const [],
+            isInitialized: false,
+            isSyncing: false,
+          );
+        }
+      });
+    }
+    _ready = ownerUid == null ? Future<void>.value() : _initialize();
   }
 
   Future<void> _initialize() async {
     try {
-      await _outbox.initialize();
+      await _outbox.initialize(ownerUid: _ownerUid!);
+      if (!_sessionIsActive()) return;
       final current = await _connectivity.checkConnectivity();
       _publish(isOnline: _isConnected(current), initialized: true);
       _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
@@ -69,11 +92,13 @@ class BusinessJournalSyncNotifier
           _publish(isOnline: online);
           if (online) synchronize();
         },
-        onError: (Object error) =>
-            state = state.copyWith(error: error.toString()),
+        onError: (Object error) {
+          if (!_disposed) state = state.copyWith(error: error.toString());
+        },
       );
       if (state.isOnline) await synchronize();
     } catch (error) {
+      if (_disposed) return;
       state = state.copyWith(
         isInitialized: true,
         error: 'Impossible d’initialiser la file du journal : $error',
@@ -92,6 +117,7 @@ class BusinessJournalSyncNotifier
     required DateTime date,
   }) async {
     await _ready;
+    _requireActiveSession();
     final item = await _outbox.enqueue(
       businessId: businessId,
       entryType: entryType,
@@ -102,6 +128,7 @@ class BusinessJournalSyncNotifier
       description: description,
       date: date,
     );
+    _requireActiveSession();
     _publish();
     if (state.isOnline) await synchronize();
     return _outbox.items.firstWhere((value) => value.id == item.id);
@@ -109,11 +136,13 @@ class BusinessJournalSyncNotifier
 
   Future<void> synchronize() async {
     if (!state.isOnline || state.isSyncing || !state.isInitialized) return;
+    if (!_sessionIsActive()) return;
     state = state.copyWith(isSyncing: true, clearError: true);
     try {
-      await _outbox.synchronize((item) async {
-        await _repository.sendOutboxItem(item);
-      });
+      await _outbox.synchronize(
+        (item) => _repository.sendOutboxItem(item, expectedUid: _ownerUid!),
+        sessionIsActive: _sessionIsActive,
+      );
       _publish(isSyncing: false);
     } catch (error) {
       _publish(isSyncing: false, error: error.toString());
@@ -122,6 +151,7 @@ class BusinessJournalSyncNotifier
 
   Future<void> retry(String itemId) async {
     await _ready;
+    _requireActiveSession();
     await _outbox.retry(itemId);
     _publish();
     await synchronize();
@@ -133,6 +163,7 @@ class BusinessJournalSyncNotifier
     String? description,
   }) async {
     await _ready;
+    _requireActiveSession();
     await _outbox.resolveConflict(
       itemId,
       amount: amount,
@@ -148,6 +179,11 @@ class BusinessJournalSyncNotifier
     bool initialized = false,
     String? error,
   }) {
+    if (_disposed) return;
+    if (!_sessionIsActive()) {
+      state = state.copyWith(items: const [], isSyncing: false);
+      return;
+    }
     state = state.copyWith(
       items: _outbox.items,
       isOnline: isOnline,
@@ -161,9 +197,23 @@ class BusinessJournalSyncNotifier
   bool _isConnected(List<ConnectivityResult> results) =>
       results.any((result) => result != ConnectivityResult.none);
 
+  bool _sessionIsActive() =>
+      !_disposed &&
+      _ownerUid != null &&
+      FirebaseAuth.instance.currentUser?.uid == _ownerUid;
+
+  void _requireActiveSession() {
+    if (!_sessionIsActive()) {
+      throw StateError('La session a changé; le journal local est verrouillé.');
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _connectivitySubscription?.cancel();
+    _authSubscription?.cancel();
+    _outbox.close();
     super.dispose();
   }
 }
@@ -173,11 +223,12 @@ final businessJournalSyncProvider =
       BusinessJournalSyncNotifier,
       BusinessJournalSyncState
     >((ref) {
+      final uid = ref.watch(authStateProvider).valueOrNull?.uid;
       final notifier = BusinessJournalSyncNotifier(
         BusinessJournalOutboxService(),
         ref.watch(businessLedgerRepositoryProvider),
+        ownerUid: uid,
       );
-      ref.onDispose(notifier.dispose);
       return notifier;
     });
 

@@ -5,6 +5,29 @@ import '../services/firebase_service.dart';
 import '../services/api_client.dart';
 import '../../core/utils/app_logger.dart';
 
+String transactionBackendErrorMessageFromResponse(Object? responseData) {
+  if (responseData is Map) {
+    final backendError = responseData['error'];
+    final backendMessage = backendError is Map ? backendError['message'] : null;
+    if (backendMessage is String && backendMessage.trim().isNotEmpty) {
+      return backendMessage.trim();
+    }
+
+    final directMessage = responseData['message'];
+    if (directMessage is String && directMessage.trim().isNotEmpty) {
+      return directMessage.trim();
+    }
+
+    final data = responseData['data'];
+    final dataMessage = data is Map ? data['message'] : null;
+    if (dataMessage is String && dataMessage.trim().isNotEmpty) {
+      return dataMessage.trim();
+    }
+  }
+
+  return 'Erreur transaction backend';
+}
+
 class FirebaseTransactionRepository {
   final FirebaseService _firebaseService = FirebaseService();
   final ApiClient _apiClient = ApiClient();
@@ -51,10 +74,7 @@ class FirebaseTransactionRepository {
       return TransactionModel.fromJson(_responseData(response));
     } on DioException catch (error) {
       throw StateError(
-        error.response?.data is Map
-            ? (error.response?.data['message']?.toString() ??
-                  'Erreur transaction backend')
-            : 'Erreur transaction backend',
+        transactionBackendErrorMessageFromResponse(error.response?.data),
       );
     }
   }

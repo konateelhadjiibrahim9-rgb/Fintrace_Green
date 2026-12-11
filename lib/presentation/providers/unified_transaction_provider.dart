@@ -473,6 +473,7 @@ class UnifiedTransactionService {
           },
           onError: (e, st) {
             AppLogger.error('❌ Erreur stream bancaire', e, st);
+            if (!controller.isClosed) controller.addError(e, st);
           },
         );
 
@@ -490,6 +491,7 @@ class UnifiedTransactionService {
           },
           onError: (e, st) {
             AppLogger.error('❌ Erreur stream Mobile Money', e, st);
+            if (!controller.isClosed) controller.addError(e, st);
           },
         );
 

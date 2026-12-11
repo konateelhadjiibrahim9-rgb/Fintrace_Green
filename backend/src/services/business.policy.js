@@ -2,6 +2,13 @@ const { AppError } = require('../middleware/errorHandler');
 
 const BUSINESS_ROLES = Object.freeze(['owner', 'admin', 'manager', 'member', 'viewer']);
 const MEMBER_ROLES = Object.freeze(['admin', 'manager', 'member', 'viewer']);
+const BUSINESS_ROLE_PERMISSIONS = Object.freeze({
+  owner: ['read', 'cashbox:manage', 'journal:write'],
+  admin: ['read', 'cashbox:manage', 'journal:write'],
+  manager: ['read', 'cashbox:manage', 'journal:write'],
+  member: ['read', 'journal:write'],
+  viewer: ['read'],
+});
 const BUSINESS_NAME_MAX_LENGTH = 120;
 const LEGAL_NAME_MAX_LENGTH = 160;
 
@@ -60,12 +67,21 @@ function assertCanUseBusiness(member) {
   assertBusinessRole(member.role);
 }
 
+function assertBusinessPermission(member, permission) {
+  assertCanUseBusiness(member);
+  if (!BUSINESS_ROLE_PERMISSIONS[member.role].includes(permission)) {
+    throw new AppError('Votre rôle ne permet pas cette opération.', 403, 'BUSINESS_PERMISSION_DENIED');
+  }
+}
+
 module.exports = {
   BUSINESS_ROLES,
   MEMBER_ROLES,
+  BUSINESS_ROLE_PERMISSIONS,
   validateBusinessInput,
   validateMemberInput,
   assertBusinessRole,
   assertCanManageMembers,
   assertCanUseBusiness,
+  assertBusinessPermission,
 };

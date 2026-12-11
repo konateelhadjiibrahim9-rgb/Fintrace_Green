@@ -4,6 +4,9 @@ import '../../../data/models/esg_score_model.dart';
 import '../../providers/firebase_auth_provider.dart';
 import '../../providers/esg_provider.dart';
 import '../../widgets/common/loading_widget.dart';
+import '../../widgets/premium_aware_widget.dart';
+import '../../providers/subscription_provider.dart';
+import 'premium_esg_load_gate.dart';
 
 /// Dashboard principal ESG avec visualisations complètes
 class CarbonDashboardScreen extends ConsumerStatefulWidget {
@@ -16,17 +19,32 @@ class CarbonDashboardScreen extends ConsumerStatefulWidget {
 
 class _CarbonDashboardScreenState extends ConsumerState<CarbonDashboardScreen> {
   bool _hasLoadedData = false;
+  bool _loadScheduled = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Utiliser addPostFrameCallback pour éviter l'erreur de setState pendant le build
+    _scheduleLoadIfNeeded();
+  }
+
+  void _scheduleLoadIfNeeded() {
+    if (_loadScheduled) return;
+    _loadScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadScheduled = false;
+      if (!mounted) return;
       _loadDataIfNeeded();
     });
   }
 
   void _loadDataIfNeeded() {
+    runPremiumESGDataLoad(
+      hasPremiumAccess: ref.read(isPremiumUserProvider),
+      load: _loadDataForPremiumUser,
+    );
+  }
+
+  void _loadDataForPremiumUser() {
     final authState = ref.read(firebaseAuthProvider);
     final user = authState.value;
     final esgState = ref.read(esgProvider);
@@ -48,6 +66,17 @@ class _CarbonDashboardScreenState extends ConsumerState<CarbonDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(isPremiumUserProvider)) {
+      return const PremiumOnlyFeature(
+        featureName: 'Empreinte carbone et ESG',
+        child: SizedBox.shrink(),
+      );
+    }
+    // Le provider d'abonnement peut terminer son chargement après le premier
+    // didChangeDependencies. Planifier aussi depuis build couvre ce passage
+    // de l'écran verrouillé à l'accès Premium.
+    _scheduleLoadIfNeeded();
+
     final authState = ref.watch(firebaseAuthProvider);
     final user = authState.value;
     final esgState = ref.watch(esgProvider);

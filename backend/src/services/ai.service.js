@@ -35,10 +35,9 @@ class AIService {
   /**
    * Analyse les transactions pour générer un score ESG
    * @param {Array} transactions - Liste des transactions
-   * @param {Object} userProfile - Profil utilisateur
    * @returns {Promise<Object>} Score ESG et recommandations
    */
-  async analyzeESG(transactions, userProfile) {
+  async analyzeESG(transactions) {
     if (!this.initialized) {
       this.initialize();
     }
@@ -52,7 +51,7 @@ class AIService {
         model: 'gemini-1.5-pro',
       });
 
-      const prompt = this.buildESGAnalysisPrompt(transactions, userProfile);
+      const prompt = this.buildESGAnalysisPrompt(transactions);
       
       const result = await model.generateContent(prompt);
       const response = await result.response;
@@ -166,18 +165,14 @@ class AIService {
   /**
    * Construit le prompt pour l'analyse ESG
    */
-  buildESGAnalysisPrompt(transactions, userProfile) {
+  buildESGAnalysisPrompt(transactions) {
     const transactionsData = JSON.stringify(transactions, null, 2);
-    const profileData = JSON.stringify(userProfile, null, 2);
 
     return `
-      Analyse les transactions suivantes et génère un score ESG (Environnemental, Social, Gouvernance) pour cet utilisateur.
+      Analyse les transactions suivantes uniquement et génère un score ESG (Environnemental, Social, Gouvernance). Ne déduis aucune donnée de profil personnel absente des transactions.
       
       Transactions:
       ${transactionsData}
-      
-      Profil utilisateur:
-      ${profileData}
       
       Fournis la réponse au format JSON:
       {

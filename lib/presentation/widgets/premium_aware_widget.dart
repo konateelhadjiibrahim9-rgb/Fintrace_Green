@@ -138,6 +138,45 @@ class LockedFeature extends ConsumerWidget {
   }
 }
 
+/// Prevents Premium-only screens from loading data for free accounts and
+/// gives them a direct, clear path to the upgrade screen.
+class PremiumOnlyFeature extends ConsumerWidget {
+  final String featureName;
+  final Widget child;
+
+  const PremiumOnlyFeature({
+    super.key,
+    required this.featureName,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isPremiumUserProvider)) return child;
+    return Scaffold(
+      appBar: AppBar(title: Text(featureName)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline, size: 52),
+              const SizedBox(height: 16),
+              Text('$featureName est inclus dans FinTrace Premium.'),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => Navigator.pushNamed(context, '/premium'),
+                child: const Text('Découvrir Premium'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Badge Premium à afficher n'importe où
 class PremiumBadgeWidget extends ConsumerWidget {
   const PremiumBadgeWidget({super.key});

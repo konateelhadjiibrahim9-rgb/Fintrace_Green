@@ -3,10 +3,11 @@ import '../../data/services/carbon_footprint_service.dart';
 import '../../data/models/transaction_model.dart';
 import '../../data/models/esg_score_model.dart';
 import '../../data/models/carbon_footprint_model.dart';
-import '../../data/repositories/firebase_transaction_repository.dart';
+import 'unified_transaction_provider.dart';
 import '../providers/firebase_auth_provider.dart';
-import '../providers/transaction_provider.dart';
 import '../../core/utils/app_logger.dart';
+import '../../data/services/api_client.dart';
+import '../../data/services/premium_ai_api_service.dart';
 
 /// État du provider ESG
 class ESGState {
@@ -52,9 +53,9 @@ class ESGState {
 /// Provider pour les fonctionnalités ESG
 class ESGProvider extends StateNotifier<ESGState> {
   final CarbonFootprintService _carbonService;
-  final FirebaseTransactionRepository _transactionRepository;
+  final UnifiedTransactionService _transactionService;
 
-  ESGProvider(this._carbonService, this._transactionRepository)
+  ESGProvider(this._carbonService, this._transactionService)
     : super(ESGState());
 
   /// Calculer l'empreinte carbone pour les transactions
@@ -159,19 +160,61 @@ class ESGProvider extends StateNotifier<ESGState> {
 
     try {
       // Récupérer les transactions de l'utilisateur
-      final transactions = await _transactionRepository.getTransactions(
-        userId: userId,
-        limit: 100,
+      final unifiedTransactions = await _transactionService.getAllTransactions(
+        userId,
+      );
+      final transactions = UnifiedTransaction.toClassicTransactions(
+        unifiedTransactions,
       );
 
       // Calculer les empreintes par catégorie
       await calculateFootprints(transactions);
-
-      await Future.wait([
-        calculateESGScore(userId),
-        getRecommendations(userId),
-        calculateEcoGoals(userId),
-      ]);
+      try {
+        final analysis = await PremiumAIAPIService(ApiClient()).analyzeESG(
+          transactions: transactions
+              .map(
+                (transaction) => {
+                  'date': transaction.date.toDate().toIso8601String(),
+                  'type': transaction.type.name,
+                  'category': transaction.category,
+                  'amount': transaction.amount,
+                },
+              )
+              .toList(),
+        );
+        final rawScore = analysis['esgScore'];
+        if (rawScore is Map) {
+          final score = ESGScore(
+            userId: userId,
+            overallScore: _scoreValue(rawScore['overall']),
+            environmentalScore: _scoreValue(rawScore['environmental']),
+            socialScore: _scoreValue(rawScore['social']),
+            governanceScore: _scoreValue(rawScore['governance']),
+            totalCarbonFootprint: state.categoryFootprints.values.fold(
+              0,
+              (a, b) => a + b,
+            ),
+            categoryBreakdown: state.categoryFootprints,
+            lastCalculated: DateTime.now(),
+            recommendations: (analysis['recommendations'] as List? ?? const [])
+                .whereType<String>()
+                .toList(),
+          );
+          state = state.copyWith(
+            score: score,
+            recommendations: score.recommendations,
+          );
+        } else {
+          await calculateESGScore(userId);
+          await getRecommendations(userId);
+        }
+      } catch (error) {
+        if (PremiumAIAPIService.isAuthenticationFailure(error)) rethrow;
+        AppLogger.warning('API ESG indisponible, calcul local utilisé.');
+        await calculateESGScore(userId);
+        await getRecommendations(userId);
+      }
+      await calculateEcoGoals(userId);
 
       state = state.copyWith(isLoading: false);
       AppLogger.info('All ESG data refreshed successfully');
@@ -198,6 +241,8 @@ class ESGProvider extends StateNotifier<ESGState> {
   }
 }
 
+double _scoreValue(dynamic value) => value is num ? value.toDouble() : 0;
+
 /// Provider pour le service ESG
 final esgServiceProvider = Provider<CarbonFootprintService>((ref) {
   return CarbonFootprintService();
@@ -206,10 +251,8 @@ final esgServiceProvider = Provider<CarbonFootprintService>((ref) {
 /// Provider pour l'état ESG
 final esgProvider = StateNotifierProvider<ESGProvider, ESGState>((ref) {
   final carbonService = ref.watch(esgServiceProvider);
-  final transactionRepository = ref.watch(
-    firebaseTransactionRepositoryProvider,
-  );
-  return ESGProvider(carbonService, transactionRepository);
+  final transactionService = ref.watch(unifiedTransactionServiceProvider);
+  return ESGProvider(carbonService, transactionService);
 });
 
 /// Provider pour les données ESG combinées

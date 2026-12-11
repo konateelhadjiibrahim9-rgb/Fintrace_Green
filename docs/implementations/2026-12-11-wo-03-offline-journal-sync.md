@@ -1,10 +1,11 @@
 # Compte rendu — WO-03 Synchronisation hors ligne des écritures PME
 
 - **Date :** 2026-12-11
-- **Statut :** Implémenté sur branche dédiée; PR brouillon à ouvrir après publication.
+- **Statut :** Implémenté et publié en PR brouillon pour revue.
 - **Branche :** `codex/wo-03-outbox-hardening`, créée depuis `origin/main` synchronisée.
-- **Fondation sélectionnée :** `776f23f feat(wo-03): add offline business journal outbox`, seul commit fonctionnel retenu de la branche PR #14.
+- **Commits :** `776f23f feat(wo-03): add offline business journal outbox` (seul commit fonctionnel retenu de la branche PR #14); `683d518 fix(wo-03): encrypt and isolate offline journal outbox`.
 - **PR WO-13 :** #17 ouverte; le présent travail est limité à WO-03.
+- **PR WO-03 :** [#18, brouillon vers `main`](https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green/pull/18).
 
 ## Changements
 

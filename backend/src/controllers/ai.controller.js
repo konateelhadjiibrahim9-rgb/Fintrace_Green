@@ -16,14 +16,14 @@ class AIController {
         return res.status(400).json({ errors: errors.array() });
       }
 
-      const { transactions, userProfile } = req.body;
+      const { transactions } = req.body;
 
       logger.info('Demande analyse ESG reçue', {
         userId: req.user?.uid,
         transactionCount: transactions?.length,
       });
 
-      const analysis = await aiService.analyzeESG(transactions, userProfile);
+      const analysis = await aiService.analyzeESG(transactions);
 
       res.json({
         success: true,
@@ -107,8 +107,9 @@ class AIController {
    */
   validateESGAnalysis() {
     return [
-      body('transactions').isArray().withMessage('Transactions doit être un tableau'),
-      body('userProfile').isObject().withMessage('UserProfile doit être un objet'),
+      body('transactions')
+        .isArray({ max: 100 })
+        .withMessage('Transactions doit être un tableau de 100 éléments maximum'),
     ];
   }
 
@@ -117,7 +118,9 @@ class AIController {
    */
   validateBudgetAnalysis() {
     return [
-      body('transactions').isArray().withMessage('Transactions doit être un tableau'),
+      body('transactions')
+        .isArray({ max: 100 })
+        .withMessage('Transactions doit être un tableau de 100 éléments maximum'),
       body('budget').isObject().withMessage('Budget doit être un objet'),
       body('budget.period').isObject().withMessage('La période du budget est obligatoire'),
       body('budget.period.year')

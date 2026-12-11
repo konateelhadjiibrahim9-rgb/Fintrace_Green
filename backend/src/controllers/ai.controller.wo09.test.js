@@ -63,6 +63,29 @@ describe('WO-09 authenticated AI API payload contracts', () => {
     expect(validationResult(validReq).isEmpty()).toBe(true);
   });
 
+  test.each(['/budget', '/esg'])(
+    '%s validator caps remote transaction payloads at 100 items',
+    async (path) => {
+      const route = aiRoutes.stack.find((layer) => layer.route?.path === path)?.route;
+      const req = {
+        body: {
+          transactions: Array.from({ length: 101 }, (_, id) => ({ id })),
+          ...(path === '/budget'
+            ? { budget: { period: { year: 2026, month: 12 } } }
+            : {}),
+        },
+      };
+      for (const layer of route.stack.slice(1, -1)) {
+        await layer.handle(req, {}, (error) => { if (error) throw error; });
+      }
+      expect(validationResult(req).array()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: 'transactions' }),
+        ]),
+      );
+    },
+  );
+
   test('budget contract forwards transactions and by-category budgets', async () => {
     const transactions = [{ id: 'tx-1', type: 'expense', amount: 1200, category: 'Transport' }];
     const budget = {
@@ -81,16 +104,15 @@ describe('WO-09 authenticated AI API payload contracts', () => {
     expect(res.body).toEqual({ success: true, data: analysis });
   });
 
-  test('ESG contract forwards transactions and profile under the same data envelope', async () => {
+  test('ESG contract forwards only transactions under the common data envelope', async () => {
     const transactions = [{ id: 'tx-2', type: 'expense', amount: 900, category: 'Transport' }];
-    const userProfile = { userId: 'user-1' };
     const analysis = { esgScore: { overall: 72 }, recommendations: ['Transport collectif'] };
     aiService.analyzeESG.mockResolvedValue(analysis);
     const res = response();
 
-    await controller.analyzeESG({ body: { transactions, userProfile }, user: { uid: 'user-1' } }, res);
+    await controller.analyzeESG({ body: { transactions }, user: { uid: 'user-1' } }, res);
 
-    expect(aiService.analyzeESG).toHaveBeenCalledWith(transactions, userProfile);
+    expect(aiService.analyzeESG).toHaveBeenCalledWith(transactions);
     expect(res.body).toEqual({ success: true, data: analysis });
   });
 });

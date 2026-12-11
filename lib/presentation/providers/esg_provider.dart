@@ -181,7 +181,6 @@ class ESGProvider extends StateNotifier<ESGState> {
                 },
               )
               .toList(),
-          userProfile: const {},
         );
         final rawScore = analysis['esgScore'];
         if (rawScore is Map) {

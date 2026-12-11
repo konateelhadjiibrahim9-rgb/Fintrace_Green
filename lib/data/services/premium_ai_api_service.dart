@@ -1,8 +1,11 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 
 /// Authenticated client for the existing personal AI endpoints.
 class PremiumAIAPIService {
+  static const maxRemoteTransactions = 100;
+
   final ApiClient _client;
 
   PremiumAIAPIService(this._client);
@@ -16,7 +19,7 @@ class PremiumAIAPIService {
     final response = await _client.post(
       '/ai/budget',
       data: {
-        'transactions': transactions,
+        'transactions': boundedRecentTransactions(transactions),
         'budget': {
           'byCategory': budgets,
           'period': {'year': year, 'month': month},
@@ -29,14 +32,39 @@ class PremiumAIAPIService {
 
   Future<Map<String, dynamic>> analyzeESG({
     required List<Map<String, dynamic>> transactions,
-    required Map<String, dynamic> userProfile,
   }) async {
     final response = await _client.post(
       '/ai/esg',
-      data: {'transactions': transactions, 'userProfile': userProfile},
+      data: {'transactions': boundedRecentTransactions(transactions)},
       options: await _client.authenticatedOptions(),
     );
     return _responseData(response.data);
+  }
+
+  /// Keep only the newest dated transactions in remote AI requests.
+  /// Local calculations can continue to use the full transaction history.
+  @visibleForTesting
+  static List<Map<String, dynamic>> boundedRecentTransactions(
+    List<Map<String, dynamic>> transactions,
+  ) {
+    final sorted =
+        transactions
+            .where(
+              (transaction) =>
+                  DateTime.tryParse(transaction['date']?.toString() ?? '') !=
+                  null,
+            )
+            .toList()
+          ..sort((left, right) {
+            final leftDate = DateTime.tryParse(left['date']?.toString() ?? '');
+            final rightDate = DateTime.tryParse(
+              right['date']?.toString() ?? '',
+            );
+            if (leftDate == null) return rightDate == null ? 0 : 1;
+            if (rightDate == null) return -1;
+            return rightDate.compareTo(leftDate);
+          });
+    return sorted.take(maxRemoteTransactions).toList(growable: false);
   }
 
   static Map<String, dynamic> _responseData(dynamic response) {

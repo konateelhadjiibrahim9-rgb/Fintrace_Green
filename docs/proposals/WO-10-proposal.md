@@ -1,5 +1,7 @@
 # Proposition de cadrage — WO-10 Abonnements et facturation
 
+Les recommandations ci-dessous sont des options de cadrage conditionnelles, pas des décisions produit, un choix de fournisseur, une autorisation d’intégrer ou un engagement de livraison/calendrier. Toute mise en œuvre reste suspendue aux arbitrages bloquants et à un GO explicite.
+
 ## Résultat de l’analyse
 
 Cette proposition ne met en œuvre aucun paiement. Le dépôt contient des fondations d’abonnement et de paiement, mais pas de parcours d’encaissement prêt à activer : les méthodes publiques Mobile Money et CinetPay sont marquées `PREPARED` et désactivées; les autres méthodes sont indisponibles; `createPaymentIntent` rejette les méthodes désactivées avant toute écriture; aucune route webhook n’est enregistrée dans `backend/src/index.js` ou les routes montées. Les intitulés Orange Money dans les écrans/configurations et les données de migration ne prouvent pas un connecteur ou un compte marchand opérationnel.
@@ -50,6 +52,8 @@ Les cas doivent être exécutés localement avec émulateurs/faux fournisseur; l
 9. Routes/contrat : tests Express documentent codes d’erreur, forme de réponse, callback public sans session mais authentifié cryptographiquement, et absence d’accès admin/utilisateur non prévu.
 
 ## Décisions produit requises (bloquantes)
+
+Répondre à ces points avant de figer le périmètre d’implémentation; les options de périmètre et les critères de test ci-dessus devront être ajustés aux décisions retenues.
 
 1. Confirmer le prix faisant autorité pour Premium mensuel/annuel et Pack PME, la devise exacte (`XOF`/F CFA ou autre), si les montants sont TTC/HT et la date d’effet. Corriger la contradiction 2 500/25 000 vs 3 000/30 000 dans une tranche autorisée.
 2. Choisir le lancement : achat ponctuel uniquement, ou renouvellement automatique; individuel seulement ou Pack PME inclus. Pour le PME, préciser entreprise bénéficiaire, nombre de sièges, gestionnaire payeur, règles d’adhésion et prorata.

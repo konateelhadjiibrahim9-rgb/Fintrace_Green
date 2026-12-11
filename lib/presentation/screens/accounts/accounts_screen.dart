@@ -7,6 +7,14 @@ import 'package:fin_trace/presentation/providers/account_provider.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:intl/intl.dart';
 
+enum _AccountsSortOption {
+  defaultOrder,
+  nameAscending,
+  nameDescending,
+  typeAscending,
+  typeDescending,
+}
+
 class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
 
@@ -18,6 +26,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
+  _AccountsSortOption _sortOption = _AccountsSortOption.defaultOrder;
 
   @override
   void initState() {
@@ -61,6 +70,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
               for (var account in accounts) {
                 totalBalance += account.currentBalance;
               }
+              final displayedAccounts = _sortAccounts(accounts);
 
               return CustomScrollView(
                 slivers: [
@@ -94,7 +104,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        final account = accounts[index];
+                        final account = displayedAccounts[index];
                         return AnimatedBuilder(
                           animation: _fadeAnimation,
                           builder: (context, child) {
@@ -106,7 +116,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
                                   20 *
                                       (1 - _fadeAnimation.value) *
                                       (index + 1) /
-                                      accounts.length,
+                                      displayedAccounts.length,
                                 ),
                                 child: _buildModernAccountCard(
                                   account,
@@ -116,7 +126,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
                             );
                           },
                         );
-                      }, childCount: accounts.length),
+                      }, childCount: displayedAccounts.length),
                     ),
                   ),
 
@@ -176,6 +186,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
       actions: [
         PopupMenuButton<String>(
           icon: Icon(Icons.more_vert, color: Colors.grey[600]),
+          tooltip: 'Actions et tri des comptes',
           onSelected: (value) {
             switch (value) {
               case 'add_account':
@@ -187,11 +198,23 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
                   ref.invalidate(accountsProvider(user.uid));
                 }
                 break;
-              case 'sort':
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Fonctionnalité de tri bientôt disponible'),
-                  ),
+              case 'sort_default':
+                setState(() => _sortOption = _AccountsSortOption.defaultOrder);
+                break;
+              case 'sort_name_ascending':
+                setState(() => _sortOption = _AccountsSortOption.nameAscending);
+                break;
+              case 'sort_name_descending':
+                setState(
+                  () => _sortOption = _AccountsSortOption.nameDescending,
+                );
+                break;
+              case 'sort_type_ascending':
+                setState(() => _sortOption = _AccountsSortOption.typeAscending);
+                break;
+              case 'sort_type_descending':
+                setState(
+                  () => _sortOption = _AccountsSortOption.typeDescending,
                 );
                 break;
             }
@@ -217,16 +240,92 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
                 ],
               ),
             ),
-            PopupMenuItem(
-              value: 'sort',
-              child: Row(
-                children: [Icon(Icons.sort), SizedBox(width: 8), Text('Trier')],
-              ),
+            const PopupMenuItem<String>(
+              enabled: false,
+              child: Text('Trier par'),
+            ),
+            _sortMenuItem(
+              'sort_default',
+              'Ordre initial',
+              _AccountsSortOption.defaultOrder,
+            ),
+            _sortMenuItem(
+              'sort_name_ascending',
+              'Nom (A → Z)',
+              _AccountsSortOption.nameAscending,
+            ),
+            _sortMenuItem(
+              'sort_name_descending',
+              'Nom (Z → A)',
+              _AccountsSortOption.nameDescending,
+            ),
+            _sortMenuItem(
+              'sort_type_ascending',
+              'Type (A → Z)',
+              _AccountsSortOption.typeAscending,
+            ),
+            _sortMenuItem(
+              'sort_type_descending',
+              'Type (Z → A)',
+              _AccountsSortOption.typeDescending,
             ),
           ],
         ),
       ],
     );
+  }
+
+  CheckedPopupMenuItem<String> _sortMenuItem(
+    String value,
+    String label,
+    _AccountsSortOption option,
+  ) {
+    return CheckedPopupMenuItem<String>(
+      value: value,
+      checked: _sortOption == option,
+      child: Text(label),
+    );
+  }
+
+  List<AccountModel> _sortAccounts(List<AccountModel> accounts) {
+    final sorted = List<AccountModel>.of(accounts);
+    if (_sortOption == _AccountsSortOption.defaultOrder) return sorted;
+
+    sorted.sort((a, b) {
+      final comparison = switch (_sortOption) {
+        _AccountsSortOption.defaultOrder => 0,
+        _AccountsSortOption.nameAscending ||
+        _AccountsSortOption.nameDescending =>
+          a.name.trim().toLowerCase().compareTo(b.name.trim().toLowerCase()),
+        _AccountsSortOption.typeAscending ||
+        _AccountsSortOption.typeDescending => _accountTypeLabel(
+          a.type,
+        ).toLowerCase().compareTo(_accountTypeLabel(b.type).toLowerCase()),
+      };
+      final descending =
+          _sortOption == _AccountsSortOption.nameDescending ||
+          _sortOption == _AccountsSortOption.typeDescending;
+
+      // AccountModel normalizes missing names and types; ID keeps equal values stable.
+      if (comparison == 0) return a.id.compareTo(b.id);
+      return descending ? -comparison : comparison;
+    });
+    return sorted;
+  }
+
+  String _accountTypeLabel(String type) {
+    switch (type.trim().toUpperCase()) {
+      case 'CHECKING':
+        return 'Compte courant';
+      case 'SAVINGS':
+        return 'Épargne';
+      case 'INVESTMENT':
+        return 'Investissement';
+      case 'CASH':
+        return 'Espèces';
+      default:
+        return type.trim();
+    }
   }
 
   Widget _buildModernTotalBalanceCard(double totalBalance) {
@@ -460,7 +559,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        account.type,
+                        _accountTypeLabel(account.type),
                         style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                       ),
                       const SizedBox(height: 8),
@@ -563,9 +662,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
           Text(
             'Créez votre premier compte pour\ncommencer à gérer vos finances',
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Colors.grey[600]),
           ),
           const SizedBox(height: 32),
           ElevatedButton.icon(
@@ -668,7 +766,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
           children: [
             Text(account.name, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
-            Text('Type: ${account.type}'),
+            Text('Type: ${_accountTypeLabel(account.type)}'),
             Text('Devise: ${account.currency}'),
             if (account.bankName != null) Text('Banque: ${account.bankName}'),
             const SizedBox(height: 24),

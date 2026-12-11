@@ -4,7 +4,8 @@ const rateLimit = require('express-rate-limit');
 if (process.env.NODE_ENV === 'development') {
   module.exports = { 
     apiLimiter: (req, res, next) => next(),
-    authLimiter: (req, res, next) => next()
+    authLimiter: (req, res, next) => next(),
+    aiLimiter: (req, res, next) => next(),
   };
   return;
 }
@@ -35,4 +36,20 @@ const authLimiter = rateLimit({
   },
 });
 
-module.exports = { apiLimiter, authLimiter };
+// Generative requests have a higher cost than ordinary API calls. This limit
+// is intentionally independent from the broad API limiter.
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.AI_RATE_LIMIT_MAX, 10) || 10,
+  message: {
+    success: false,
+    error: {
+      code: 'AI_RATE_LIMIT_EXCEEDED',
+      message: 'Trop de demandes IA, veuillez réessayer plus tard.',
+    },
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+module.exports = { apiLimiter, authLimiter, aiLimiter };

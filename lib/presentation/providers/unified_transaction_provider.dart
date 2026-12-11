@@ -209,17 +209,12 @@ class UnifiedTransactionService {
   Future<List<MobileMoneyTransaction>> _getMobileMoneyTransactions(
     String userId,
   ) async {
-    try {
-      final repository = ref.read(mobileMoneyTransactionRepositoryProvider);
-      final transactions = await repository.getTransactions(userId: userId);
-      AppLogger.info(
-        '📱 Récupéré ${transactions.length} transactions Mobile Money pour $userId',
-      );
-      return transactions;
-    } catch (e, st) {
-      AppLogger.error('❌ Erreur récupération transactions Mobile Money', e, st);
-      return [];
-    }
+    final repository = ref.read(mobileMoneyTransactionRepositoryProvider);
+    final transactions = await repository.getTransactions(userId: userId);
+    AppLogger.info(
+      '📱 Récupéré ${transactions.length} transactions Mobile Money pour $userId',
+    );
+    return transactions;
   }
 
   Future<List<MobileMoneyTransaction>> _getMobileMoneyAccountTransactions(
@@ -325,7 +320,7 @@ class UnifiedTransactionService {
       return totalBalance;
     } catch (e, st) {
       AppLogger.error('❌ Erreur calcul solde total unifié', e, st);
-      return 0.0;
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -353,7 +348,7 @@ class UnifiedTransactionService {
       return availableBalance;
     } catch (e, st) {
       AppLogger.error('❌ Erreur calcul solde disponible', e, st);
-      return 0.0;
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -473,6 +468,7 @@ class UnifiedTransactionService {
           },
           onError: (e, st) {
             AppLogger.error('❌ Erreur stream bancaire', e, st);
+            if (!controller.isClosed) controller.addError(e, st);
           },
         );
 
@@ -490,6 +486,7 @@ class UnifiedTransactionService {
           },
           onError: (e, st) {
             AppLogger.error('❌ Erreur stream Mobile Money', e, st);
+            if (!controller.isClosed) controller.addError(e, st);
           },
         );
 

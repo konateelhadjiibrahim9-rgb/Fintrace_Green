@@ -1,5 +1,27 @@
 const { VertexAI } = require('@google-cloud/vertexai');
 const logger = require('../utils/logger');
+const { AppError } = require('../middleware/errorHandler');
+
+function withTimeout(promise, timeoutMs, operation) {
+  let timeout;
+  const timeoutPromise = new Promise((resolve, reject) => {
+    timeout = setTimeout(() => reject(new AppError(
+      `Délai dépassé pour ${operation}`,
+      504,
+      'AI_TIMEOUT',
+    )), timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeout));
+}
+
+async function generateText(model, content, operation) {
+  const timeoutMs = Number.parseInt(process.env.VERTEX_AI_TIMEOUT_MS, 10) || 30000;
+  return withTimeout((async () => {
+    const result = await model.generateContent(content);
+    const response = await result.response;
+    return response.text();
+  })(), timeoutMs, operation);
+}
 
 /**
  * Service d'analyse IA pour FinTrace
@@ -44,7 +66,7 @@ class AIService {
     }
 
     if (!this.initialized) {
-      throw new Error('Vertex AI non initialisé');
+      throw new AppError('Vertex AI non initialisé', 503, 'AI_UNAVAILABLE');
     }
 
     try {
@@ -54,9 +76,7 @@ class AIService {
 
       const prompt = this.buildESGAnalysisPrompt(transactions, userProfile);
       
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
+      const text = await generateText(model, prompt, 'analyse ESG');
 
       // Parser la réponse JSON
       const analysis = this.parseAIResponse(text);
@@ -65,7 +85,8 @@ class AIService {
       return analysis;
     } catch (error) {
       logger.error('Erreur analyse ESG:', error.message);
-      throw new Error('Erreur lors de l\'analyse ESG');
+      if (error.code === 'AI_TIMEOUT') throw error;
+      throw new AppError('Erreur lors de l’analyse ESG', 502, 'AI_PROVIDER_ERROR');
     }
   }
 
@@ -81,7 +102,7 @@ class AIService {
     }
 
     if (!this.initialized) {
-      throw new Error('Vertex AI non initialisé');
+      throw new AppError('Vertex AI non initialisé', 503, 'AI_UNAVAILABLE');
     }
 
     try {
@@ -91,9 +112,7 @@ class AIService {
 
       const prompt = this.buildBudgetAnalysisPrompt(transactions, budget);
       
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
+      const text = await generateText(model, prompt, 'analyse budgétaire');
 
       const analysis = this.parseAIResponse(text);
       
@@ -101,7 +120,8 @@ class AIService {
       return analysis;
     } catch (error) {
       logger.error('Erreur analyse budgétaire:', error.message);
-      throw new Error('Erreur lors de l\'analyse budgétaire');
+      if (error.code === 'AI_TIMEOUT') throw error;
+      throw new AppError('Erreur lors de l’analyse budgétaire', 502, 'AI_PROVIDER_ERROR');
     }
   }
 
@@ -110,13 +130,13 @@ class AIService {
    * @param {Buffer} image - Image du reçu/facture
    * @returns {Promise<Object>} Données extraites du reçu
    */
-  async analyzeReceipt(image) {
+  async analyzeReceipt(image, mimeType) {
     if (!this.initialized) {
       this.initialize();
     }
 
     if (!this.initialized) {
-      throw new Error('Vertex AI non initialisé');
+      throw new AppError('Vertex AI non initialisé', 503, 'AI_UNAVAILABLE');
     }
 
     try {
@@ -145,13 +165,11 @@ class AIService {
       const imagePart = {
         inlineData: {
           data: image.toString('base64'),
-          mimeType: 'image/jpeg',
+          mimeType,
         },
       };
 
-      const result = await model.generateContent([prompt, imagePart]);
-      const response = await result.response;
-      const text = response.text();
+      const text = await generateText(model, [prompt, imagePart], 'analyse du reçu');
 
       const receiptData = this.parseAIResponse(text);
       
@@ -159,7 +177,8 @@ class AIService {
       return receiptData;
     } catch (error) {
       logger.error('Erreur analyse reçu:', error.message);
-      throw new Error('Erreur lors de l\'analyse du reçu');
+      if (error.code === 'AI_TIMEOUT') throw error;
+      throw new AppError('Erreur lors de l’analyse du reçu', 502, 'AI_PROVIDER_ERROR');
     }
   }
 

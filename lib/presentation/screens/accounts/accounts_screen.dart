@@ -281,7 +281,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen>
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      'Solde Total',
+                      'Solde disponible',
                       style: TextStyle(
                         fontSize: 16,
                         color: Colors.white.withValues(alpha: 0.8),

@@ -19,7 +19,6 @@ class AIController {
       const { transactions, userProfile } = req.body;
 
       logger.info('Demande analyse ESG reçue', {
-        userId: req.user?.uid,
         transactionCount: transactions?.length,
       });
 
@@ -51,7 +50,6 @@ class AIController {
       const { transactions, budget } = req.body;
 
       logger.info('Demande analyse budgétaire reçue', {
-        userId: req.user?.uid,
         transactionCount: transactions?.length,
       });
 
@@ -83,7 +81,6 @@ class AIController {
       }
 
       logger.info('Demande analyse reçu reçue', {
-        userId: req.user?.uid,
         fileSize: req.file.size,
       });
 

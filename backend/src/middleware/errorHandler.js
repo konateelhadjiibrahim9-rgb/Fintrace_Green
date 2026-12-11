@@ -14,11 +14,13 @@ class AppError extends Error {
 function errorHandler(err, req, res, next) {
   const statusCode = err.statusCode || 500;
   const message = err.isOperational ? err.message : 'Erreur interne du serveur';
+  const isAiRequest = req.path === '/api/ai' || req.path.startsWith('/api/ai/');
 
   logger.error(`[${req.method}] ${req.path} - ${statusCode}: ${err.message}`, {
     stack: err.stack,
     // SÉCURITÉ: ne jamais journaliser le corps brut (mots de passe, OTP, jetons, images)
-    body: redact(req.body),
+    // AI requests may contain financial data under arbitrary field names.
+    body: isAiRequest ? '[OMIS: données IA]' : redact(req.body),
     params: redact(req.params),
   });
 

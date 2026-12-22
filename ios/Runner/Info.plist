@@ -23,11 +23,11 @@
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>FinTrace utilise l'appareil photo pour prendre une photo de profil.</string>
+	<string>FinTrace utilise l'appareil photo pour prendre une photo de profil ou un reçu à joindre à une écriture.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>FinTrace utilise Face ID pour sécuriser l'accès à votre compte.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FinTrace accède à votre photothèque pour choisir une photo de profil.</string>
+	<string>FinTrace accède à votre photothèque pour choisir une photo de profil ou un reçu à joindre à une écriture.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../domain/receipts/receipt_draft.dart';
 
 /// Démonstration locale du parcours WO-04 avec un reçu entièrement fictif.
 class ReceiptFlowPrototype extends StatefulWidget {
@@ -81,7 +82,7 @@ class _ReceiptFlowPrototypeState extends State<ReceiptFlowPrototype> {
 
   String? _validateAmount(String? value) {
     final text = value?.trim() ?? '';
-    final parsed = int.tryParse(text);
+    final parsed = ReceiptDraft.parseAmount(text);
     if (!RegExp(r'^\d+$').hasMatch(text) ||
         parsed == null ||
         parsed <= 0 ||

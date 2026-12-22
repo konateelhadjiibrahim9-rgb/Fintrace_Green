@@ -152,7 +152,14 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
           }
 
           return ref
-              .watch(budgetsWithProgressProvider(user.uid))
+              .watch(
+                budgetsWithProgressProvider(
+                  BudgetProgressQuery(
+                    userId: user.uid,
+                    period: BudgetPeriod.current(),
+                  ),
+                ),
+              )
               .when(
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, st) => Center(child: Text('Erreur: $error')),

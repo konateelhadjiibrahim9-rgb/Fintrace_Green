@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import '../../lib/domain/payroll/payroll_prototype.dart';
+import 'package:fin_trace/domain/payroll/payroll_prototype.dart';
 
 void check(bool condition, String message) {
   if (!condition) throw StateError(message);
@@ -18,6 +18,7 @@ void expectFailure<T>(void Function() action) {
 
 PayrollSlip slip({String id = 'fiche-1', int deduction = 20000}) => PayrollSlip(
   id: id,
+  businessId: 'business-fictif',
   employeeId: 'personne-fictive-1',
   period: PayrollMonth(2026, 12),
   base: XofAmount.whole(300000),
@@ -57,12 +58,31 @@ void main() {
       expectFailure<ArgumentError>(() => PayrollMonth(2026, 13));
     },
     'fiche unique par personne et mois': () {
-      final prototype = PayrollPrototype({'caisse': XofAmount.whole(500000)});
+      final prototype = PayrollPrototype(
+        businessId: 'business-fictif',
+        cashboxes: {'caisse': XofAmount.whole(500000)},
+      );
       prototype.addSlip(slip());
       expectFailure<StateError>(() => prototype.addSlip(slip(id: 'fiche-2')));
+      expectFailure<StateError>(
+        () => prototype.addSlip(
+          PayrollSlip(
+            id: 'fiche-autre-entreprise',
+            businessId: 'business-autre',
+            employeeId: 'personne-fictive-2',
+            period: PayrollMonth(2026, 12),
+            base: XofAmount.whole(1),
+            bonuses: const [],
+            deductions: const [],
+          ),
+        ),
+      );
     },
     'confirmation et rejeu sans second débit': () {
-      final prototype = PayrollPrototype({'caisse': XofAmount.whole(500000)});
+      final prototype = PayrollPrototype(
+        businessId: 'business-fictif',
+        cashboxes: {'caisse': XofAmount.whole(500000)},
+      );
       prototype.addSlip(slip());
       final payment = prototype.confirmPayment(
         slipId: 'fiche-1',
@@ -96,7 +116,10 @@ void main() {
       check(prototype.balance('caisse').value == 190000, 'Conflits sans débit');
     },
     'échec sans débit': () {
-      final prototype = PayrollPrototype({'caisse': XofAmount.whole(100)});
+      final prototype = PayrollPrototype(
+        businessId: 'business-fictif',
+        cashboxes: {'caisse': XofAmount.whole(100)},
+      );
       prototype.addSlip(slip());
       expectFailure<StateError>(
         () => prototype.confirmPayment(
@@ -113,7 +136,10 @@ void main() {
           paymentDate: DateTime(2027, 1, 3),
         ),
       );
-      final zero = PayrollPrototype({'caisse': XofAmount.whole(500000)});
+      final zero = PayrollPrototype(
+        businessId: 'business-fictif',
+        cashboxes: {'caisse': XofAmount.whole(500000)},
+      );
       zero.addSlip(slip(deduction: 330000));
       expectFailure<StateError>(
         () => zero.confirmPayment(

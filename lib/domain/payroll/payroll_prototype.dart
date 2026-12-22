@@ -69,14 +69,20 @@ class PayrollLine {
 class PayrollSlip {
   factory PayrollSlip({
     required String id,
+    required String businessId,
     required String employeeId,
     required PayrollMonth period,
     required XofAmount base,
     required List<PayrollLine> bonuses,
     required List<PayrollLine> deductions,
   }) {
-    if (id.trim().isEmpty || employeeId.trim().isEmpty || base.value == 0) {
-      throw ArgumentError('Identifiants et salaire de base positif requis.');
+    if (id.trim().isEmpty ||
+        businessId.trim().isEmpty ||
+        employeeId.trim().isEmpty ||
+        base.value == 0) {
+      throw ArgumentError(
+        'Identifiants entreprise/personne et salaire de base positif requis.',
+      );
     }
     final gross = bonuses.fold<XofAmount>(
       base,
@@ -91,6 +97,7 @@ class PayrollSlip {
     }
     return PayrollSlip._(
       id.trim(),
+      businessId.trim(),
       employeeId.trim(),
       period,
       base,
@@ -104,6 +111,7 @@ class PayrollSlip {
 
   const PayrollSlip._(
     this.id,
+    this.businessId,
     this.employeeId,
     this.period,
     this.base,
@@ -115,6 +123,7 @@ class PayrollSlip {
   );
 
   final String id;
+  final String businessId;
   final String employeeId;
   final PayrollMonth period;
   final XofAmount base;
@@ -143,18 +152,27 @@ class PayrollPayment {
 
 /// Simulation synchrone limitée à une entreprise fictive.
 class PayrollPrototype {
-  PayrollPrototype(Map<String, XofAmount> cashboxes)
-    : _balances = Map.of(cashboxes) {
+  PayrollPrototype({
+    required this.businessId,
+    required Map<String, XofAmount> cashboxes,
+  }) : _balances = Map.of(cashboxes) {
+    if (businessId.trim().isEmpty) {
+      throw ArgumentError('Identifiant entreprise requis.');
+    }
     if (_balances.keys.any((id) => id.trim().isEmpty)) {
       throw ArgumentError('Identifiant de caisse requis.');
     }
   }
 
+  final String businessId;
   final Map<String, XofAmount> _balances;
   final Map<String, PayrollSlip> _slips = {};
   final Map<String, PayrollPayment> _payments = {};
 
   void addSlip(PayrollSlip slip) {
+    if (slip.businessId != businessId) {
+      throw StateError('La fiche appartient à une autre entreprise.');
+    }
     if (_slips.containsKey(slip.id) ||
         _slips.values.any(
           (existing) =>

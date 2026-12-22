@@ -20,8 +20,8 @@ void main() {
     expect(find.text('Comparaison de démonstration'), findsOneWidget);
     expect(find.textContaining('prix non approuvés'), findsOneWidget);
     expect(find.textContaining('30 000 XOF'), findsOneWidget);
-    expect(find.textContaining('25 000 XOF'), findsOneWidget);
-    expect(find.textContaining('5 000 XOF'), findsOneWidget);
+    expect(find.text('Annuel : 25 000 XOF'), findsOneWidget);
+    expect(find.text('Différence sur 12 mois : 5 000 XOF'), findsOneWidget);
     expect(find.byType(ElevatedButton), findsNothing);
   });
 }

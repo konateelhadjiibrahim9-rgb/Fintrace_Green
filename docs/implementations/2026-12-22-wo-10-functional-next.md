@@ -8,9 +8,13 @@ La logique backend de comparaison refuse les offres indisponibles ou incompatibl
 
 ## Vérifications
 
-`node --test backend/src/domain/offerComparison.test.cjs` réussi (2 tests).
+`node --test backend/src/domain/offerComparison.test.cjs` réussi (2 tests). Les deux modules concernés passent `node --check`.
 
-Le test Flutter ciblé `flutter test test/demo_offer_comparison_card_test.dart` et le formatage Dart restent à valider. Les commandes `dart format` puis `dart --version` n’ont rendu aucune sortie et sont restées bloquées environ 30 secondes, puis 10 secondes. Aucune conclusion de réussite Flutter n’est tirée.
+Sur la première exécution distante, le contrôle de formatage a échoué car `dart format` reformatait `demo_offer_comparison_card.dart`. Les deux getters sont maintenant au format attendu. Le contrôle local `dart format --output=none --set-exit-if-changed` rapporte 0 fichier modifié. Il affiche un avertissement de résolution de `flutter_lints` car ce worktree ne contient pas la configuration de paquets Flutter générée.
+
+Le test widget échouait parce que `find.textContaining('5 000 XOF')` trouvait à la fois la ligne annuelle `25 000 XOF` et la ligne de différence. L’assertion vérifie maintenant le texte exact de chaque ligne.
+
+Le workflow Flutter précédent a rapporté 127 tests passés et 1 échoué, ce test widget. Après correction, `C:\src\flutter\bin\flutter.bat test --no-pub test/demo_offer_comparison_card_test.dart` est resté sans sortie pendant 30 secondes et a été interrompu. Le test Flutter local n’est donc pas marqué réussi. Les checks distants doivent être relancés pour valider les corrections.
 
 `git diff --check` réussi.
 

@@ -8,11 +8,9 @@ class DemoOfferComparisonCard extends StatelessWidget {
   static const int yearlyAmountXof = 25000;
   static const int monthsPerYear = 12;
 
-  static int get annualizedMonthlyAmountXof =>
-      monthlyAmountXof * monthsPerYear;
+  static int get annualizedMonthlyAmountXof => monthlyAmountXof * monthsPerYear;
 
-  static int get differenceXof =>
-      annualizedMonthlyAmountXof - yearlyAmountXof;
+  static int get differenceXof => annualizedMonthlyAmountXof - yearlyAmountXof;
 
   String _formatXof(int amount) {
     final groupedAmount = amount.toString().replaceAllMapped(

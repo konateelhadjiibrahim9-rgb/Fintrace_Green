@@ -1,5 +1,9 @@
 # WO-05 — Synthèse mensuelle de paie
 
+## Intégration
+
+PR [#33](https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green/pull/33) fusionnée dans `main` le 2026-12-22. Head `322c3b5dae82d0b7f289c59ad26600c9626a3f6a`; commit de fusion `44f3fa72dfbb8878f2875f36766c2909c423f5a9`.
+
 ## Livré
 
 - Les fiches de paie portent un identifiant explicite d’entreprise. L’agrégateur `PayrollSummary.forBusinessMonth` calcule nombre de personnes, brut, retenues saisies et net pour un mois.

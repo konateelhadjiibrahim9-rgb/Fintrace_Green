@@ -12,8 +12,11 @@ L’application disposait déjà de `image_picker`, de la permission caméra And
 
 - `git diff --check` : réussi.
 - `dart format` sur les fichiers Dart de la tranche : terminé sans erreur.
-- `dart analyze` ciblé : terminé avec 7 informations de dépréciation/imports, aucune erreur ni aucun avertissement. Pas de correctif automatique appliqué à des imports Flutter dépréciés.
-- `flutter test --no-pub test/receipt_review_dialog_test.dart test/receipt_flow_prototype_test.dart` et l’essai isolé du test de dialogue sont restés sans sortie; ils ont été interrompus. `flutter --version` est également resté sans sortie et a été interrompu. Aucun test widget n’est donc déclaré réussi.
+- `dart tool/wo_04/verify_receipt_draft.dart` : réussi.
+- `dart analyze` ciblé : exit 0, 6 informations de lint/dépréciation, aucune erreur ni avertissement.
+- `dart format --output=none --set-exit-if-changed` sur les 6 fichiers Dart : réussi, 0 fichier à reformater.
+- `flutter test --no-pub --reporter expanded test/receipt_review_dialog_test.dart test/receipt_flow_prototype_test.dart` : réussi, 3 tests passés.
+- `git diff --check` : réussi. `pubspec.lock` est inchangé.
 - `pubspec.lock` est inchangé. La branche est basée sur `effbc48048e43929d2836ab04b271b0fdcb9bfee`, identique à `origin/main` au contrôle.
 
 ## Décisions restantes

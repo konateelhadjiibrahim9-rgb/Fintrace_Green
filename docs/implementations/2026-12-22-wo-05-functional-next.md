@@ -19,7 +19,8 @@ Pour terminer l’intégration dans un écran d’entreprise et charger des donn
 - `dart tool/wo_05/verify_payroll.dart` : réussi, les six groupes de vérification du prototype passent, y compris le refus d’une fiche d’une autre entreprise.
 - `dart tool/wo_05/verify_payroll_summary.dart` : réussi, agrégation mensuelle, exclusion d’un autre mois, doublon et autre entreprise vérifiés.
 - `dart analyze` ciblé : exit 0, 2 informations de dépréciation d’import Material, aucune erreur ni avertissement.
-- `flutter test --no-pub --reporter expanded test/payroll_summary_card_test.dart` et `flutter --version` sont restés sans sortie et ont été interrompus. Le test widget n’est donc pas déclaré réussi.
+- `flutter test --no-pub --reporter expanded test/payroll_summary_card_test.dart` : bloqué car `.dart_tool/package_graph.json` est absent.
+- `flutter pub get --offline --enforce-lockfile` : échec exact `Unable to satisfy pubspec.yaml using pubspec.lock`; le résolveur annonce 5 dépendances à changer. Le lockfile n’a pas été modifié, conformément au périmètre, donc le test widget reste inexécutable dans ce worktree.
 - `git diff --check` : réussi; `pubspec.lock` inchangé. La branche est basée sur `effbc48048e43929d2836ab04b271b0fdcb9bfee`, identique à `origin/main` au contrôle.
 
 ## Conventions

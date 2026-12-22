@@ -1,5 +1,9 @@
 # WO-10 — Suivi fonctionnel
 
+## Intégration
+
+PR [#30](https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green/pull/30) fusionnée dans `main` le 2026-12-22. Head `e16b0d179eb33160de06223cd591fa82374ca777`; commit de fusion `b806ca1fc19c4fb407066294031978d759b5718c`.
+
 ## Livraison proposée
 
 Comparaison de démonstration affichée dans l’écran d’abonnement. Le mensuel de 2 500 XOF annualisé sur 12 mois donne 30 000 XOF. Le tarif annuel fictif est de 25 000 XOF, soit une différence de 5 000 XOF. L’encart précise que les valeurs ne sont pas approuvées et ne lance aucun achat. Le Pack PME est exclu de l’encart pendant les arbitrages de bénéficiaire, sièges et périmètre.
@@ -16,7 +20,7 @@ Le test widget échouait parce que `find.textContaining('5 000 XOF')` trouvait �
 
 Le workflow Flutter initial avait rapporté 127 tests passés et 1 échoué, ce test widget. Après correction, `C:\src\flutter\bin\flutter.bat test --no-pub test/demo_offer_comparison_card_test.dart` est resté sans sortie pendant 30 secondes et a été interrompu. Le test Flutter local n’est donc pas marqué réussi.
 
-Après le correctif au commit `8333aaa`, les résultats distants sont passés : `Static Analysis & Tests` (analyse, formatage, suite Flutter), `Security Scanning`, `Build Debug APK` (8 min 35 s) et le workflow `build` (tests et build APK/web). La PR en brouillon a ignoré le build release signé et le déploiement Play, qui ne s’exécutent pas pour cette demande.
+Après le correctif au commit `8333aaa`, les résultats distants sont passés : `Static Analysis & Tests` (analyse, formatage, suite Flutter), `Security Scanning`, `Build Debug APK` (8 min 35 s) et le workflow `build` (tests et build APK/web). Les étapes de build release signé et de déploiement Play ont été ignorées.
 
 `git diff --check` réussi.
 

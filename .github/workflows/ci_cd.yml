@@ -17,6 +17,9 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 jobs:
   analyze:
     name: Static Analysis & Tests
@@ -101,11 +104,10 @@ jobs:
     name: Build Release AAB (Signed)
     runs-on: ubuntu-24.04
     needs: analyze
-    # Internal pull requests can access repository secrets and therefore
-    # validate the exact signed AAB that will be released. Fork PRs never do.
+    # Only trusted code already on main may receive signing secrets.
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     
     steps:
       - uses: actions/checkout@v7
@@ -182,7 +184,10 @@ jobs:
     needs: build_release
     # Publishing is intentionally opt-in: no push or pull request can upload
     # an AAB to Play Store by itself.
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_play_internal
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.publish_play_internal == true
     
     steps:
       - uses: actions/checkout@v7

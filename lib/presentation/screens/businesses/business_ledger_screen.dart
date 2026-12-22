@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:image_picker/image_picker.dart';
+import '../../../domain/receipts/receipt_draft.dart';
+import 'receipt_review_dialog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -469,6 +472,12 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
                     icon: const Icon(Icons.search),
                   ),
                   if (widget.canPost)
+                    IconButton(
+                      tooltip: 'Préparer un reçu',
+                      onPressed: () => boxesAsync.whenData(_reviewReceipt),
+                      icon: const Icon(Icons.document_scanner_outlined),
+                    ),
+                  if (widget.canPost)
                     IconButton.filledTonal(
                       tooltip: 'Ajouter une écriture',
                       onPressed: () => boxesAsync.whenData(
@@ -552,10 +561,59 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
     );
   }
 
+  Future<void> _reviewReceipt(List<BusinessCashboxModel> boxes) async {
+    final active = boxes.where((box) => box.status == 'active').toList();
+    if (active.isEmpty) {
+      _showError(context, 'Créez une caisse active avant de préparer un reçu.');
+      return;
+    }
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Prendre une photo'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choisir une image'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+      );
+      if (image == null || !mounted) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      final draft = await showDialog<ReceiptDraft>(
+        context: context,
+        builder: (_) =>
+            ReceiptReviewDialog(image: bytes, cashboxId: active.first.id),
+      );
+      if (draft != null && mounted) {
+        await _showCreateEntry(context, boxes, draft: draft);
+      }
+    } catch (_) {
+      if (mounted) _showError(context, 'Impossible de lire cette image.');
+    }
+  }
+
   Future<void> _showCreateEntry(
     BuildContext context,
-    List<BusinessCashboxModel> boxes,
-  ) async {
+    List<BusinessCashboxModel> boxes, {
+    ReceiptDraft? draft,
+  }) async {
     final active = boxes.where((box) => box.status == 'active').toList();
     if (active.isEmpty) {
       _showError(
@@ -564,13 +622,13 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
       );
       return;
     }
-    final amount = TextEditingController();
-    final category = TextEditingController();
-    final description = TextEditingController();
-    var type = 'income';
-    String? sourceId = active.first.id;
+    final amount = TextEditingController(text: draft?.amountXof.toString());
+    final category = TextEditingController(text: draft?.category);
+    final description = TextEditingController(text: draft?.merchant);
+    var type = draft == null ? 'income' : 'expense';
+    String? sourceId = draft?.cashboxId ?? active.first.id;
     String? targetId = active.length > 1 ? active[1].id : null;
-    var date = DateTime.now();
+    var date = draft?.date ?? DateTime.now();
     String? pendingFingerprint;
     String? pendingIdempotencyKey;
     final created = await showDialog<bool>(
@@ -585,14 +643,27 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
                 DropdownButtonFormField<String>(
                   initialValue: type,
                   decoration: const InputDecoration(labelText: 'Type'),
-                  items: const [
-                    DropdownMenuItem(value: 'income', child: Text('Entrée')),
-                    DropdownMenuItem(value: 'expense', child: Text('Sortie')),
-                    DropdownMenuItem(
-                      value: 'transfer',
-                      child: Text('Transfert interne'),
-                    ),
-                  ],
+                  items: draft == null
+                      ? const [
+                          DropdownMenuItem(
+                            value: 'income',
+                            child: Text('Entrée'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'expense',
+                            child: Text('Sortie'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'transfer',
+                            child: Text('Transfert interne'),
+                          ),
+                        ]
+                      : const [
+                          DropdownMenuItem(
+                            value: 'expense',
+                            child: Text('Sortie'),
+                          ),
+                        ],
                   onChanged: (value) =>
                       setDialogState(() => type = value ?? 'income'),
                 ),
@@ -671,7 +742,7 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
             ),
             FilledButton(
               onPressed: () async {
-                final parsedAmount = int.tryParse(amount.text.trim());
+                final parsedAmount = ReceiptDraft.parseAmount(amount.text);
                 if (parsedAmount == null ||
                     parsedAmount <= 0 ||
                     sourceId == null ||

@@ -1,5 +1,9 @@
 # WO-04 — Parcours local et préparation de l’extraction
 
+## Intégration
+
+PR [#32](https://github.com/konateelhadjiibrahim9-rgb/Fintrace_Green/pull/32) fusionnée dans `main` le 2026-12-22. Head `3c464869580e0b36f4816472a8f4ef4bc069d615`; commit de fusion `2367cf81e2967586f2537a14f197f677b6fcb234`.
+
 ## Livré
 
 Le journal entreprise propose appareil photo ou photothèque aux personnes déjà autorisées à poster. L’image sélectionnée est lue localement en mémoire pour l’aperçu. Les champs commerçant, date, montant entier XOF et catégorie sont corrigés avant reprise dans le formulaire de dépense WO-02. La caisse reste sélectionnable. Le type de l’écriture issue du reçu est fixé à sortie. L’enregistrement utilise la clé idempotente du journal.

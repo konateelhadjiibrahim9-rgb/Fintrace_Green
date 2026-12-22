@@ -14,7 +14,9 @@ Sur la première exécution distante, le contrôle de formatage a échoué car `
 
 Le test widget échouait parce que `find.textContaining('5 000 XOF')` trouvait à la fois la ligne annuelle `25 000 XOF` et la ligne de différence. L’assertion vérifie maintenant le texte exact de chaque ligne.
 
-Le workflow Flutter précédent a rapporté 127 tests passés et 1 échoué, ce test widget. Après correction, `C:\src\flutter\bin\flutter.bat test --no-pub test/demo_offer_comparison_card_test.dart` est resté sans sortie pendant 30 secondes et a été interrompu. Le test Flutter local n’est donc pas marqué réussi. Les checks distants doivent être relancés pour valider les corrections.
+Le workflow Flutter initial avait rapporté 127 tests passés et 1 échoué, ce test widget. Après correction, `C:\src\flutter\bin\flutter.bat test --no-pub test/demo_offer_comparison_card_test.dart` est resté sans sortie pendant 30 secondes et a été interrompu. Le test Flutter local n’est donc pas marqué réussi.
+
+Après le correctif au commit `8333aaa`, les résultats distants sont passés : `Static Analysis & Tests` (analyse, formatage, suite Flutter), `Security Scanning`, `Build Debug APK` (8 min 35 s) et le workflow `build` (tests et build APK/web). La PR en brouillon a ignoré le build release signé et le déploiement Play, qui ne s’exécutent pas pour cette demande.
 
 `git diff --check` réussi.
 

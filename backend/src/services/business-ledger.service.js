@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const { getDb } = require('../config/firebase');
 const { AppError } = require('../middleware/errorHandler');
 const businessService = require('./business.service');
+const { cashComparison } = require('../domain/cashComparison');
+const { periodBounds } = require('../prototypes/wo07');
 
 const CASHBOX_TYPES = Object.freeze(['cash', 'bank', 'mobile_money']);
 const MOBILE_MONEY_PROVIDERS = Object.freeze(['orangeMoney', 'mtnMobileMoney', 'wave', 'moovMoney']);
@@ -301,6 +303,77 @@ class BusinessLedgerService {
       pagination: { page, limit, total: filtered.length, totalPages: Math.ceil(filtered.length / limit) },
       totals: this._sumEntries(filtered),
     };
+  }
+
+  async getCashComparison(uid, businessId, kind, currentPeriod, previousPeriod) {
+    await this.authorize(uid, businessId, 'read');
+    if (!['monthly', 'annual'].includes(kind)) fail('Type de période invalide.', 'INVALID_REPORT_PERIOD');
+    try {
+      periodBounds(kind, currentPeriod);
+      periodBounds(kind, previousPeriod);
+    } catch {
+      fail('Période de comparaison invalide.', 'INVALID_REPORT_PERIOD');
+    }
+    const db = this.dbProvider();
+    const businessRef = db.collection('businesses').doc(businessId);
+    const [cashboxSnapshot, journalSnapshot] = await Promise.all([
+      businessRef.collection('cashboxes').orderBy('createdAt', 'asc').get(),
+      businessRef.collection('journalEntries').get(),
+    ]);
+    const boxes = cashboxSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const entries = journalSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const today = this.clock();
+    const coverageEndDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1));
+    let invalidCashboxDate = false;
+    const latestBoxDate = boxes.reduce((latest, box) => {
+      const createdAt = box.createdAt && typeof box.createdAt.toDate === 'function'
+        ? box.createdAt.toDate()
+        : box.createdAt instanceof Date ? box.createdAt : null;
+      if (!createdAt || Number.isNaN(createdAt.getTime())) {
+        invalidCashboxDate = true;
+        return latest;
+      }
+      return createdAt > latest ? createdAt : latest;
+    }, new Date(0));
+    if (invalidCashboxDate) fail('La couverture du journal ne peut pas être établie.', 'CASHFLOW_COVERAGE_UNAVAILABLE', 422);
+    const coverageStartDate = new Date(Date.UTC(
+      latestBoxDate.getUTCFullYear(), latestBoxDate.getUTCMonth(), latestBoxDate.getUTCDate() + 1,
+    ));
+    const day = (date) => date.toISOString().slice(0, 10);
+    const openingByCashbox = new Map(boxes.map((box) => [box.id, box.openingBalance]));
+    const normalizedEntries = entries.map((entry) => {
+      const dateValue = entry.date && typeof entry.date.toDate === 'function' ? entry.date.toDate() : new Date(entry.date);
+      if (Number.isNaN(dateValue.getTime())) throw new AppError('Date d’écriture invalide dans le journal.', 422, 'INVALID_JOURNAL_DATA');
+      const date = day(dateValue);
+      if (date < day(coverageStartDate)) {
+        const direction = entry.entryType === 'income' ? 1 : -1;
+        if (entry.cashboxId && openingByCashbox.has(entry.cashboxId) && entry.entryType !== 'transfer') {
+          openingByCashbox.set(entry.cashboxId, openingByCashbox.get(entry.cashboxId) + direction * entry.amount);
+        } else if (entry.entryType === 'transfer') {
+          if (openingByCashbox.has(entry.cashboxId)) openingByCashbox.set(entry.cashboxId, openingByCashbox.get(entry.cashboxId) - entry.amount);
+          if (openingByCashbox.has(entry.targetCashboxId)) openingByCashbox.set(entry.targetCashboxId, openingByCashbox.get(entry.targetCashboxId) + entry.amount);
+        }
+      }
+      return {
+        id: entry.id,
+        cashboxId: entry.cashboxId,
+        targetCashboxId: entry.targetCashboxId,
+        type: entry.entryType,
+        amount: entry.amount,
+        date,
+      };
+    });
+    const dataset = {
+      currency: 'XOF',
+      coverage: {
+        start: day(coverageStartDate),
+        end: day(coverageEndDate),
+        complete: boxes.length > 0 && coverageStartDate < coverageEndDate,
+      },
+      boxes: boxes.map((box) => ({ id: box.id, opening: openingByCashbox.get(box.id) })),
+      entries: normalizedEntries.filter((entry) => entry.date >= day(coverageStartDate) && entry.date < day(coverageEndDate)),
+    };
+    return cashComparison(dataset, kind, currentPeriod, previousPeriod);
   }
 
   async getCashboxSummary(uid, businessId, cashboxId, filters = {}) {

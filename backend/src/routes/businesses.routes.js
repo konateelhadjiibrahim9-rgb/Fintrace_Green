@@ -1,6 +1,7 @@
 const express = require('express');
 const controller = require('../controllers/businesses.controller');
 const ledgerController = require('../controllers/business-ledger.controller');
+const obligationsController = require('../controllers/business-obligations.controller');
 const { authenticateUser, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -18,6 +19,10 @@ router.get('/:businessId/cashboxes/:cashboxId/summary', ledgerController.cashbox
 router.patch('/:businessId/cashboxes/:cashboxId', ledgerController.updateCashbox);
 router.get('/:businessId/journal-entries', ledgerController.listJournalEntries);
 router.post('/:businessId/journal-entries', ledgerController.createJournalEntry);
+router.get('/:businessId/obligations/:kind', obligationsController.list);
+router.post('/:businessId/obligations/:kind', obligationsController.create);
+router.get('/:businessId/obligations/:kind/:documentId', obligationsController.get);
+router.post('/:businessId/obligations/:kind/:documentId/settlements', obligationsController.settle);
 router.get('/:businessId', controller.get);
 
 module.exports = router;

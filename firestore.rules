@@ -52,6 +52,34 @@ service cloud.firestore {
       match /journalIdempotency/{keyHash} {
         allow read, write: if false;
       }
+
+      match /payables/{documentId} {
+        allow get, list: if activeBusinessMember(businessId);
+        allow create, update, delete: if false;
+
+        match /settlements/{settlementId} {
+          allow get, list: if activeBusinessMember(businessId);
+          allow create, update, delete: if false;
+        }
+      }
+
+      match /receivables/{documentId} {
+        allow get, list: if activeBusinessMember(businessId);
+        allow create, update, delete: if false;
+
+        match /settlements/{settlementId} {
+          allow get, list: if activeBusinessMember(businessId);
+          allow create, update, delete: if false;
+        }
+      }
+
+      match /obligationSettlementIdempotency/{keyHash} {
+        allow read, write: if false;
+      }
+
+      match /obligationCreateIdempotency/{keyHash} {
+        allow read, write: if false;
+      }
     }
 
     // ----------------------------------------------------------------------

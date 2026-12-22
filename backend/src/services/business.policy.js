@@ -3,9 +3,9 @@ const { AppError } = require('../middleware/errorHandler');
 const BUSINESS_ROLES = Object.freeze(['owner', 'admin', 'manager', 'member', 'viewer']);
 const MEMBER_ROLES = Object.freeze(['admin', 'manager', 'member', 'viewer']);
 const BUSINESS_ROLE_PERMISSIONS = Object.freeze({
-  owner: ['read', 'cashbox:manage', 'journal:write'],
-  admin: ['read', 'cashbox:manage', 'journal:write'],
-  manager: ['read', 'cashbox:manage', 'journal:write'],
+  owner: ['read', 'cashbox:manage', 'journal:write', 'obligations:manage'],
+  admin: ['read', 'cashbox:manage', 'journal:write', 'obligations:manage'],
+  manager: ['read', 'cashbox:manage', 'journal:write', 'obligations:manage'],
   member: ['read', 'journal:write'],
   viewer: ['read'],
 });

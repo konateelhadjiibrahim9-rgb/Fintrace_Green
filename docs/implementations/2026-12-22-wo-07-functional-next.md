@@ -8,7 +8,7 @@ L’accès passe par l’authentification déjà appliquée aux routes entrepris
 
 ## Vérifications
 
-Les 8 tests Node du prototype et de la comparaison ont réussi. Les 2 tests Node du calcul d’échéancier WO-06 ont réussi. Les contrôles `node --check` ont réussi sur les sources WO-07. `git diff --check` a réussi dans les deux worktrees.
+Les 8 tests Node du prototype et de la comparaison, ainsi que les 2 tests directs Node du service WO-07 ont réussi. Les 6 tests Node du modèle WO-06 ont réussi. Les contrôles `node --check` ont réussi sur les sources modifiées et `git diff --check` a réussi dans les deux worktrees.
 
 Le test Jest du service de journal, y compris le nouveau test d’intégration au service, n’a pas pu démarrer parce que `jest` n’est pas installé dans `backend/node_modules` (`jest` non reconnu). Le test direct de l’adaptateur Firestore et le test HTTP de la route restent à exécuter dans un environnement doté des dépendances.
 

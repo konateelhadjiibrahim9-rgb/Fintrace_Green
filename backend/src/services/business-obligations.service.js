@@ -86,9 +86,11 @@ function parseListOptions(options = {}) {
 
 function serializeDate(value) {
   if (value == null) return null;
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value.toDate === 'function') return value.toDate().toISOString();
-  if (typeof value === 'string') return value;
+  let date;
+  if (value instanceof Date) date = value;
+  else if (typeof value.toDate === 'function') date = value.toDate();
+  else if (typeof value === 'string') date = new Date(value);
+  if (date instanceof Date && Number.isFinite(date.getTime())) return date.toISOString();
   throw new AppError('Date persistée invalide.', 422, 'INVALID_PERSISTED_DATE');
 }
 

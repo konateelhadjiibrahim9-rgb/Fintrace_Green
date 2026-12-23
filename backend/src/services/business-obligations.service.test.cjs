@@ -139,6 +139,11 @@ test('document PME, règlements partiels et rejeu idempotent', async () => {
   await assert.rejects(service.get('owner', 'shop', 'payable', payable.id), {
     code: 'INVALID_PERSISTED_OBLIGATION', statusCode: 422,
   });
+  stored.openAmount = 10000;
+  stored.updatedAt = { toDate: () => new Date(Number.NaN) };
+  await assert.rejects(service.get('owner', 'shop', 'payable', payable.id), {
+    code: 'INVALID_PERSISTED_DATE', statusCode: 422,
+  });
   await assert.rejects(service.list('owner', 'shop', 'payable', { page: '1.5' }), {
     code: 'INVALID_PAGINATION', statusCode: 400,
   });

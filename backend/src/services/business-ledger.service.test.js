@@ -156,4 +156,25 @@ describe('BusinessLedgerService', () => {
     expect(targetSummary.period).toMatchObject({ grossIncome: 0, grossExpense: 0, transfersIn: 2000 });
     expect(targetSummary.reconciliation).toMatchObject({ expectedCurrentBalance: 2000, recordedCurrentBalance: 2000, balanced: true });
   });
+
+  test('compares monthly cashflow from the complete persisted journal', async () => {
+    const { db, service } = createService();
+    db.records.set('businesses/shop-1/cashboxes/cash-a', {
+      name: 'Espèces', type: 'cash', openingBalance: 100, currentBalance: 110,
+      status: 'active', createdAt: new Date('2026-10-15T08:00:00.000Z'),
+    });
+    db.records.set('businesses/shop-1/journalEntries/nov-income', {
+      entryType: 'income', cashboxId: 'cash-a', amount: 20,
+      date: new Date('2026-11-10T12:00:00.000Z'),
+    });
+    db.records.set('businesses/shop-1/journalEntries/dec-expense', {
+      entryType: 'expense', cashboxId: 'cash-a', amount: 10,
+      date: new Date('2026-12-10T12:00:00.000Z'),
+    });
+    const result = await service.getCashComparison('viewer', 'shop-1', 'monthly', '2026-12', '2026-11');
+    expect(result.complete).toBe(true);
+    expect(result.changes).toMatchObject({ income: -20, expense: 10, closing: -10 });
+    await expect(service.getCashComparison('other', 'shop-1', 'monthly', '2026-12', '2026-11'))
+      .rejects.toMatchObject({ code: 'BUSINESS_ACCESS_DENIED' });
+  });
 });

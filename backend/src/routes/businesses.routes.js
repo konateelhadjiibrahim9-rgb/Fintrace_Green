@@ -17,6 +17,7 @@ router.post('/:businessId/cashboxes', ledgerController.createCashbox);
 router.get('/:businessId/cashboxes/:cashboxId/summary', ledgerController.cashboxSummary);
 router.patch('/:businessId/cashboxes/:cashboxId', ledgerController.updateCashbox);
 router.get('/:businessId/journal-entries', ledgerController.listJournalEntries);
+router.get('/:businessId/cashflow-comparison', ledgerController.cashComparison);
 router.post('/:businessId/journal-entries', ledgerController.createJournalEntry);
 router.get('/:businessId', controller.get);
 

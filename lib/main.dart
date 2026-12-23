@@ -8,6 +8,7 @@ import 'core/constants/app_strings.dart';
 import 'core/utils/app_logger.dart';
 import 'presentation/router/app_router.dart';
 import 'presentation/providers/theme_provider.dart';
+import 'presentation/providers/business_ledger_provider.dart';
 import 'data/services/notification_service.dart';
 import 'data/services/sync_service.dart';
 import 'data/services/fcm_service.dart';
@@ -65,6 +66,9 @@ class MyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Keep the PME journal outbox subscribed to connectivity for the whole
+    // foreground session, even when the ledger screen is not currently open.
+    ref.read(businessJournalSyncProvider);
     final appRouter = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeProvider);
 

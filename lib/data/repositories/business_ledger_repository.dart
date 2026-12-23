@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:fin_trace/data/models/business_model.dart';
+import 'package:fin_trace/data/models/business_journal_outbox_item.dart';
 import 'package:fin_trace/data/services/api_client.dart';
 import 'package:uuid/uuid.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class BusinessJournalFilter {
   final DateTime startDate;
@@ -54,6 +56,37 @@ class BusinessLedgerRepository {
       _uuid = uuid ?? const Uuid();
 
   String newIdempotencyKey() => _uuid.v4();
+
+  Future<BusinessJournalEntryModel> sendOutboxItem(
+    BusinessJournalOutboxItem item, {
+    required String expectedUid,
+  }) async {
+    // Race guard only; backend authorization remains authoritative.
+    if (item.ownerUid != expectedUid ||
+        FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+      throw StateError(
+        'La session a changé avant la synchronisation du journal.',
+      );
+    }
+    final options = await _api.authenticatedOptions();
+    if (FirebaseAuth.instance.currentUser?.uid != expectedUid) {
+      throw StateError(
+        'La session a changé avant la synchronisation du journal.',
+      );
+    }
+    return createJournalEntry(
+      item.businessId,
+      entryType: item.entryType,
+      cashboxId: item.cashboxId,
+      targetCashboxId: item.targetCashboxId,
+      amount: item.amount,
+      category: item.category,
+      description: item.description,
+      date: item.date,
+      idempotencyKey: item.idempotencyKey,
+      authenticatedOptions: options,
+    );
+  }
 
   Future<List<BusinessCashboxModel>> getCashboxes(String businessId) async {
     final response = await _api.get(
@@ -135,8 +168,10 @@ class BusinessLedgerRepository {
     String? description,
     required DateTime date,
     String? idempotencyKey,
+    Options? authenticatedOptions,
   }) async {
-    final authOptions = await _api.authenticatedOptions();
+    final authOptions =
+        authenticatedOptions ?? await _api.authenticatedOptions();
     final response = await _api.post(
       '/businesses/$businessId/journal-entries',
       data: {

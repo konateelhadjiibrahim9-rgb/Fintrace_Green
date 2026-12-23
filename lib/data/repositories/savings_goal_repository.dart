@@ -158,6 +158,8 @@ class SavingsGoalRepository {
     required String contributionId,
     DateTime? contributionDate,
   }) async {
+    // Backend failures propagate as DioException. Its response payload uses
+    // the shared `{ error: { code, message } }` envelope.
     if (sourceAccountId.trim().isEmpty ||
         contributionId.trim().isEmpty ||
         !amount.isFinite ||

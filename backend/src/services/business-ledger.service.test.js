@@ -171,6 +171,7 @@ describe('BusinessLedgerService', () => {
       entryType: 'expense', cashboxId: 'cash-a', amount: 10,
       date: new Date('2026-12-10T12:00:00.000Z'),
     });
+    service.clock = () => new Date('2027-01-05T00:00:00.000Z');
     const result = await service.getCashComparison('viewer', 'shop-1', 'monthly', '2026-12', '2026-11');
     expect(result.complete).toBe(true);
     expect(result.changes).toMatchObject({ income: -20, expense: 10, closing: -10 });

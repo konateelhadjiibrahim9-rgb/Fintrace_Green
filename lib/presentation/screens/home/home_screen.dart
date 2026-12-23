@@ -22,6 +22,8 @@ import 'package:fin_trace/data/models/transaction_model.dart';
 import 'package:fin_trace/data/services/transaction_account_migration_service.dart';
 import 'package:fin_trace/data/models/mobile_money_provider.dart';
 import 'package:fin_trace/presentation/providers/mobile_money_provider.dart';
+import 'package:fin_trace/presentation/providers/savings_goal_provider.dart';
+import 'package:fin_trace/presentation/widgets/savings_allocation_summary.dart';
 import 'package:fin_trace/presentation/screens/analytics/ai_analytics_screen.dart';
 import 'package:intl/intl.dart';
 
@@ -311,6 +313,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
 
+        if (userId != null)
+          SliverToBoxAdapter(
+            child: ref
+                .watch(savingsGoalsProvider(userId))
+                .when(
+                  data: (goals) => SavingsAllocationSummary(
+                    amount: calculateAllocatedSavings(goals),
+                  ),
+                  loading: () => const SizedBox.shrink(),
+                  error: (error, stackTrace) => const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text('Épargne allouée indisponible pour le moment.'),
+                  ),
+                ),
+          ),
+
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
         // Section des comptes (Bancaires + Mobile Money)
@@ -449,7 +467,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Solde Total',
+                  'Solde disponible',
                   style: TextStyle(
                     fontSize: 16,
                     color: Colors.white.withValues(alpha: 0.8),
@@ -501,7 +519,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   Widget _buildBalanceError() {
     return Text(
-      '0 FCFA',
+      'Solde indisponible',
       style: const TextStyle(
         fontSize: 36,
         fontWeight: FontWeight.bold,

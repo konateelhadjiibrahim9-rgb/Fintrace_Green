@@ -330,7 +330,7 @@ class UnifiedTransactionService {
       return totalBalance;
     } catch (e, st) {
       AppLogger.error('❌ Erreur calcul solde total unifié', e, st);
-      return 0.0;
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -358,7 +358,7 @@ class UnifiedTransactionService {
       return availableBalance;
     } catch (e, st) {
       AppLogger.error('❌ Erreur calcul solde disponible', e, st);
-      return 0.0;
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -478,6 +478,7 @@ class UnifiedTransactionService {
           },
           onError: (e, st) {
             AppLogger.error('❌ Erreur stream bancaire', e, st);
+            if (!controller.isClosed) controller.addError(e, st);
           },
         );
 
@@ -495,6 +496,7 @@ class UnifiedTransactionService {
           },
           onError: (e, st) {
             AppLogger.error('❌ Erreur stream Mobile Money', e, st);
+            if (!controller.isClosed) controller.addError(e, st);
           },
         );
 

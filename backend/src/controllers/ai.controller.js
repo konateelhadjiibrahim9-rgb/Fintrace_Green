@@ -1,6 +1,6 @@
+const { body, validationResult } = require('express-validator');
 const aiService = require('../services/ai.service');
 const logger = require('../utils/logger');
-const { body, validationResult } = require('express-validator');
 
 /**
  * Contrôleur pour les endpoints d'analyse IA
@@ -9,20 +9,20 @@ class AIController {
   /**
    * Analyse ESG des transactions
    */
-  async analyzeESG(req, res) {
+  async analyzeESG(req, res, next) {
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
         return res.status(400).json({ errors: errors.array() });
       }
 
-      const { transactions } = req.body;
+      const { transactions, userProfile } = req.body;
 
       logger.info('Demande analyse ESG reçue', {
         transactionCount: transactions?.length,
       });
 
-      const analysis = await aiService.analyzeESG(transactions);
+      const analysis = userProfile !== undefined ? await aiService.analyzeESG(transactions, userProfile) : await aiService.analyzeESG(transactions);
 
       res.json({
         success: true,
@@ -30,21 +30,19 @@ class AIController {
       });
     } catch (error) {
       logger.error('Erreur contrôleur analyse ESG:', error.message);
-      res.status(500).json({
-        success: false,
-        error: error.message,
-      });
+      if (typeof next === 'function') return next(error);
+      res.status(500).json({ success: false, message: error.message });
     }
   }
 
   /**
    * Analyse budgétaire
    */
-  async analyzeBudget(req, res) {
+  async analyzeBudget(req, res, next) {
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({ success: false, error: { code: 'AI_VALIDATION_ERROR', message: 'Données IA invalides' }, errors: errors.array() });
       }
 
       const { transactions, budget } = req.body;
@@ -61,30 +59,21 @@ class AIController {
       });
     } catch (error) {
       logger.error('Erreur contrôleur analyse budgétaire:', error.message);
-      res.status(500).json({
-        success: false,
-        error: error.message,
-      });
+      if (typeof next === 'function') return next(error);
+      res.status(500).json({ success: false, message: error.message });
     }
   }
 
   /**
    * Analyse de reçu/facture (multimodal)
    */
-  async analyzeReceipt(req, res) {
+  async analyzeReceipt(req, res, next) {
     try {
-      if (!req.file) {
-        return res.status(400).json({
-          success: false,
-          error: 'Aucune image fournie',
-        });
-      }
-
       logger.info('Demande analyse reçu reçue', {
         fileSize: req.file.size,
       });
 
-      const analysis = await aiService.analyzeReceipt(req.file.buffer);
+      const analysis = await aiService.analyzeReceipt(req.file.buffer, req.file.detectedMime);
 
       res.json({
         success: true,
@@ -92,10 +81,8 @@ class AIController {
       });
     } catch (error) {
       logger.error('Erreur contrôleur analyse reçu:', error.message);
-      res.status(500).json({
-        success: false,
-        error: error.message,
-      });
+      if (typeof next === 'function') return next(error);
+      res.status(500).json({ success: false, message: error.message });
     }
   }
 

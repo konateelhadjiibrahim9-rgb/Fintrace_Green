@@ -1,11 +1,7 @@
-<<<<<<< HEAD
-=======
-import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import '../../../domain/receipts/receipt_draft.dart';
 import 'receipt_review_dialog.dart';
 
->>>>>>> origin/main
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/business_model.dart';
@@ -643,14 +639,8 @@ class _JournalTabState extends ConsumerState<_JournalTab> {
     var type = draft == null ? 'income' : 'expense';
     String? sourceId = draft?.cashboxId ?? active.first.id;
     String? targetId = active.length > 1 ? active[1].id : null;
-<<<<<<< HEAD
-    var date = DateTime.now();
-    BusinessJournalOutboxItem? queuedItem;
-=======
     var date = draft?.date ?? DateTime.now();
-    String? pendingFingerprint;
-    String? pendingIdempotencyKey;
->>>>>>> origin/main
+    BusinessJournalOutboxItem? queuedItem;
     final created = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(

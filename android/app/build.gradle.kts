@@ -30,6 +30,11 @@ val hasReleaseSigning = requiredReleaseSigningProperties.all { property ->
 }
 val requireReleaseSigning = System.getenv("FINTRACE_REQUIRE_RELEASE_SIGNING")
     ?.equals("true", ignoreCase = true) == true
+// CI creates the production AAB unsigned and signs it in a separate, standard
+// jarsigner step. This avoids relying on AGP's bundle signing task while still
+// requiring the same release-signing material in CI.
+val buildUnsignedBundle = System.getenv("FINTRACE_UNSIGNED_AAB")
+    ?.equals("true", ignoreCase = true) == true
 
 if (requireReleaseSigning && !hasReleaseSigning) {
     throw GradleException(
@@ -100,7 +105,9 @@ android {
             // ignoré par Git et fourni uniquement par la CI ou le poste de release.
             // Sans ces propriétés, le build local est uniquement une validation
             // technique et utilise la clé debug; il ne peut pas être publié.
-            signingConfig = if (hasReleaseSigning) {
+            signingConfig = if (buildUnsignedBundle) {
+                null
+            } else if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

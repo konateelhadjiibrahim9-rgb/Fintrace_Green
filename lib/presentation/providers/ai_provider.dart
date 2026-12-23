@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/ai_insight_model.dart';
 import 'package:fin_trace/data/services/ai_service.dart';
+import 'package:fin_trace/data/services/ai_analysis_api_service.dart';
 import 'package:fin_trace/data/services/api_client.dart';
 import 'package:fin_trace/data/services/premium_ai_api_service.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
@@ -18,9 +19,11 @@ final aiServiceProvider = Provider<AIService>((ref) {
   return AIService();
 });
 
+final aiAnalysisApiServiceProvider = Provider<AiAnalysisApiService>((ref) {
+  return AiAnalysisApiService();
+});
+
 Future<String> _requireAuthenticatedUserId(Ref ref) async {
-  // Await the auth stream so loading is preserved and auth errors are not
-  // silently converted into empty AI results.
   final user = await ref.watch(authStateProvider.future);
   if (user == null) throw const AIAuthenticationRequiredException();
   return user.uid;
@@ -35,6 +38,15 @@ final aiInsightsProvider = FutureProvider.autoDispose<List<AIInsightModel>>((
 ) async {
   final userId = await _requireAuthenticatedUserId(ref);
   final aiService = ref.watch(aiServiceProvider);
+  final remoteAiService = ref.watch(aiAnalysisApiServiceProvider);
+
+  try {
+    final remoteInsights = await remoteAiService.generateBudgetInsights(userId);
+    if (remoteInsights.isNotEmpty) return remoteInsights;
+  } catch (error) {
+    remoteAiService.logFallback(error);
+  }
+
   final transactions = await ref.watch(
     unifiedTransactionsProvider(userId).future,
   );

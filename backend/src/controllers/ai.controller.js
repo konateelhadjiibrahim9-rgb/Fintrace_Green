@@ -1,14 +1,15 @@
 const { body, validationResult } = require('express-validator');
 const aiService = require('../services/ai.service');
+const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 
-/**
- * Contrôleur pour les endpoints d'analyse IA
- */
+function getAuthenticatedUid(req) {
+  const uid = req.user?.uid;
+  if (!uid) throw new AppError('Authentification requise.', 401, 'AUTH_REQUIRED');
+  return uid;
+}
+
 class AIController {
-  /**
-   * Analyse ESG des transactions
-   */
   async analyzeESG(req, res, next) {
     try {
       const errors = validationResult(req);
@@ -16,13 +17,21 @@ class AIController {
         return res.status(400).json({ errors: errors.array() });
       }
 
-      const { transactions, userProfile } = req.body;
+      if (req.body?.transactions === undefined || (req.body?.userId !== undefined && req.user?.uid)) {
+        const userId = getAuthenticatedUid(req);
+        const analysis = await aiService.analyzeESGForUser(userId);
+        logger.info('AI ESG analysis generated');
+        return res.json({ success: true, data: analysis });
+      }
 
+      const { transactions, userProfile } = req.body || {};
       logger.info('Demande analyse ESG reçue', {
         transactionCount: transactions?.length,
       });
 
-      const analysis = userProfile !== undefined ? await aiService.analyzeESG(transactions, userProfile) : await aiService.analyzeESG(transactions);
+      const analysis = userProfile !== undefined
+        ? await aiService.analyzeESG(transactions, userProfile)
+        : await aiService.analyzeESG(transactions);
 
       res.json({
         success: true,
@@ -35,18 +44,25 @@ class AIController {
     }
   }
 
-  /**
-   * Analyse budgétaire
-   */
   async analyzeBudget(req, res, next) {
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
-        return res.status(400).json({ success: false, error: { code: 'AI_VALIDATION_ERROR', message: 'Données IA invalides' }, errors: errors.array() });
+        return res.status(400).json({
+          success: false,
+          error: { code: 'AI_VALIDATION_ERROR', message: 'Données IA invalides' },
+          errors: errors.array(),
+        });
       }
 
-      const { transactions, budget } = req.body;
+      if (req.body?.transactions === undefined || (req.body?.userId !== undefined && req.user?.uid)) {
+        const userId = getAuthenticatedUid(req);
+        const analysis = await aiService.analyzeBudgetForUser(userId);
+        logger.info('AI budget analysis generated');
+        return res.json({ success: true, data: analysis });
+      }
 
+      const { transactions, budget } = req.body || {};
       logger.info('Demande analyse budgétaire reçue', {
         transactionCount: transactions?.length,
       });
@@ -64,16 +80,16 @@ class AIController {
     }
   }
 
-  /**
-   * Analyse de reçu/facture (multimodal)
-   */
   async analyzeReceipt(req, res, next) {
     try {
+      if (!req.file) {
+        throw new AppError('Aucune image fournie.', 400, 'AI_IMAGE_REQUIRED');
+      }
       logger.info('Demande analyse reçu reçue', {
         fileSize: req.file.size,
       });
 
-      const analysis = await aiService.analyzeReceipt(req.file.buffer, req.file.detectedMime);
+      const analysis = await aiService.analyzeReceipt(req.file.buffer, req.file.detectedMime || req.file.mimetype);
 
       res.json({
         success: true,
@@ -86,9 +102,6 @@ class AIController {
     }
   }
 
-  /**
-   * Validation middleware pour analyse ESG
-   */
   validateESGAnalysis() {
     return [
       body('transactions')
@@ -97,9 +110,6 @@ class AIController {
     ];
   }
 
-  /**
-   * Validation middleware pour analyse budgétaire
-   */
   validateBudgetAnalysis() {
     return [
       body('transactions')

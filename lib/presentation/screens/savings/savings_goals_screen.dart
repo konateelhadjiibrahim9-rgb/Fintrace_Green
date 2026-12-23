@@ -1,3 +1,5 @@
+// TODO: migrate after material_ui is declared and resolved for this app.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +12,8 @@ import 'package:fin_trace/data/models/savings_goal_model.dart';
 import 'package:fin_trace/data/models/account_model.dart';
 import 'package:fin_trace/data/models/mobile_money_account.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
+import 'package:fin_trace/core/utils/user_facing_error.dart';
+import 'package:fin_trace/presentation/widgets/savings_allocation_summary.dart';
 
 class SavingsGoalsScreen extends ConsumerStatefulWidget {
   const SavingsGoalsScreen({super.key});
@@ -46,6 +50,9 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
 
               return ListView(
                 children: [
+                  SavingsAllocationSummary(
+                    amount: calculateAllocatedSavings(goals),
+                  ),
                   if (activeGoals.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.all(16),
@@ -297,7 +304,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
             }
           } catch (e) {
             if (context.mounted) {
-              AppSnackbar.showError(context, 'Erreur: $e');
+              AppSnackbar.showError(context, userFacingErrorMessage(e));
             }
           }
         },
@@ -313,9 +320,11 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
           context: context,
           builder: (context) => _AddGoalDialog(
             userId: user.uid,
-            onGoalCreated: (goal) {
-              ref.read(savingsGoalNotifierProvider.notifier).create(goal);
-              Navigator.pop(context);
+            onGoalCreated: (goal) async {
+              await ref.read(savingsGoalNotifierProvider.notifier).create(goal);
+              if (context.mounted) {
+                AppSnackbar.showSuccess(context, 'Objectif créé');
+              }
             },
           ),
         );
@@ -326,7 +335,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
 
 class _AddGoalDialog extends ConsumerStatefulWidget {
   final String userId;
-  final Function(SavingsGoalModel) onGoalCreated;
+  final Future<void> Function(SavingsGoalModel) onGoalCreated;
 
   const _AddGoalDialog({required this.userId, required this.onGoalCreated});
 
@@ -340,6 +349,7 @@ class _AddGoalDialogState extends ConsumerState<_AddGoalDialog> {
   late TextEditingController _amountController;
   DateTime _deadline = DateTime.now().add(const Duration(days: 30));
   final List<String> _selectedAccountIds = [];
+  bool _isCreating = false;
 
   @override
   void initState() {
@@ -524,25 +534,60 @@ class _AddGoalDialogState extends ConsumerState<_AddGoalDialog> {
           child: const Text('Annuler'),
         ),
         ElevatedButton(
-          onPressed: () {
-            final goal = SavingsGoalModel(
-              id: DateTime.now().millisecondsSinceEpoch.toString(),
-              userId: widget.userId,
-              name: _nameController.text,
-              description: _descriptionController.text,
-              targetAmount: double.tryParse(_amountController.text) ?? 0,
-              currentAmount: 0,
-              deadline: _deadline,
-              icon: '🎯',
-              color: '#FF6B6B',
-              isCompleted: false,
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-              sourceAccountIds: _selectedAccountIds,
-            );
-            widget.onGoalCreated(goal);
-          },
-          child: const Text('Créer'),
+          onPressed: _isCreating
+              ? null
+              : () async {
+                  final name = _nameController.text.trim();
+                  final targetAmount = double.tryParse(_amountController.text);
+                  if (name.isEmpty ||
+                      targetAmount == null ||
+                      !targetAmount.isFinite ||
+                      targetAmount <= 0) {
+                    AppSnackbar.showError(
+                      context,
+                      'Saisissez un nom et un montant cible valide supérieur à zéro.',
+                    );
+                    return;
+                  }
+
+                  final now = DateTime.now();
+                  final goal = SavingsGoalModel(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    userId: widget.userId,
+                    name: name,
+                    description: _descriptionController.text,
+                    targetAmount: targetAmount,
+                    currentAmount: 0,
+                    deadline: _deadline,
+                    icon: '🎯',
+                    color: '#FF6B6B',
+                    isCompleted: false,
+                    createdAt: now,
+                    updatedAt: now,
+                    sourceAccountIds: _selectedAccountIds,
+                  );
+                  setState(() => _isCreating = true);
+                  try {
+                    await widget.onGoalCreated(goal);
+                    if (context.mounted) Navigator.pop(context);
+                  } catch (error) {
+                    if (context.mounted) {
+                      AppSnackbar.showError(
+                        context,
+                        userFacingErrorMessage(error),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isCreating = false);
+                  }
+                },
+          child: _isCreating
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Créer'),
         ),
       ],
     );

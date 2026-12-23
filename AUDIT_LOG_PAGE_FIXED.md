@@ -235,7 +235,7 @@ const auditResponse = await axios.get('http://localhost:3000/api/admin/audit-log
 
 ### 🔐 **Identifiants**
 📧 **admin@fintrace.ci**  
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 ---
 
@@ -288,5 +288,5 @@ Vous avez maintenant :
 *Next Step: USE AUDIT LOG FUNCTIONALITY*  
 *Audit Log Page: http://localhost:8080/audit-log*  
 *API URL: http://localhost:3000/api/admin/audit-logs*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

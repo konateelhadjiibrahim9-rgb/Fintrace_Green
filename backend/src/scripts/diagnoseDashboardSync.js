@@ -7,7 +7,7 @@ async function diagnoseDashboardSync() {
     // 1. Login admin
     const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     });
     
     const token = loginResponse.data.data.token;

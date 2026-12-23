@@ -13,6 +13,7 @@ import AuditLogPage from './pages/AuditLogPage';
 import SettingsPage from './pages/SettingsPage';
 import DiagnosticPage from './pages/DiagnosticPage';
 import AnalyticsDashboard from './pages/AnalyticsDashboard';
+import BusinessesPage from './pages/BusinessesPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -28,6 +29,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="users/:id" element={<UserDetailPage />} />
+        <Route path="businesses" element={<BusinessesPage />} />
         <Route path="subscriptions" element={<SubscriptionsPage />} />
         <Route path="transactions" element={<TransactionsPage />} />
         <Route path="admins" element={<AdminsPage />} />

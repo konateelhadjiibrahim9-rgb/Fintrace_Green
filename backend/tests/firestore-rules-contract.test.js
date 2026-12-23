@@ -31,3 +31,16 @@ describe('Firestore transaction rules contract', () => {
     expect(transactionBlock[1]).not.toContain('request.resource.data.userId');
   });
 });
+
+describe('Firestore invoice rules contract', () => {
+  const invoiceBlock = rules.match(
+    /^      match \/invoices\/\{[^}]+\} \{([\s\S]*?)\n      \}/m,
+  );
+
+  test('invoice owners cannot set paid status from the client', () => {
+    expect(invoiceBlock).not.toBeNull();
+    expect(invoiceBlock[1]).toContain('allow update: if owner(uid)');
+    expect(invoiceBlock[1]).not.toContain("'PAID'");
+    expect(invoiceBlock[1]).not.toContain("'paidAt'");
+  });
+});

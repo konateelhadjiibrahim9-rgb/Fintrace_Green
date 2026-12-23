@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const { getAuth, getDb } = require('../config/firebase');
 const { AppError } = require('./errorHandler');
 const logger = require('../utils/logger');
-const { resolveAuthorization } = require('./adminAuthorization');
+const { resolveAuthorization, normalizeRole } = require('./adminAuthorization');
 
 async function loadAuthorization(uid) {
   const db = getDb();
@@ -90,11 +90,28 @@ function requireSuperAdminForUserPrivileges(req, res, next) {
   return requireSuperAdmin(req, res, next);
 }
 
+/**
+ * Création d'un compte : un admin simple ne peut créer qu'un utilisateur
+ * standard (rôle `user`, non admin, sans permissions, abonnement gratuit).
+ * Tout champ privilégié exige un super administrateur.
+ */
+function requireSuperAdminForPrivilegedCreate(req, res, next) {
+  const body = req.body || {};
+  const privileged =
+    (body.role !== undefined && normalizeRole(body.role) !== 'user') ||
+    body.isAdmin === true ||
+    (Array.isArray(body.permissions) && body.permissions.length > 0) ||
+    (body.subscription !== undefined && String(body.subscription).toLowerCase() !== 'free');
+  if (!privileged) return next();
+  return requireSuperAdmin(req, res, next);
+}
+
 module.exports = { 
   authenticateUser, 
   requireAdmin, 
   requireSuperAdmin,
   requireSuperAdminForUserPrivileges,
+  requireSuperAdminForPrivilegedCreate,
   authMiddleware: authenticateUser,
   adminMiddleware: requireAdmin,
   loadAuthorization,

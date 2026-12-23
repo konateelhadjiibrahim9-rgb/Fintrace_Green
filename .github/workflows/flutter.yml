@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -45,6 +48,12 @@ jobs:
         android_sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
         sudo rm -rf "$android_sdk/system-images" "$android_sdk/emulator"
         df -h /
+
+    # Restore Gradle dependencies after disk cleanup to avoid repeated Maven downloads.
+    - name: Cache Gradle dependencies
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-provider: basic
     
     - name: Install dependencies
       run: flutter pub get
@@ -68,7 +77,27 @@ jobs:
     # The signed AAB remains exclusively in ci_cd.yml after key injection.
     - name: Build Debug APK
       # Validate Android packaging with one ABI to keep the CI artifact within runner disk limits.
-      run: flutter build apk --flavor production --debug --target-platform android-arm64
+      run: |
+        set -uo pipefail
+        attempt=1
+        build_log="${RUNNER_TEMP}/flutter-build-apk.log"
+
+        while [ "$attempt" -le 3 ]; do
+          flutter build apk --flavor production --debug --target-platform android-arm64 2>&1 | tee "$build_log"
+          build_status=${PIPESTATUS[0]}
+          if [ "$build_status" -eq 0 ]; then
+            exit 0
+          fi
+
+          if ! grep -Eiq 'HTTP 429|status code 429|Too Many Requests' "$build_log" || [ "$attempt" -eq 3 ]; then
+            exit "$build_status"
+          fi
+
+          delay=$((attempt * 20))
+          echo "Detected HTTP 429 while resolving dependencies; retrying in ${delay}s (attempt $((attempt + 1))/3)." >&2
+          sleep "$delay"
+          attempt=$((attempt + 1))
+        done
     
     - name: Build Web
       # Build the Wasm target at O2; suppress the separate compatibility dry run.

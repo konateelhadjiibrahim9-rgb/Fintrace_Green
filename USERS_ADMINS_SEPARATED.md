@@ -146,7 +146,7 @@ Séparation correcte: ✅
 - **Authentification** : http://localhost:8080/login
 
 ### 🔐 **Authentification**
-- **Identifiants** : admin@fintrace.ci / FinTrace@Admin2026!
+- **Identifiants** : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 - **Accès** : Les deux pages accessibles avec droits admin
 - **Sécurité** : Middleware `requireAdmin` fonctionnel
 
@@ -227,7 +227,7 @@ La séparation **Utilisateurs/Administrateurs** est maintenant :
 🔗 **Utilisateurs :** http://localhost:8080/users
 🛡️ **Administrateurs :** http://localhost:8080/admins
 📧 **admin@fintrace.ci**
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 Vous avez maintenant :
 - ✅ **2 utilisateurs standards** sur la page dédiée
@@ -254,5 +254,5 @@ Vous avez maintenant :
 *Next Step: USE SEPARATED PAGES*  
 *Users Page: http://localhost:8080/users*  
 *Admins Page: http://localhost:8080/admins*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

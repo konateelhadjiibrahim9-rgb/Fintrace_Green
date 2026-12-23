@@ -20,6 +20,7 @@ class PushNotificationService {
    * @returns {Promise<boolean>} Succès de l'envoi
    */
   async sendToUser(userId, notification) {
+    let fcmToken;
     try {
       AppLogger.info(`🔔 Envoi notification à l'utilisateur ${userId}`);
 
@@ -32,7 +33,7 @@ class PushNotificationService {
       }
 
       const userData = userDoc.data();
-      const fcmToken = userData.fcmToken;
+      fcmToken = userData.fcmToken;
 
       if (!fcmToken) {
         AppLogger.error(`❌ Token FCM non trouvé pour l'utilisateur ${userId}`);
@@ -73,7 +74,10 @@ class PushNotificationService {
       AppLogger.error(`❌ Erreur envoi notification: ${error.message}`);
       
       // Gérer les tokens invalides
-      if (error.code === 'messaging/registration-token-not-registered') {
+      if (
+        error.code === 'messaging/registration-token-not-registered'
+        && fcmToken
+      ) {
         AppLogger.warn(`⚠️ Token FCM invalide pour l'utilisateur ${userId}, suppression...`);
         await this.unregisterToken(userId, fcmToken);
       }
@@ -209,8 +213,16 @@ class PushNotificationService {
    */
   async unregisterToken(userId, token) {
     try {
-      await admin.firestore().collection('users').doc(userId).update({
-        fcmToken: admin.firestore.FieldValue.delete(),
+      const db = admin.firestore();
+      const userRef = db.collection('users').doc(userId);
+
+      await db.runTransaction(async (transaction) => {
+        const userDoc = await transaction.get(userRef);
+        if (userDoc.exists && userDoc.data().fcmToken === token) {
+          transaction.update(userRef, {
+            fcmToken: admin.firestore.FieldValue.delete(),
+          });
+        }
       });
 
       AppLogger.info(`✅ Token FCM supprimé pour l'utilisateur ${userId}`);

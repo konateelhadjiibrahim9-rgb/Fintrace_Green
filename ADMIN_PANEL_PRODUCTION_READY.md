@@ -43,7 +43,7 @@
 ### **1. Admin Panel Production**
 🔗 **URL** : http://localhost:8080
 - 📧 Email : admin@fintrace.ci
-- 🔑 Mot de passe : FinTrace@Admin2026!
+- 🔑 Mot de passe : <ADMIN_DEFAULT_PASSWORD>
 - 📊 Dashboard : Analytics avec données
 - 👥 Utilisateurs : Gestion complète
 - 💰 Transactions : Suivi détaillé
@@ -88,7 +88,7 @@ Start-Process -FilePath "node" -ArgumentList "serve.js"
 
 ### **2. Accéder à l'Interface**
 1. **Ouvrir** : http://localhost:8080
-2. **Se connecter** : admin@fintrace.ci / FinTrace@Admin2026!
+2. **Se connecter** : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 3. **Explorer** : Dashboard et fonctionnalités
 
 ### **3. Vérifier le Fonctionnement**
@@ -228,7 +228,7 @@ L'admin panel **FinTrace Green** est maintenant :
 
 🔗 **http://localhost:8080**
 📧 **admin@fintrace.ci**
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 Vous avez maintenant une interface d'administration complète avec :
 - Dashboard analytics fonctionnel
@@ -275,5 +275,5 @@ http://localhost:8080
 *Assets: ✅ SERVED*  
 *Next Step: USE ADMIN PANEL*  
 *Admin Panel: http://localhost:8080*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

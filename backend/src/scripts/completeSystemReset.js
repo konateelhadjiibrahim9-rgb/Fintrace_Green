@@ -221,7 +221,7 @@ async function completeSystemReset() {
         const axios = require('axios');
         const testLogin = await axios.post('http://localhost:3000/api/auth/admin/login', {
           email: 'admin@fintrace.ci',
-          password: 'FinTrace@Admin2026!'
+          password: process.env.ADMIN_DEFAULT_PASSWORD
         });
         
         if (testLogin.data.success) {
@@ -251,14 +251,14 @@ async function completeSystemReset() {
     
     console.log('\n🔐 COMPTE SUPER ADMIN CONSERVÉ:');
     console.log('   • Email: admin@fintrace.ci');
-    console.log('   • Mot de passe: FinTrace@Admin2026!');
+    console.log('   • Mot de passe: (voir ADMIN_DEFAULT_PASSWORD)');
     console.log('   • Rôle: super_admin');
     console.log('   • Statut: Actif');
     
     console.log('\n🌐 ACCÈS SYSTÈME:');
     console.log('   • Backend API: http://localhost:3000/api');
     console.log('   • Frontend: http://localhost:8080 (à démarrer)');
-    console.log('   • Login: admin@fintrace.ci / FinTrace@Admin2026!');
+    console.log('   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)');
     
     console.log('\n📋 ÉTAT DU SYSTÈME:');
     console.log('   🟢 Base de données: Complètement nettoyée');

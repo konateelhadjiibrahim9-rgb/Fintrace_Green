@@ -9,6 +9,9 @@ import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
+double pdfScoreOrDefault(Object? value, double fallback) =>
+    value is num ? value.toDouble() : fallback;
+
 /// Service de génération de documents PDF
 /// Génère des rapports financiers et ESG avec mise en forme professionnelle
 class PdfExportService {
@@ -116,7 +119,7 @@ class PdfExportService {
       final userDoc = await _firestore.collection('users').doc(userId).get();
       final userData = userDoc.data() ?? {};
       final esgScore = userData['esgScore'] as Map<String, dynamic>? ?? {};
-      final carbonScore = esgScore['carbon'] as double? ?? 50.0;
+      final carbonScore = pdfScoreOrDefault(esgScore['carbon'], 50.0);
 
       final transactionsQuery = await _firestore
           .collection('transactions')
@@ -222,9 +225,9 @@ class PdfExportService {
         }
       }
 
-      final carbonScore = esgScore['carbon'] as double? ?? 50.0;
-      final socialScore = esgScore['social'] as double? ?? 50.0;
-      final governanceScore = esgScore['governance'] as double? ?? 50.0;
+      final carbonScore = pdfScoreOrDefault(esgScore['carbon'], 50.0);
+      final socialScore = pdfScoreOrDefault(esgScore['social'], 50.0);
+      final governanceScore = pdfScoreOrDefault(esgScore['governance'], 50.0);
 
       final pdf = pw.Document();
 
@@ -794,7 +797,7 @@ class PdfExportService {
           ),
           pw.SizedBox(height: 8),
           pw.Text(
-            (esgScore['total'] as double? ?? 50.0).toStringAsFixed(0),
+            pdfScoreOrDefault(esgScore['total'], 50.0).toStringAsFixed(0),
             style: pw.TextStyle(
               fontSize: 48,
               fontWeight: pw.FontWeight.bold,
@@ -809,7 +812,7 @@ class PdfExportService {
                 children: [
                   pw.Text('Carbone'),
                   pw.Text(
-                    (esgScore['carbon'] as double? ?? 0).toStringAsFixed(0),
+                    pdfScoreOrDefault(esgScore['carbon'], 0).toStringAsFixed(0),
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ],
@@ -818,7 +821,7 @@ class PdfExportService {
                 children: [
                   pw.Text('Social'),
                   pw.Text(
-                    (esgScore['social'] as double? ?? 0).toStringAsFixed(0),
+                    pdfScoreOrDefault(esgScore['social'], 0).toStringAsFixed(0),
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ],
@@ -827,7 +830,10 @@ class PdfExportService {
                 children: [
                   pw.Text('Gouvernance'),
                   pw.Text(
-                    (esgScore['governance'] as double? ?? 0).toStringAsFixed(0),
+                    pdfScoreOrDefault(
+                      esgScore['governance'],
+                      0,
+                    ).toStringAsFixed(0),
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ],

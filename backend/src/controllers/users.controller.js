@@ -4,7 +4,9 @@ const fcmService = require('../services/fcm.service');
 class UsersController {
   async create(req, res, next) {
     try {
-      const user = await userService.createUser(req.body);
+      const user = await userService.createUser(req.body, {
+        allowPrivilegeChanges: req.user?.isSuperAdmin === true,
+      });
       res.status(201).json({ success: true, data: user });
     } catch (error) { next(error); }
   }
@@ -27,6 +29,7 @@ class UsersController {
     try {
       const user = await userService.updateUser(req.params.id, req.body, {
         allowPrivilegeChanges: req.user?.isSuperAdmin === true,
+        actor: req.user,
       });
       res.json({ success: true, data: user });
     } catch (error) { next(error); }
@@ -34,7 +37,7 @@ class UsersController {
 
   async remove(req, res, next) {
     try {
-      const result = await userService.deleteUser(req.params.id);
+      const result = await userService.deleteUser(req.params.id, { actor: req.user });
       res.json({ success: true, data: result });
     } catch (error) { next(error); }
   }

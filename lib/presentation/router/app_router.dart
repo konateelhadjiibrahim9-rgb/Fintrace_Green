@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fin_trace/data/models/business_model.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/auth/splash_screen.dart';
@@ -21,6 +22,8 @@ import '../screens/analytics/ai_analytics_screen.dart';
 import '../screens/budget/budget_screen.dart';
 import '../screens/profile/profile_screen_v3.dart';
 import '../screens/profile/about_screen.dart';
+import '../screens/businesses/businesses_screen.dart';
+import '../screens/businesses/business_ledger_screen.dart';
 import '../screens/settings/advanced_settings_screen.dart';
 import '../../presentation/providers/firebase_auth_provider.dart';
 
@@ -222,6 +225,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/about',
         name: 'about',
         builder: (context, state) => const AboutScreen(),
+      ),
+      GoRoute(
+        path: '/businesses',
+        name: 'businesses',
+        builder: (context, state) => const BusinessesScreen(),
+      ),
+      GoRoute(
+        path: '/businesses/:businessId/ledger',
+        name: 'business-ledger',
+        builder: (context, state) {
+          final business = state.extra as BusinessModel?;
+          return BusinessLedgerScreen(
+            businessId: state.pathParameters['businessId']!,
+            businessName: business?.name ?? 'Entreprise',
+            role: business?.role,
+          );
+        },
       ),
       GoRoute(
         path: '/settings/advanced',

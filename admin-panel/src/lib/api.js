@@ -1,10 +1,19 @@
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_URL?.replace(/\/+$/, '');
+const configuredApiBase = import.meta.env.VITE_API_URL?.replace(/\/+$/, '');
+const apiBase = configuredApiBase
+  ? /\/api$/i.test(configuredApiBase)
+    ? configuredApiBase
+    : `${configuredApiBase}/api`
+  : import.meta.env.DEV
+    ? '/api'
+    : '';
 
-if (!API_BASE) {
+if (!apiBase) {
   throw new Error('VITE_API_URL doit être configurée pour l’espace administrateur.');
 }
+
+const API_BASE = apiBase;
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -39,16 +48,23 @@ api.interceptors.response.use(
 );
 
 export const authApi = {
+  // Legacy helper retained for import compatibility: admin login uses Firebase Auth,
+  // then GET /auth/me. The backend's POST /auth/admin/login returns 410 AUTH_FLOW_RETIRED.
   login: (data) => api.post('/auth/admin/login', data),
   getProfile: () => api.get('/auth/me'),
 };
 
 export const usersApi = {
+  create: (data) => api.post('/users', data),
   getAll: (params) => api.get('/users', { params }),
   getById: (id) => api.get(`/users/${id}`),
   update: (id, data) => api.put(`/users/${id}`, data),
   remove: (id) => api.delete(`/users/${id}`),
   getActivity: (id, params) => api.get(`/users/${id}/activity`, { params }),
+};
+
+export const businessesApi = {
+  getAll: (params) => api.get('/businesses/admin', { params }),
 };
 
 export const subscriptionsApi = {

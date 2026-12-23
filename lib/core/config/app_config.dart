@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Configuration de l'application FinTrace
 ///
 /// Contient les constantes globales et les paramètres de configuration
@@ -20,7 +22,7 @@ class AppConfig {
   static const int apiTimeoutSeconds = 30;
 
   /// Activer le mode debug
-  static const bool isDebugMode = true;
+  static const bool isDebugMode = kDebugMode;
 
   /// Nom de l'application
   static const String appName = 'FinTrace Green';

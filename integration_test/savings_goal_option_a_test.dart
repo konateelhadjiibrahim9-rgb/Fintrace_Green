@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,7 +226,13 @@ void main() {
           amount: 70001,
           contributionId: 'contribution-insufficient-$suffix',
         ),
-        throwsStateError,
+        throwsA(
+          isA<DioException>().having(
+            (error) => error.response?.statusCode,
+            'HTTP status code',
+            400,
+          ),
+        ),
       );
       expect(
         (await accountRepository.getAccountById(
@@ -440,7 +447,13 @@ void main() {
           amount: 1,
           contributionId: 'cross-user-$suffix',
         ),
-        throwsA(isA<StateError>()),
+        throwsA(
+          isA<DioException>().having(
+            (error) => error.response?.statusCode,
+            'HTTP status code',
+            404,
+          ),
+        ),
       );
     } finally {
       container.dispose();

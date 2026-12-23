@@ -29,7 +29,7 @@ async function globalProjectVerification() {
     try {
       const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
         email: 'admin@fintrace.ci',
-        password: 'FinTrace@Admin2026!'
+        password: process.env.ADMIN_DEFAULT_PASSWORD
       });
       
       token = loginResponse.data.data.token;
@@ -345,7 +345,7 @@ async function globalProjectVerification() {
     console.log('\n🌐 Accès pour test manuel:');
     console.log('   • Frontend: http://localhost:8080');
     console.log('   • Backend API: http://localhost:3000/api');
-    console.log('   • Login: admin@fintrace.ci / FinTrace@Admin2026!');
+    console.log('   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)');
     
     console.log('\n📝 Recommandations:');
     if (successApis < totalApis) {

@@ -20,7 +20,7 @@ const API_URL = 'http://localhost:3000/api';
 // Configuration admin
 const ADMIN_CREDENTIALS = {
   email: 'admin@fintrace.ci',
-  password: 'FinTrace@Admin2026!'
+  password: process.env.ADMIN_DEFAULT_PASSWORD
 };
 
 class FinTraceTester {

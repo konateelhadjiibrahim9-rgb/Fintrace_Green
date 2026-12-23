@@ -52,7 +52,7 @@ server: {
 ### **1. Admin Panel**
 🔗 **URL** : http://localhost:5174
 - 📧 Email : admin@fintrace.ci
-- 🔑 Mot de passe : FinTrace@Admin2026!
+- 🔑 Mot de passe : <ADMIN_DEFAULT_PASSWORD>
 - 📊 Dashboard : Analytics avec données
 - 👥 Utilisateurs : Gestion complète
 - 💰 Transactions : Suivi détaillé
@@ -90,7 +90,7 @@ server: {
 
 ### **1. Accéder à l'Admin Panel**
 1. **Ouvrir** : http://localhost:5174
-2. **Se connecter** : admin@fintrace.ci / FinTrace@Admin2026!
+2. **Se connecter** : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 3. **Explorer** : Dashboard et fonctionnalités
 
 ### **2. Vérifier le Fonctionnement**
@@ -200,7 +200,7 @@ L'admin panel **FinTrace Green** est maintenant :
 
 🔗 **http://localhost:5174**
 📧 **admin@fintrace.ci**
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 Vous avez maintenant une interface d'administration complète avec :
 - Dashboard analytics fonctionnel
@@ -239,5 +239,5 @@ Vous avez maintenant une interface d'administration complète avec :
 *Assets: ✅ SERVING*  
 *Next Step: USE ADMIN PANEL*  
 *Admin Panel: http://localhost:5174*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

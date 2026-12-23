@@ -53,7 +53,7 @@ Résolution des problèmes identifiés lors du parcours utilisateur avec MCP Chr
    ```bash
    curl -X POST http://localhost:3000/api/auth/admin/login \
      -H "Content-Type: application/json" \
-     -d '{"email":"admin@fintrace.ci","password":"FinTrace@Admin2026!"}'
+     -d '{"email":"admin@fintrace.ci","password":"<ADMIN_DEFAULT_PASSWORD>"}'
    ```
    - Résultat: `{"success":false,"error":{"code":"INVALID_ADMIN_CREDENTIALS","message":`
    - ❌ Credentials incorrects
@@ -75,7 +75,7 @@ Résolution des problèmes identifiés lors du parcours utilisateur avec MCP Chr
 #### Résolution
 - **Cause**: Le mot de passe utilisé dans les tests était incorrect
 - **Mot de passe correct**: `FinTrace@SuperAdmin2026!`
-- **Mot de passe incorrect**: `FinTrace@Admin2026!`
+- **Mot de passe incorrect**: `<ADMIN_DEFAULT_PASSWORD>`
 - **Action**: Utiliser le mot de passe correct pour les tests
 
 #### Test avec MCP Chrome DevTools
@@ -205,7 +205,7 @@ location /admin {
 
 ### 2. Mot de passe Admin
 **Mot de passe correct**: FinTrace@SuperAdmin2026!
-**Mot de passe incorrect**: FinTrace@Admin2026!
+**Mot de passe incorrect**: <ADMIN_DEFAULT_PASSWORD>
 
 ---
 

@@ -175,7 +175,7 @@
 
 ### 🔗 **URL de Test**
 - **Page administrateurs** : http://localhost:8080/admins
-- **Login requis** : admin@fintrace.ci / FinTrace@Admin2026!
+- **Login requis** : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 
 ### 📱 **Scénarios de Test**
 1. **Vue desktop** : Tableau plein écran
@@ -228,5 +228,5 @@ Vous avez maintenant :
 *Performance: ✅ CSS OPTIMIZED*  
 *Next Step: ✅ APPLY TO OTHER TABLE PAGES*  
 *Admins Page: http://localhost:8080/admins*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

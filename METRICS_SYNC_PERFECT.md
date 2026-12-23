@@ -222,7 +222,7 @@ const analytics = {
 
 ### 🔐 **Identifiants**
 📧 **admin@fintrace.ci**  
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 ---
 
@@ -279,5 +279,5 @@ Vous avez maintenant :
 *Subscriptions URL: http://localhost:8080/subscriptions*  
 *API Dashboard: http://localhost:3000/api/analytics/dashboard*  
 *API Subscriptions: http://localhost:3000/api/subscriptions/stats*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

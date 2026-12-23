@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/repositories/firebase_budget_repository.dart';
 import 'package:fin_trace/data/models/budget_model.dart';
-import 'package:fin_trace/core/utils/app_logger.dart';
+import 'package:fin_trace/core/utils/monthly_budget_calculator.dart';
 import 'package:fin_trace/presentation/providers/transaction_provider.dart';
 import 'package:fin_trace/presentation/providers/unified_transaction_provider.dart';
 import 'package:fin_trace/data/models/transaction_model.dart';
@@ -48,12 +48,40 @@ class BudgetWithProgress {
   });
 }
 
+/// Calendar month used to calculate a budget. Month bounds are local calendar
+/// values and are intentionally explicit so a refresh cannot silently change
+/// the period while loading.
+class BudgetPeriod {
+  final int year;
+  final int month;
+
+  const BudgetPeriod(this.year, this.month) : assert(month >= 1 && month <= 12);
+
+  factory BudgetPeriod.current([DateTime? now]) {
+    final date = now ?? DateTime.now();
+    return BudgetPeriod(date.year, date.month);
+  }
+
+  bool contains(DateTime date) {
+    final local = date.toLocal();
+    return local.year == year && local.month == month;
+  }
+}
+
+class BudgetProgressQuery {
+  final String userId;
+  final BudgetPeriod period;
+
+  const BudgetProgressQuery({required this.userId, required this.period});
+}
+
 // Budgets with progress provider
 final budgetsWithProgressProvider =
-    FutureProvider.family<List<BudgetWithProgress>, String>((
+    FutureProvider.family<List<BudgetWithProgress>, BudgetProgressQuery>((
       ref,
-      userId,
+      query,
     ) async {
+      final userId = query.userId;
       ref.watch(budgetRefreshProvider);
       // Rafraîchir aussi quand les transactions changent
       ref.watch(transactionRefreshProvider);
@@ -66,20 +94,19 @@ final budgetsWithProgressProvider =
         userId,
       );
 
-      // Regrouper les dépenses par catégorie
-      final Map<String, double> expensesByCategory = {};
-      for (final unifiedTx in allUnifiedTransactions) {
-        if (unifiedTx.type == TransactionType.expense) {
-          final category = unifiedTx.categoryName ?? 'Dépense';
-          AppLogger.info(
-            '📊 Dépense trouvée (${unifiedTx.accountType == AccountType.mobileMoney ? "MM" : "Banque"}): $category = ${unifiedTx.amount}',
-          );
-          expensesByCategory[category] =
-              (expensesByCategory[category] ?? 0) + unifiedTx.amount;
-        }
-      }
-      AppLogger.info(
-        '📊 Dépenses par catégorie (unifiées): $expensesByCategory',
+      // La progression suit le mois calendaire local et inclut les dépenses
+      // bancaires comme Mobile Money. Les erreurs de récupération remontent
+      // jusqu'au provider et ne sont jamais converties en zéro dépense.
+      final expensesByCategory = calculateCurrentMonthExpensesByCategory(
+        allUnifiedTransactions.map(
+          (transaction) => BudgetExpenseEntry(
+            date: transaction.date,
+            category: transaction.categoryName,
+            amount: transaction.amount,
+            isExpense: transaction.type == TransactionType.expense,
+          ),
+        ),
+        now: DateTime.now(),
       );
 
       // Calculer les budgets avec leur progression
@@ -125,6 +152,7 @@ class _BudgetCreationNotifier extends StateNotifier<AsyncValue<void>> {
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -137,6 +165,7 @@ class _BudgetCreationNotifier extends StateNotifier<AsyncValue<void>> {
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -149,6 +178,7 @@ class _BudgetCreationNotifier extends StateNotifier<AsyncValue<void>> {
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+      Error.throwWithStackTrace(e, st);
     }
   }
 }

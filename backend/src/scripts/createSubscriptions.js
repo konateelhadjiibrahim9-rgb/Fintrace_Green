@@ -143,7 +143,7 @@ async function createSubscriptions() {
       // Login admin
       const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
         email: 'admin@fintrace.ci',
-        password: 'FinTrace@Admin2026!'
+        password: process.env.ADMIN_DEFAULT_PASSWORD
       });
       
       const token = loginResponse.data.data.token;
@@ -168,7 +168,7 @@ async function createSubscriptions() {
       if (apiSubs.length > 0) {
         console.log('🎉 API Abonnements fonctionne parfaitement !');
         console.log(`   • URL: http://localhost:8080/subscriptions`);
-        console.log(`   • Login: admin@fintrace.ci / FinTrace@Admin2026!`);
+        console.log(`   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)`);
       } else {
         console.log('❌ API Abonnements ne retourne aucune donnée');
       }

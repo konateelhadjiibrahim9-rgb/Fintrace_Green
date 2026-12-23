@@ -5,6 +5,7 @@
 # - FIREBASE_CLIENT_EMAIL (from serviceAccountKey.json)
 # - FIREBASE_PRIVATE_KEY (from serviceAccountKey.json, with \n preserved)
 # - JWT_SECRET (generate with: openssl rand -base64 32)
+# - OTP_HMAC_SECRET (generate a separate random secret; never reuse JWT_SECRET)
 # - ADMIN_PASSWORD (secure password for admin access)
 
 services:
@@ -29,6 +30,8 @@ services:
       - key: FIREBASE_PRIVATE_KEY
         sync: false
       - key: JWT_SECRET
+        sync: false
+      - key: OTP_HMAC_SECRET
         sync: false
       - key: ADMIN_EMAIL
         value: admin@fintrace.ci

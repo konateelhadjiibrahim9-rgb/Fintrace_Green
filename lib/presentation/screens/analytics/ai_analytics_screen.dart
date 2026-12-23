@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 import 'package:fin_trace/data/models/ai_insight_model.dart';
 import 'package:fin_trace/presentation/providers/ai_provider.dart';
+import 'package:fin_trace/presentation/providers/transaction_provider.dart';
+import 'package:fin_trace/presentation/widgets/ai_error_state.dart';
+import 'package:fin_trace/presentation/providers/subscription_provider.dart';
 import 'package:fin_trace/presentation/widgets/main_layout.dart';
+import 'package:fin_trace/presentation/widgets/premium_aware_widget.dart';
 import 'package:intl/intl.dart';
 
 class AIAnalyticsScreen extends ConsumerStatefulWidget {
@@ -31,6 +35,12 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(isPremiumUserProvider)) {
+      return const PremiumOnlyFeature(
+        featureName: 'Analyses IA',
+        child: SizedBox.shrink(),
+      );
+    }
     return MainLayout(
       title: 'Analyses IA',
       selectedIndex: 3,
@@ -74,10 +84,11 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
     return insightsAsync.when(
       data: (insights) {
         if (insights.isEmpty) {
-          return _buildEmptyState(
+          return _buildEmptyAnalysisState(
             icon: Icons.lightbulb_outline,
-            title: 'Aucun insight disponible',
-            subtitle: 'Ajoutez plus de transactions pour obtenir des analyses',
+            title: 'Aucun insight généré',
+            subtitle:
+                'Les données disponibles ne font ressortir aucun signal particulier pour le moment.',
           );
         }
 
@@ -96,7 +107,10 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Erreur: $error')),
+      error: (error, stack) => AIErrorState(
+        error: error,
+        onRetry: () => ref.invalidate(aiInsightsProvider),
+      ),
     );
   }
 
@@ -213,11 +227,12 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
 
     return predictionAsync.when(
       data: (prediction) {
-        if (prediction == null) {
-          return _buildEmptyState(
+        if (prediction == null || prediction.confidence == 0) {
+          return _buildEmptyAnalysisState(
             icon: Icons.trending_up,
-            title: 'Prédictions non disponibles',
-            subtitle: 'Besoin de plus de données historiques',
+            title: 'Historique insuffisant pour une prévision',
+            subtitle:
+                'Ajoutez des transactions récentes pour obtenir une estimation.',
           );
         }
 
@@ -359,7 +374,10 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Erreur: $error')),
+      error: (error, stack) => AIErrorState(
+        error: error,
+        onRetry: () => ref.invalidate(financialPredictionProvider),
+      ),
     );
   }
 
@@ -403,10 +421,11 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
     return patternsAsync.when(
       data: (patterns) {
         if (patterns.isEmpty) {
-          return _buildEmptyState(
+          return _buildEmptyAnalysisState(
             icon: Icons.show_chart,
             title: 'Aucune tendance détectée',
-            subtitle: 'Plus de transactions sont nécessaires',
+            subtitle:
+                'Les données disponibles ne font ressortir aucune tendance pour le moment.',
           );
         }
 
@@ -420,7 +439,10 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Erreur: $error')),
+      error: (error, stack) => AIErrorState(
+        error: error,
+        onRetry: () => ref.invalidate(spendingPatternsProvider),
+      ),
     );
   }
 
@@ -551,10 +573,11 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
     return recommendationsAsync.when(
       data: (recommendations) {
         if (recommendations.isEmpty) {
-          return _buildEmptyState(
+          return _buildEmptyAnalysisState(
             icon: Icons.thumb_up_outlined,
             title: 'Aucun conseil disponible',
-            subtitle: 'Vos finances sont bien gérées !',
+            subtitle:
+                'Les données disponibles ne nécessitent pas de recommandation particulière.',
           );
         }
 
@@ -568,7 +591,10 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Erreur: $error')),
+      error: (error, stack) => AIErrorState(
+        error: error,
+        onRetry: () => ref.invalidate(aiRecommendationsProvider),
+      ),
     );
   }
 
@@ -711,6 +737,30 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyAnalysisState({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final transactionsAsync = ref.watch(recentTransactionsProvider);
+    return transactionsAsync.when(
+      data: (transactions) => _buildEmptyState(
+        icon: icon,
+        title: transactions.isEmpty
+            ? 'Pas encore de données financières'
+            : title,
+        subtitle: transactions.isEmpty
+            ? 'Ajoutez une transaction pour commencer vos analyses locales.'
+            : subtitle,
+      ),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) => AIErrorState(
+        error: error,
+        onRetry: () => ref.invalidate(recentTransactionsProvider),
       ),
     );
   }

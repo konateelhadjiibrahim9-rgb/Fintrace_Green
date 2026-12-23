@@ -94,7 +94,7 @@ proxy_set_header Connection "upgrade";
 
 **Test de Connexion**:
 - Email saisi: admin@fintrace.ci
-- Mot de passe saisi: FinTrace@Admin2026!
+- Mot de passe saisi: <ADMIN_DEFAULT_PASSWORD>
 - Action: Clic sur "Se connecter"
 - **Résultat**: ⚠️ Bouton reste sur "Se connecter" (plus bloqué sur "Connexion...")
 - **Amélioration**: Le bouton ne reste plus bloqué en état de chargement
@@ -249,7 +249,7 @@ proxy_set_header Connection "upgrade";
 
 ### Immédiates
 1. **Debug login admin panel**: Vérifier l'implémentation de /auth/admin/login dans le backend
-2. **Vérifier credentials admin**: Confirmer que admin@fintrace.ci / FinTrace@Admin2026! sont valides
+2. **Vérifier credentials admin**: Confirmer que admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD> sont valides
 3. **Debug nginx admin panel**: Vérifier les logs nginx pour comprendre pourquoi /admin/ retourne vide
 
 ### Courte Terme

@@ -4,7 +4,7 @@ async function testRealDashboardAPI() {
   try {
     console.log('🧪 Test du VRAI endpoint dashboard (/analytics/dashboard)...');
     
-    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOiJ4YUZUS2xmQ3RWa3cxMkt5OEd2OSIsImVtYWlsIjoiYWRtaW5AZmludHJhY2UuY2kiLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MzkyMTAwMywiZXhwIjoxNzc0MDA3NDAzfQ.-9mJgVo4cbWaK8fIS3_ry45UVEy98kZ58WnKqjE_8lo';
+    const token = process.env.ADMIN_TOKEN;
     
     // Test the endpoint the frontend actually uses
     console.log('\n📡 Test 1: /analytics/dashboard (endpoint utilisé par le frontend)');

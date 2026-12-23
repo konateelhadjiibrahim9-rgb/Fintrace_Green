@@ -71,8 +71,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                           ),
                         ),
                         ...overdue.map(
-                          (invoice) =>
-                              _buildInvoiceCard(context, invoice, user.uid),
+                          (invoice) => _buildInvoiceCard(context, invoice),
                         ),
                       ],
                       if (pending.isNotEmpty) ...[
@@ -84,8 +83,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                           ),
                         ),
                         ...pending.map(
-                          (invoice) =>
-                              _buildInvoiceCard(context, invoice, user.uid),
+                          (invoice) => _buildInvoiceCard(context, invoice),
                         ),
                       ],
                       if (invoices.isEmpty) _buildEmptyState(context),
@@ -124,11 +122,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     );
   }
 
-  Widget _buildInvoiceCard(
-    BuildContext context,
-    InvoiceModel invoice,
-    String userId,
-  ) {
+  Widget _buildInvoiceCard(BuildContext context, InvoiceModel invoice) {
     final statusColor = invoice.status == 'PAID'
         ? Colors.green
         : invoice.isOverdue
@@ -166,26 +160,12 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
             ),
           ],
         ),
-        trailing: invoice.status == 'PAID'
-            ? const Chip(
-                label: Text('Payée'),
-                backgroundColor: Colors.green,
-                labelStyle: TextStyle(color: Colors.white),
-              )
-            : TextButton(
-                onPressed: () => _markAsPaid(context, userId, invoice.id),
-                child: const Text('Payer'),
-              ),
+        trailing: Chip(
+          label: Text(invoice.status == 'PAID' ? 'Payée' : 'En attente'),
+          backgroundColor: statusColor,
+          labelStyle: const TextStyle(color: Colors.white),
+        ),
       ),
-    );
-  }
-
-  void _markAsPaid(BuildContext context, String userId, String invoiceId) {
-    ref
-        .read(invoiceNotifierProvider.notifier)
-        .markAsPaid(userId, invoiceId, null);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Facture marquée comme payée')),
     );
   }
 

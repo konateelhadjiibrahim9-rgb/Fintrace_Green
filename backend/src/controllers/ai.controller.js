@@ -1,3 +1,4 @@
+const { body, validationResult } = require('express-validator');
 const aiService = require('../services/ai.service');
 const logger = require('../utils/logger');
 
@@ -15,13 +16,13 @@ class AIController {
         return res.status(400).json({ errors: errors.array() });
       }
 
-      const { transactions } = req.body;
+      const { transactions, userProfile } = req.body;
 
       logger.info('Demande analyse ESG reçue', {
         transactionCount: transactions?.length,
       });
 
-      const analysis = await aiService.analyzeESG(transactions);
+      const analysis = userProfile !== undefined ? await aiService.analyzeESG(transactions, userProfile) : await aiService.analyzeESG(transactions);
 
       res.json({
         success: true,
@@ -29,7 +30,8 @@ class AIController {
       });
     } catch (error) {
       logger.error('Erreur contrôleur analyse ESG:', error.message);
-      next(error);
+      if (typeof next === 'function') return next(error);
+      res.status(500).json({ success: false, message: error.message });
     }
   }
 
@@ -38,6 +40,11 @@ class AIController {
    */
   async analyzeBudget(req, res, next) {
     try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ success: false, error: { code: 'AI_VALIDATION_ERROR', message: 'Données IA invalides' }, errors: errors.array() });
+      }
+
       const { transactions, budget } = req.body;
 
       logger.info('Demande analyse budgétaire reçue', {
@@ -52,7 +59,8 @@ class AIController {
       });
     } catch (error) {
       logger.error('Erreur contrôleur analyse budgétaire:', error.message);
-      next(error);
+      if (typeof next === 'function') return next(error);
+      res.status(500).json({ success: false, message: error.message });
     }
   }
 
@@ -73,7 +81,8 @@ class AIController {
       });
     } catch (error) {
       logger.error('Erreur contrôleur analyse reçu:', error.message);
-      next(error);
+      if (typeof next === 'function') return next(error);
+      res.status(500).json({ success: false, message: error.message });
     }
   }
 

@@ -32,23 +32,6 @@ function hasMatchingIdentity(value, uid) {
   if (!isPlainObject(value)) return true;
   return MAX_IDENTITY_FIELDS.every((field) => value[field] === undefined || value[field] === uid);
 }
-// Analyse ESG
-router.post(
-  '/esg',
-  authenticateUser,
-  requirePremium,
-  aiController.validateESGAnalysis(),
-  aiController.analyzeESG
-);
-
-// Analyse budgétaire
-router.post(
-  '/budget',
-  authenticateUser,
-  requirePremium,
-  aiController.validateBudgetAnalysis(),
-  aiController.analyzeBudget
-);
 
 function validateAiPayload(kind) {
   const secondField = kind === 'esg' ? 'userProfile' : 'budget';
@@ -108,8 +91,8 @@ function handleReceiptUpload(req, res, next) {
   });
 }
 
-router.post('/esg', authenticateUser, ...validateAiPayload('esg'), aiController.analyzeESG);
-router.post('/budget', authenticateUser, ...validateAiPayload('budget'), aiController.analyzeBudget);
+router.post('/esg', authenticateUser, requirePremium, ...aiController.validateESGAnalysis(), aiController.analyzeESG);
+router.post('/budget', authenticateUser, requirePremium, ...aiController.validateBudgetAnalysis(), aiController.analyzeBudget);
 router.post('/receipt', authenticateUser, handleReceiptUpload, aiController.analyzeReceipt);
 
 module.exports = router;

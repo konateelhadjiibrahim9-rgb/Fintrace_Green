@@ -1,3 +1,5 @@
+jest.mock('../middleware/premiumAuthorization', () => ({ requirePremium: (req, res, next) => next() }));
+
 jest.mock('../middleware/auth', () => ({
   authenticateUser: (req, res, next) => {
     req.user = { uid: 'user-123' };
@@ -71,7 +73,7 @@ describe('AI routes validation and receipt upload', () => {
     const response = await fetch(`${baseUrl}/budget`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ transactions: [], budget: {} }),
+      body: JSON.stringify({ transactions: [], budget: { period: { year: 2026, month: 12 } } }),
     });
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({

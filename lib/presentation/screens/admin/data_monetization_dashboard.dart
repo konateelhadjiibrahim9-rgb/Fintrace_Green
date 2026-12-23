@@ -6,6 +6,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../../data/services/esg_pricing_service.dart';
 import '../../../data/services/esg_data_api_service.dart';
 import '../../widgets/common/loading_widget.dart';
+
 // import '../widgets/error_widget.dart' as custom; // Widget non existant
 
 /// Dashboard de monétisation des données ESG pour l'administrateur

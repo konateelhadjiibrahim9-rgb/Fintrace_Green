@@ -37,8 +37,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '342190240660',
     projectId: 'fintrace-green-pro',
     storageBucket: 'fintrace-green-pro.firebasestorage.app',
-    databaseURL:
-        'https://fintrace-green-pro.firebaseio.com',
+    databaseURL: 'https://fintrace-green-pro.firebaseio.com',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -48,8 +47,7 @@ class DefaultFirebaseOptions {
     projectId: 'fintrace-green-pro',
     storageBucket: 'fintrace-green-pro.firebasestorage.app',
     iosBundleId: 'ci.fintrace.green',
-    databaseURL:
-        'https://fintrace-green-pro.firebaseio.com',
+    databaseURL: 'https://fintrace-green-pro.firebaseio.com',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -59,8 +57,7 @@ class DefaultFirebaseOptions {
     projectId: 'fintrace-green-pro',
     storageBucket: 'fintrace-green-pro.firebasestorage.app',
     iosBundleId: 'ci.fintrace.green',
-    databaseURL:
-        'https://fintrace-green-pro.firebaseio.com',
+    databaseURL: 'https://fintrace-green-pro.firebaseio.com',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
@@ -70,7 +67,6 @@ class DefaultFirebaseOptions {
     projectId: 'fintrace-green-pro',
     authDomain: 'fintrace-green-pro.firebaseapp.com',
     storageBucket: 'fintrace-green-pro.firebasestorage.app',
-    databaseURL:
-        'https://fintrace-green-pro.firebaseio.com',
+    databaseURL: 'https://fintrace-green-pro.firebaseio.com',
   );
 }

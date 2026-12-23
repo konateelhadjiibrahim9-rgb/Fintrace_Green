@@ -146,58 +146,16 @@ class ESGDataAPIService {
     List<String> allowedEndpoints = const [],
     int? customQuota,
   }) async {
-    try {
-      final apiKey = APIKey(
-        key: _generateAPIKey(),
-        organizationId: organizationId,
-        organizationName: organizationName,
-        plan: plan,
-        createdAt: DateTime.now(),
-        expiresAt: DateTime.now().add(const Duration(days: 365)),
-        isActive: true,
-        allowedEndpoints: allowedEndpoints.isEmpty
-            ? _getDefaultEndpoints(plan)
-            : allowedEndpoints,
-        quotaLimit: customQuota ?? _getDefaultQuota(plan),
-        currentUsage: 0,
-        lastUsed: null,
-        metadata: {'created_by': 'system', 'version': '1.0'},
-      );
-
-      // Sauvegarder la clé API
-      await _firestore
-          .collection('api_keys')
-          .doc(apiKey.key)
-          .set(apiKey.toFirestore());
-
-      _apiKeys[apiKey.key] = apiKey;
-
-      AppLogger.info('Nouvelle clé API créée pour $organizationName');
-      return apiKey;
-    } catch (e) {
-      AppLogger.error('Erreur lors de la création de la clé API', e);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'La gestion des clés API est réservée au backend/admin.',
+    );
   }
 
   /// Révoquer une clé API
   Future<void> revokeAPIKey(String apiKey) async {
-    try {
-      await _firestore.collection('api_keys').doc(apiKey).update({
-        'isActive': false,
-        'revokedAt': Timestamp.now(),
-      });
-
-      if (_apiKeys.containsKey(apiKey)) {
-        final key = _apiKeys[apiKey]!;
-        _apiKeys[apiKey] = key.copyWith(isActive: false);
-      }
-
-      AppLogger.info('Clé API révoquée: $apiKey');
-    } catch (e) {
-      AppLogger.error('Erreur lors de la révocation de la clé API', e);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'La révocation des clés API est réservée au backend/admin.',
+    );
   }
 
   /// Obtenir les statistiques d'utilisation d'une clé API
@@ -304,32 +262,12 @@ class ESGDataAPIService {
     String endpoint,
     String parameters,
   ) async {
-    try {
-      final usageLog = APIUsageLog(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        apiKey: apiKey,
-        endpoint: endpoint,
-        parameters: parameters,
-        timestamp: DateTime.now(),
-        responseTime: Random().nextInt(1000) + 100, // Simulation
-        status: 200, // Success
-      );
-
-      await _firestore.collection('api_usage').add(usageLog.toFirestore());
-
-      // Mettre à jour le compteur d'utilisation
-      if (_apiKeys.containsKey(apiKey)) {
-        _apiKeys[apiKey]!.currentUsage++;
-        _apiKeys[apiKey]!.lastUsed = DateTime.now();
-
-        await _firestore.collection('api_keys').doc(apiKey).update({
-          'currentUsage': _apiKeys[apiKey]!.currentUsage,
-          'lastUsed': Timestamp.now(),
-        });
-      }
-    } catch (e) {
-      AppLogger.error('Erreur lors du logging de l\'utilisation API', e);
-    }
+    // Les métriques API sont calculées et persistées par le backend. Le client
+    // peut consulter les données autorisées, mais ne peut ni les fabriquer ni
+    // incrémenter les compteurs d'utilisation.
+    AppLogger.info(
+      'Journalisation API ignorée côté client: $endpoint ($parameters)',
+    );
   }
 
   Future<ESGRegionalData> _fetchRegionalData(String region) async {
@@ -524,41 +462,6 @@ class ESGDataAPIService {
     }
 
     return trends;
-  }
-
-  String _generateAPIKey() {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    final random = Random();
-    return List.generate(
-      32,
-      (index) => chars[random.nextInt(chars.length)],
-    ).join();
-  }
-
-  List<String> _getDefaultEndpoints(APIPlan plan) {
-    switch (plan) {
-      case APIPlan.free:
-        return ['regional_data'];
-      case APIPlan.basic:
-        return ['regional_data', 'trends'];
-      case APIPlan.pro:
-        return ['regional_data', 'trends', 'benchmarks'];
-      case APIPlan.enterprise:
-        return ['regional_data', 'trends', 'benchmarks', 'market_data'];
-    }
-  }
-
-  int _getDefaultQuota(APIPlan plan) {
-    switch (plan) {
-      case APIPlan.free:
-        return 1000;
-      case APIPlan.basic:
-        return 10000;
-      case APIPlan.pro:
-        return 100000;
-      case APIPlan.enterprise:
-        return 1000000;
-    }
   }
 
   Map<String, int> _groupUsageByEndpoint(List<APIUsageLog> usage) {

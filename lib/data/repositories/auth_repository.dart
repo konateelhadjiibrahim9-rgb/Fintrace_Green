@@ -12,29 +12,10 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
-    try {
-      final response = await _apiClient.post(
-        '/auth/login',
-        data: {'email': email, 'password': password},
-      );
-
-      final data = response.data;
-      final user = UserModel.fromJson(data['user']);
-      final token = data['token'];
-
-      // Sauvegarder les données
-      await _storageService.saveToken(token);
-      await _storageService.saveUserId(user.id);
-      await _storageService.saveUserEmail(user.email);
-      await _storageService.saveUserName(user.fullName);
-
-      // Définir le token dans le client API
-      _apiClient.setAuthToken(token);
-
-      return user;
-    } on DioException catch (e) {
-      throw _handleError(e);
-    }
+    throw UnsupportedError(
+      'Utilisez FirebaseAuthNotifier pour la connexion. '
+      'Le flux API par mot de passe a été retiré pour des raisons de sécurité.',
+    );
   }
 
   // Signup
@@ -43,29 +24,10 @@ class AuthRepository {
     required String password,
     required String fullName,
   }) async {
-    try {
-      final response = await _apiClient.post(
-        '/auth/signup',
-        data: {'email': email, 'password': password, 'fullName': fullName},
-      );
-
-      final data = response.data;
-      final user = UserModel.fromJson(data['user']);
-      final token = data['token'];
-
-      // Sauvegarder les données
-      await _storageService.saveToken(token);
-      await _storageService.saveUserId(user.id);
-      await _storageService.saveUserEmail(user.email);
-      await _storageService.saveUserName(user.fullName);
-
-      // Définir le token dans le client API
-      _apiClient.setAuthToken(token);
-
-      return user;
-    } on DioException catch (e) {
-      throw _handleError(e);
-    }
+    throw UnsupportedError(
+      'Utilisez FirebaseAuthNotifier pour l’inscription. '
+      'Le flux API par mot de passe a été retiré pour des raisons de sécurité.',
+    );
   }
 
   // Logout
@@ -83,7 +45,7 @@ class AuthRepository {
   Future<UserModel> getCurrentUser() async {
     try {
       final response = await _apiClient.get('/auth/me');
-      return UserModel.fromJson(response.data);
+      return UserModel.fromJson(response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {
       throw _handleError(e);
     }
@@ -99,7 +61,7 @@ class AuthRepository {
         '/auth/profile',
         data: {'fullName': fullName, 'phoneNumber': phoneNumber},
       );
-      return UserModel.fromJson(response.data);
+      return UserModel.fromJson(response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {
       throw _handleError(e);
     }

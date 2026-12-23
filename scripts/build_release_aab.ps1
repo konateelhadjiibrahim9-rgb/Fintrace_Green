@@ -57,7 +57,7 @@ Write-Host ""
 Write-Host "[5/6] Build App Bundle Release..." -ForegroundColor Yellow
 Write-Host "Cette étape peut prendre 2-5 minutes..." -ForegroundColor Gray
 
-flutter build appbundle --release
+flutter build appbundle --flavor production --release
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Build AAB échoué"

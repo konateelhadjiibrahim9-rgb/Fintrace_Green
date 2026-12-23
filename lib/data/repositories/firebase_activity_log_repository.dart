@@ -11,14 +11,9 @@ class FirebaseActivityLogRepository {
 
   /// Enregistrer une nouvelle activité
   Future<String> logActivity(ActivityLogModel activity) async {
-    try {
-      final docRef = await _firestore
-          .collection(_activityLogsPath(activity.userId))
-          .add(activity.toJson());
-      return docRef.id;
-    } catch (e) {
-      throw Exception('Erreur enregistrement activité: $e');
-    }
+    throw UnsupportedError(
+      'Les journaux d’activité sont écrits exclusivement par le backend.',
+    );
   }
 
   /// Récupérer l'historique d'activité avec pagination
@@ -189,28 +184,8 @@ class FirebaseActivityLogRepository {
 
   /// Supprimer les anciens journaux (plus de X jours)
   Future<int> deleteOldLogs(String userId, int daysOld) async {
-    try {
-      final cutoffDate = DateTime.now().subtract(Duration(days: daysOld));
-      final snapshot = await _firestore
-          .collection(_activityLogsPath(userId))
-          .where('timestamp', isLessThan: Timestamp.fromDate(cutoffDate))
-          .get();
-
-      int deletedCount = 0;
-      final batch = _firestore.batch();
-
-      for (final doc in snapshot.docs) {
-        batch.delete(doc.reference);
-        deletedCount++;
-      }
-
-      if (deletedCount > 0) {
-        await batch.commit();
-      }
-
-      return deletedCount;
-    } catch (e) {
-      throw Exception('Erreur suppression anciens journaux: $e');
-    }
+    throw UnsupportedError(
+      'Le nettoyage des journaux est géré exclusivement par le backend.',
+    );
   }
 }

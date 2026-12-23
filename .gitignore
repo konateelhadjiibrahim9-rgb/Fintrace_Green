@@ -18,10 +18,10 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# Les réglages VS Code locaux peuvent contenir des jetons (serveurs MCP, etc.).
+# Seul un exemple sans secret est versionné : .vscode/settings.example.json
+.vscode/*
+!.vscode/settings.example.json
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -38,8 +38,11 @@ coverage/
 **/dist/
 **/logs/
 **/package-lock.json
+!backend/package-lock.json
+!admin-panel/package-lock.json
 backend/.env
 backend/serviceAccountKey.json
+backend/firebase-service-account.json
 
 # Symbolication related
 app.*.symbols
@@ -58,9 +61,12 @@ app.*.map.json
 /android/key.properties
 /android/app/*.jks
 /android/app/*.keystore
+/android/app/google-services.json.backup
+/upload-keystore.jks
 
 # Firebase
-firebase.json
+# The deploy config contains only rules/index paths; do not ignore it.
+!firebase.json
 .firebaserc
 
 # Environment files
@@ -68,6 +74,9 @@ firebase.json
 .env.local
 .env.development
 .env.production
+.env.staging
+backend/.env.staging
+/fintrace-green-staging-service-account.json
 
 # OS generated files
 Thumbs.db
@@ -86,6 +95,7 @@ pids
 *.pid
 *.seed
 *.pid.lock
+*.hprof
 
 # Coverage directory used by tools like istanbul
 coverage/
@@ -145,3 +155,21 @@ jspm_packages/
 # Temporary folders
 tmp/
 temp/
+
+# --- Données, dumps et fichiers générés : ne jamais committer ---
+users.json
+**/users_export_*.json
+logcat.txt
+ui_dump.xml
+**/temp_reports/
+build_output.txt
+full_analysis.txt
+analysis*.txt
+analyze_*.txt
+*.dart.backup
+
+# --- Clés de compte de service (les fichiers .example restent versionnés) ---
+**/serviceAccountKey*.json
+!**/serviceAccountKey*.json.example
+**/*service-account*.json
+!**/*service-account*.json.example

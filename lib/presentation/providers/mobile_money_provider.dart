@@ -66,49 +66,13 @@ class MobileMoneyNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       final repository = ref.read(mobileMoneyAccountRepositoryProvider);
 
-      // Créer le compte avec le solde initial
+      // The backend commits the account and optional opening ledger entry in
+      // one transaction. A zero opening amount creates no ledger entry.
       final accountWithBalance = account.copyWith(
         currentBalance: initialBalance,
       );
 
       final createdAccount = await repository.createAccount(accountWithBalance);
-
-      // Créer une transaction "Solde initial" pour le compte
-      if (initialBalance > 0) {
-        final transactionRepository = ref.read(
-          mobileMoneyTransactionRepositoryProvider,
-        );
-        final now = DateTime.now();
-
-        final initialTransaction = MobileMoneyTransaction(
-          id: '',
-          userId: userId,
-          mobileMoneyAccountId: createdAccount.id,
-          provider: createdAccount.provider,
-          externalId: 'INITIAL_${createdAccount.id}',
-          type: MobileMoneyTransactionType.deposit,
-          status: MobileMoneyTransactionStatus.completed,
-          amount: initialBalance,
-          currency: createdAccount.currency,
-          description: 'Solde initial',
-          counterparty: 'Création du compte',
-          transactionDate: now,
-          imported: false,
-          createdAt: now,
-        );
-
-        await transactionRepository.createTransaction(initialTransaction);
-        AppLogger.info(
-          '✅ Transaction solde initial créée: $initialBalance FCFA',
-        );
-
-        // Invalider le provider des transactions MM pour forcer le refresh du stream unifié
-        // Le stream unifié écoute Firestore en temps réel et se mettra à jour automatiquement
-        ref.invalidate(mobileMoneyTransactionsProvider);
-        AppLogger.info(
-          '🔄 Provider transactions invalidé - Stream unifié va se mettre à jour',
-        );
-      }
 
       // Invalider aussi le provider des comptes pour mise à jour solde
       ref.invalidate(mobileMoneyAccountsProvider);

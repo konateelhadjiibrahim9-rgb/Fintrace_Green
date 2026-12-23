@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/subscription_model.dart';
 import 'package:fin_trace/data/models/payment_method_model.dart';
-import '../subscription/subscription_success_screen.dart';
 import 'bank_transfer_instructions_screen.dart';
 import 'cash_payment_instructions_screen.dart';
 
@@ -765,37 +764,15 @@ class _PaymentConfirmationScreenState
   }
 
   void _confirmPayment() async {
-    setState(() {
-      _isProcessing = true;
-    });
-
-    try {
-      // Simulation de traitement de paiement - à remplacer par l'intégration réelle du service de paiement
-      await Future.delayed(const Duration(seconds: 2));
-
-      setState(() {
-        _isProcessing = false;
-      });
-
-      // Navigation vers l'écran de succès
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) =>
-                SubscriptionSuccessScreen(isTrial: false, plan: widget.plan),
-          ),
-        );
-      }
-    } catch (e) {
-      setState(() {
-        _isProcessing = false;
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur: $e'), backgroundColor: Colors.red),
-        );
-      }
-    }
+    setState(() => _isProcessing = false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Ce moyen de paiement est indisponible. Aucun paiement n’a été effectué.',
+        ),
+        backgroundColor: Colors.orange,
+      ),
+    );
   }
 }

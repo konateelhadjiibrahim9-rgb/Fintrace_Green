@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../../core/config/app_config.dart';
 import '../../core/utils/app_logger.dart';
 
 class ApiClient {
@@ -11,7 +14,10 @@ class ApiClient {
   }
 
   ApiClient._internal() {
-    final baseUrl = dotenv.env['API_BASE_URL'] ?? 'https://api.fintrace.local';
+    final baseUrl =
+        const String.fromEnvironment('FINTRACE_API_BASE_URL').isNotEmpty
+        ? const String.fromEnvironment('FINTRACE_API_BASE_URL')
+        : (dotenv.env['API_BASE_URL'] ?? AppConfig.apiBaseUrl);
     final timeout = int.tryParse(dotenv.env['API_TIMEOUT'] ?? '30') ?? 30;
 
     _dio = Dio(
@@ -29,7 +35,9 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           AppLogger.debug('📤 REQUEST: ${options.method} ${options.path}');
-          AppLogger.debug('📦 Data: ${options.data}');
+          AppLogger.debug(
+            '📦 Data: ${shouldRedactRequestBody(options.path) ? '[redacted]' : options.data}',
+          );
           return handler.next(options);
         },
         onResponse: (response, handler) {
@@ -39,12 +47,33 @@ class ApiClient {
           return handler.next(response);
         },
         onError: (error, handler) {
-          AppLogger.error('❌ ERROR: ${error.message}', error);
+          if (shouldRedactRequestBody(error.requestOptions.path)) {
+            AppLogger.error(
+              '❌ AI request failed (${error.response?.statusCode ?? 'network error'}).',
+            );
+          } else {
+            AppLogger.error('❌ ERROR: ${error.message}', error);
+          }
           return handler.next(error);
         },
       ),
     );
   }
+
+  /// Build a request option carrying the current Firebase ID token.
+  /// The token is never logged or persisted by this client.
+  Future<Options> authenticatedOptions() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Une session Firebase est requise.');
+    final token = await user.getIdToken(true);
+    if (token == null || token.isEmpty) {
+      throw StateError('La session Firebase ne fournit pas de token valide.');
+    }
+    return Options(headers: {'Authorization': 'Bearer $token'});
+  }
+
+  @visibleForTesting
+  static bool shouldRedactRequestBody(String path) => path.startsWith('/ai/');
 
   // GET
   Future<Response> get(
@@ -104,6 +133,26 @@ class ApiClient {
     }
   }
 
+  // PATCH
+  Future<Response> patch(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
+    try {
+      return await _dio.patch(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+      );
+    } on DioException catch (e) {
+      _handleError(e);
+      rethrow;
+    }
+  }
+
   // DELETE
   Future<Response> delete(
     String path, {
@@ -125,6 +174,13 @@ class ApiClient {
   }
 
   void _handleError(DioException error) {
+    if (shouldRedactRequestBody(error.requestOptions.path)) {
+      AppLogger.error(
+        'Échec de la requête IA (${error.response?.statusCode ?? 'réseau'}).',
+      );
+      return;
+    }
+
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
         AppLogger.error('Timeout de connexion');

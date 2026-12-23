@@ -22,6 +22,13 @@ class AnalyticsController {
     } catch (error) { next(error); }
   }
 
+  async getTimeSeries(req, res, next) {
+    try {
+      const data = await analyticsService.getTimeSeries(req.query);
+      res.json({ success: true, data });
+    } catch (error) { next(error); }
+  }
+
   async getSystemHealth(req, res, next) {
     try {
       const health = await analyticsService.getSystemHealth();

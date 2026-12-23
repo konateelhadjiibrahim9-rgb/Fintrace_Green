@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/subscription_model.dart';
 import 'package:fin_trace/data/models/payment_method_model.dart';
+import 'package:fin_trace/data/services/payment_integration_status.dart';
 import 'package:fin_trace/presentation/providers/payment_method_provider.dart'
     as pm;
 import 'add_payment_method_screen.dart';
@@ -281,6 +282,7 @@ class _PaymentMethodSelectionScreenState
     PaymentMethodModel paymentMethod,
     bool isSelected,
   ) {
+    final capability = PaymentIntegrations.forMethod(paymentMethod.type);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -312,7 +314,7 @@ class _PaymentMethodSelectionScreenState
           ),
         ),
         subtitle: Text(
-          paymentMethod.displayName,
+          '${paymentMethod.displayName}\n${_availabilityLabel(capability)}',
           style: TextStyle(fontSize: 14, color: Colors.grey[500]),
         ),
         trailing: Container(
@@ -337,6 +339,17 @@ class _PaymentMethodSelectionScreenState
         },
       ),
     );
+  }
+
+  String _availabilityLabel(PaymentMethodCapability capability) {
+    switch (capability.availability) {
+      case PaymentMethodAvailability.available:
+        return 'Disponible';
+      case PaymentMethodAvailability.prepared:
+        return 'Préparé — intégration fournisseur en attente';
+      case PaymentMethodAvailability.temporarilyUnavailable:
+        return 'Indisponible temporairement — ${capability.reason}';
+    }
   }
 
   Widget _buildSummaryRow(String label, String value, IconData icon) {
@@ -402,6 +415,11 @@ class _PaymentMethodSelectionScreenState
   }
 
   Widget _buildBottomBar() {
+    final selectedCapability = _selectedPaymentMethod == null
+        ? null
+        : PaymentIntegrations.forMethod(_selectedPaymentMethod!.type);
+    final canContinue =
+        _selectedPaymentMethod != null && selectedCapability!.canInitiate;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -422,9 +440,7 @@ class _PaymentMethodSelectionScreenState
         child: SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: _selectedPaymentMethod != null
-                ? _proceedToPayment
-                : null,
+            onPressed: canContinue ? _proceedToPayment : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryColor,
               foregroundColor: Colors.white,
@@ -441,7 +457,7 @@ class _PaymentMethodSelectionScreenState
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  'Continuer',
+                  canContinue ? 'Continuer' : 'Moyen indisponible',
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,

@@ -1,5 +1,6 @@
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
+const { canExposeOtp } = require('../utils/otpSecurity');
 
 /**
  * Service d'envoi de SMS pour FinTrace Green
@@ -75,16 +76,6 @@ class SMSService {
       env: 'production', // Force l'environnement de production
     };
 
-    // Log pour débogage - vérifier les credentials réels
-    const actualSenderId = process.env.AFRICASTALKING_SENDER_ID || '';
-    logger.info('Credentials Africa\'s Talking:', {
-      username: credentials.username,
-      apiKeyLength: credentials.apiKey?.length,
-      apiKeyPrefix: credentials.apiKey?.substring(0, 10) + '...',
-      env: credentials.env,
-      senderId: actualSenderId || '(vide - routage par défaut)'
-    });
-
     if (!credentials.apiKey || !credentials.username) {
       throw new Error('Configuration Africa\'s Talking manquante');
     }
@@ -143,9 +134,13 @@ class SMSService {
       
       // Mode mock/développement - log uniquement si pas de provider configuré
       if (!this.provider) {
-        logger.warn(`[SMS MOCK] OTP pour ${phoneNumber}: ${otp}`);
-        logger.info(`[SMS MOCK] Message: ${message}`);
-        logger.info(`[SMS MOCK] Mode: Aucun provider SMS configuré (Twilio/SMS non activé)`);
+        // SÉCURITÉ: ni le code ni le numéro complet dans les logs, sauf développement explicite.
+        if (canExposeOtp()) {
+          logger.warn(`[SMS MOCK] OTP pour ${phoneNumber}: ${otp}`);
+          logger.info(`[SMS MOCK] Message: ${message}`);
+        } else {
+          logger.warn(`[SMS MOCK] SMS non envoyé à ${this.maskPhoneNumber(phoneNumber)} : aucun provider configuré`);
+        }
         
         // Retourner succès avec indication mock pour permettre les tests
         return {
@@ -153,7 +148,7 @@ class SMSService {
           messageId: 'mock-mode',
           preview: true,
           provider: 'mock',
-          otp: otp, // Inclure l'OTP pour les tests
+          ...(canExposeOtp() && { otp }), // Uniquement en développement explicite
           note: 'Mode test: Configurez TWILIO_ACCOUNT_SID et TWILIO_AUTH_TOKEN pour envoyer de vrais SMS'
         };
       }

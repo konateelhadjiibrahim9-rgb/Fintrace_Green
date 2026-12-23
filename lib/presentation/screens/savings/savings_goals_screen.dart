@@ -1,16 +1,19 @@
+// TODO: migrate after material_ui is declared and resolved for this app.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import 'package:fin_trace/presentation/providers/savings_goal_provider.dart';
 import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 import 'package:fin_trace/presentation/providers/unified_transaction_provider.dart';
 import 'package:fin_trace/presentation/providers/account_provider.dart';
-import 'package:fin_trace/presentation/providers/transaction_provider.dart';
 import 'package:fin_trace/presentation/providers/mobile_money_provider.dart';
 import 'package:fin_trace/data/models/savings_goal_model.dart';
-import 'package:fin_trace/data/models/transaction_model.dart';
 import 'package:fin_trace/data/models/account_model.dart';
 import 'package:fin_trace/data/models/mobile_money_account.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
+import 'package:fin_trace/core/utils/user_facing_error.dart';
+import 'package:fin_trace/presentation/widgets/savings_allocation_summary.dart';
 
 class SavingsGoalsScreen extends ConsumerStatefulWidget {
   const SavingsGoalsScreen({super.key});
@@ -47,6 +50,9 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
 
               return ListView(
                 children: [
+                  SavingsAllocationSummary(
+                    amount: calculateAllocatedSavings(goals),
+                  ),
                   if (activeGoals.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.all(16),
@@ -253,84 +259,36 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
       builder: (context) => _ContributeDialog(
         goal: goal,
         userId: userId,
-        onContribute: (amount, sourceAccountId) async {
+        onContribute: (amount, sourceAccountId, contributionId) async {
           try {
-            // 1. Mettre à jour l'objectif d'épargne
+            final bankAccounts =
+                ref.read(accountsProvider(userId)).value ??
+                const <AccountModel>[];
+            final mobileMoneyAccounts =
+                ref.read(mobileMoneyAccountsProvider(userId)).value ??
+                const <MobileMoneyAccount>[];
+            final sourceType =
+                bankAccounts.any((account) => account.id == sourceAccountId)
+                ? SavingsGoalSourceAccountType.bank
+                : mobileMoneyAccounts.any(
+                    (account) => account.id == sourceAccountId,
+                  )
+                ? SavingsGoalSourceAccountType.mobileMoney
+                : null;
+            if (sourceType == null) {
+              throw StateError('Compte source non trouvé');
+            }
+
             await ref
                 .read(savingsGoalNotifierProvider.notifier)
-                .addToGoal(userId, goal.id, amount);
-
-            // 2. Créer une transaction de type épargne depuis le compte source
-            final accountAsync = ref.read(accountsProvider(userId));
-            final mmAsync = ref.read(mobileMoneyAccountsProvider(userId));
-
-            // Déterminer le type de compte source
-            AccountModel? bankAccount;
-            MobileMoneyAccount? mmAccount;
-
-            accountAsync.when(
-              data: (accounts) {
-                try {
-                  bankAccount = accounts.firstWhere(
-                    (a) => a.id == sourceAccountId,
-                  );
-                } catch (e) {
-                  bankAccount = null;
-                }
-              },
-              loading: () {},
-              error: (e, st) {},
-            );
-
-            if (bankAccount == null) {
-              mmAsync.when(
-                data: (accounts) {
-                  try {
-                    mmAccount = accounts.firstWhere(
-                      (a) => a.id == sourceAccountId,
-                    );
-                  } catch (e) {
-                    mmAccount = null;
-                  }
-                },
-                loading: () {},
-                error: (e, st) {},
-              );
-            }
-
-            // Créer la transaction
-            if (bankAccount != null) {
-              await ref
-                  .read(firebaseTransactionRepositoryProvider)
-                  .createTransaction(
-                    userId: userId,
-                    accountId: bankAccount!.id,
-                    title: 'Contribution épargne: ${goal.name}',
-                    description:
-                        'Contribution à l\'objectif d\'épargne "${goal.name}" depuis ${bankAccount!.name}',
-                    amount: amount,
-                    type: TransactionType.expense,
-                    category: 'Épargne',
-                    date: DateTime.now(),
-                  );
-            } else if (mmAccount != null) {
-              // Transaction Mobile Money
-              final unifiedService = ref.read(
-                unifiedTransactionServiceProvider,
-              );
-              await unifiedService.createTransaction(
-                userId: userId,
-                accountId: mmAccount!.id,
-                accountType: AccountType.mobileMoney,
-                title: 'Contribution épargne: ${goal.name}',
-                description:
-                    'Contribution à l\'objectif d\'épargne "${goal.name}" depuis ${mmAccount!.accountName}',
-                amount: amount,
-                type: TransactionType.expense,
-                category: 'Épargne',
-                date: DateTime.now(),
-              );
-            }
+                .contribute(
+                  userId: userId,
+                  goalId: goal.id,
+                  sourceAccountId: sourceAccountId,
+                  sourceType: sourceType,
+                  amount: amount,
+                  contributionId: contributionId,
+                );
 
             // Rafraîchir les providers pour mettre à jour les soldes affichés
             ref.invalidate(unifiedTotalBalanceProvider(userId));
@@ -346,7 +304,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
             }
           } catch (e) {
             if (context.mounted) {
-              AppSnackbar.showError(context, 'Erreur: $e');
+              AppSnackbar.showError(context, userFacingErrorMessage(e));
             }
           }
         },
@@ -362,9 +320,11 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
           context: context,
           builder: (context) => _AddGoalDialog(
             userId: user.uid,
-            onGoalCreated: (goal) {
-              ref.read(savingsGoalNotifierProvider.notifier).create(goal);
-              Navigator.pop(context);
+            onGoalCreated: (goal) async {
+              await ref.read(savingsGoalNotifierProvider.notifier).create(goal);
+              if (context.mounted) {
+                AppSnackbar.showSuccess(context, 'Objectif créé');
+              }
             },
           ),
         );
@@ -375,7 +335,7 @@ class _SavingsGoalsScreenState extends ConsumerState<SavingsGoalsScreen> {
 
 class _AddGoalDialog extends ConsumerStatefulWidget {
   final String userId;
-  final Function(SavingsGoalModel) onGoalCreated;
+  final Future<void> Function(SavingsGoalModel) onGoalCreated;
 
   const _AddGoalDialog({required this.userId, required this.onGoalCreated});
 
@@ -389,6 +349,7 @@ class _AddGoalDialogState extends ConsumerState<_AddGoalDialog> {
   late TextEditingController _amountController;
   DateTime _deadline = DateTime.now().add(const Duration(days: 30));
   final List<String> _selectedAccountIds = [];
+  bool _isCreating = false;
 
   @override
   void initState() {
@@ -573,25 +534,60 @@ class _AddGoalDialogState extends ConsumerState<_AddGoalDialog> {
           child: const Text('Annuler'),
         ),
         ElevatedButton(
-          onPressed: () {
-            final goal = SavingsGoalModel(
-              id: DateTime.now().millisecondsSinceEpoch.toString(),
-              userId: widget.userId,
-              name: _nameController.text,
-              description: _descriptionController.text,
-              targetAmount: double.tryParse(_amountController.text) ?? 0,
-              currentAmount: 0,
-              deadline: _deadline,
-              icon: '🎯',
-              color: '#FF6B6B',
-              isCompleted: false,
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-              sourceAccountIds: _selectedAccountIds,
-            );
-            widget.onGoalCreated(goal);
-          },
-          child: const Text('Créer'),
+          onPressed: _isCreating
+              ? null
+              : () async {
+                  final name = _nameController.text.trim();
+                  final targetAmount = double.tryParse(_amountController.text);
+                  if (name.isEmpty ||
+                      targetAmount == null ||
+                      !targetAmount.isFinite ||
+                      targetAmount <= 0) {
+                    AppSnackbar.showError(
+                      context,
+                      'Saisissez un nom et un montant cible valide supérieur à zéro.',
+                    );
+                    return;
+                  }
+
+                  final now = DateTime.now();
+                  final goal = SavingsGoalModel(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    userId: widget.userId,
+                    name: name,
+                    description: _descriptionController.text,
+                    targetAmount: targetAmount,
+                    currentAmount: 0,
+                    deadline: _deadline,
+                    icon: '🎯',
+                    color: '#FF6B6B',
+                    isCompleted: false,
+                    createdAt: now,
+                    updatedAt: now,
+                    sourceAccountIds: _selectedAccountIds,
+                  );
+                  setState(() => _isCreating = true);
+                  try {
+                    await widget.onGoalCreated(goal);
+                    if (context.mounted) Navigator.pop(context);
+                  } catch (error) {
+                    if (context.mounted) {
+                      AppSnackbar.showError(
+                        context,
+                        userFacingErrorMessage(error),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isCreating = false);
+                  }
+                },
+          child: _isCreating
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Créer'),
         ),
       ],
     );
@@ -602,7 +598,8 @@ class _AddGoalDialogState extends ConsumerState<_AddGoalDialog> {
 class _ContributeDialog extends ConsumerStatefulWidget {
   final SavingsGoalModel goal;
   final String userId;
-  final Function(double amount, String sourceAccountId) onContribute;
+  final Function(double amount, String sourceAccountId, String contributionId)
+  onContribute;
 
   const _ContributeDialog({
     required this.goal,
@@ -617,6 +614,8 @@ class _ContributeDialog extends ConsumerStatefulWidget {
 class _ContributeDialogState extends ConsumerState<_ContributeDialog> {
   final _amountController = TextEditingController();
   String? _selectedAccountId;
+  String? _pendingContributionId;
+  String? _pendingContributionFingerprint;
   bool _isValidating = false;
 
   @override
@@ -937,8 +936,19 @@ class _ContributeDialogState extends ConsumerState<_ContributeDialog> {
                     return;
                   }
 
+                  final fingerprint =
+                      '${_selectedAccountId!}:${amount.toStringAsFixed(2)}';
+                  if (_pendingContributionFingerprint != fingerprint) {
+                    _pendingContributionFingerprint = fingerprint;
+                    _pendingContributionId = const Uuid().v4();
+                  }
+                  final contributionId = _pendingContributionId!;
                   setState(() => _isValidating = false);
-                  widget.onContribute(amount, _selectedAccountId!);
+                  widget.onContribute(
+                    amount,
+                    _selectedAccountId!,
+                    contributionId,
+                  );
                 },
           child: _isValidating
               ? const SizedBox(

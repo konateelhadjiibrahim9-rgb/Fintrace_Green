@@ -122,7 +122,7 @@ class _UnifiedAccountsScreenState extends ConsumerState<UnifiedAccountsScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Solde Total',
+                        'Solde disponible (comptes classiques)',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.white.withValues(alpha: 0.8),
                         ),
@@ -210,7 +210,7 @@ class _UnifiedAccountsScreenState extends ConsumerState<UnifiedAccountsScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Solde Total Mobile Money',
+                        'Solde disponible (Mobile Money)',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.white.withValues(alpha: 0.8),
                         ),

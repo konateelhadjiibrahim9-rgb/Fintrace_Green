@@ -173,7 +173,7 @@ class SubscriptionPlan {
         yearlyPrice: 0,
         currency: 'XOF',
         features: [
-          'Jusqu\'à 50 transactions par mois',
+          'Jusqu\'à 10 créations de transactions par mois',
           'Gestion de 2 comptes',
           'Rapports mensuels basiques',
           'Support par email',

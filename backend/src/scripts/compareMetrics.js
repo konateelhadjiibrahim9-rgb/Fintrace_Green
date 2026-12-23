@@ -7,7 +7,7 @@ async function compareMetrics() {
     // 1. Login admin
     const loginResponse = await axios.post('http://localhost:3000/api/auth/admin/login', {
       email: 'admin@fintrace.ci',
-      password: 'FinTrace@Admin2026!'
+      password: process.env.ADMIN_DEFAULT_PASSWORD
     });
     
     const token = loginResponse.data.data.token;
@@ -132,7 +132,7 @@ async function compareMetrics() {
     console.log('\n🌐 Accès pour vérification:');
     console.log('   • Dashboard: http://localhost:8080/');
     console.log('   • Abonnements: http://localhost:8080/subscriptions');
-    console.log('   • Login: admin@fintrace.ci / FinTrace@Admin2026!');
+    console.log('   • Login: admin@fintrace.ci / (voir ADMIN_DEFAULT_PASSWORD)');
 
     console.log('\n🏁 Comparaison terminée');
 

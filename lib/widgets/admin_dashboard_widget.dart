@@ -114,10 +114,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _buildPushNotificationsTab(),
-          _buildPendingPaymentsTab(),
-        ],
+        children: [_buildPushNotificationsTab(), _buildPendingPaymentsTab()],
       ),
     );
   }
@@ -127,7 +124,9 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Mode Démo'),
-        content: const Text('Voulez-vous générer 10 transactions de démonstration ?'),
+        content: const Text(
+          'Voulez-vous générer 10 transactions de démonstration ?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -148,12 +147,14 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
     if (confirmed == true) {
       final seeder = DemoSeederService();
       final success = await seeder.seedDemoTransactions();
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              success ? '✅ Transactions démo générées avec succès' : '❌ Erreur génération démo',
+              success
+                  ? '✅ Transactions démo générées avec succès'
+                  : '❌ Erreur génération démo',
             ),
             backgroundColor: success ? Colors.green : Colors.red,
           ),
@@ -177,9 +178,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -202,10 +201,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
                       ),
                       Text(
                         notification.recipient,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                       ),
                     ],
                   ),
@@ -214,17 +210,11 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
               ],
             ),
             const SizedBox(height: 8),
-            Text(
-              notification.message,
-              style: const TextStyle(fontSize: 14),
-            ),
+            Text(notification.message, style: const TextStyle(fontSize: 14)),
             const SizedBox(height: 8),
             Text(
               _formatTimestamp(notification.timestamp),
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[500],
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             ),
           ],
         ),
@@ -318,9 +308,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -350,10 +338,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
                       ),
                       Text(
                         payment.userId,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                       ),
                     ],
                   ),
@@ -370,10 +355,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
                   children: [
                     Text(
                       'Montant',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                      ),
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                     ),
                     Text(
                       '${payment.amount.toStringAsFixed(0)} FCFA',
@@ -389,10 +371,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
                   children: [
                     Text(
                       'Méthode',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                      ),
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                     ),
                     Text(
                       payment.paymentMethod,
@@ -436,10 +415,7 @@ class _AdminDashboardWidgetState extends State<AdminDashboardWidget>
             const SizedBox(height: 8),
             Text(
               _formatTimestamp(payment.timestamp),
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[500],
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             ),
           ],
         ),

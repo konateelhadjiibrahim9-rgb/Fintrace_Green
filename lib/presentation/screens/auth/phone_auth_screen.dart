@@ -6,7 +6,6 @@ import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:intl_phone_field/phone_number.dart';
 import 'package:fin_trace/core/constants/app_colors.dart';
 import 'package:fin_trace/core/utils/app_snackbar.dart';
-import 'package:fin_trace/presentation/providers/firebase_auth_provider.dart';
 
 class PhoneAuthScreen extends ConsumerStatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -20,13 +19,13 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   final _otpController = TextEditingController();
-  
+
   PhoneNumber? _phoneNumber;
   String? _verificationId;
   bool _codeSent = false;
   bool _isLoading = false;
   int? _resendToken;
-  
+
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
 
@@ -54,14 +53,15 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
   Future<void> _verifyPhoneNumber() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
-      
+
       try {
         // Reconstruire le numéro complet E.164: +225 + numéro local
         // countryCode peut déjà contenir le +, donc on l'ajoute seulement si absent
-        final dialCode = _phoneNumber!.countryCode.startsWith('+') 
-            ? _phoneNumber!.countryCode 
+        final dialCode = _phoneNumber!.countryCode.startsWith('+')
+            ? _phoneNumber!.countryCode
             : '+${_phoneNumber!.countryCode}';
-        final completeNumber = '$dialCode${_phoneNumber!.number.replaceAll(RegExp(r'[^0-9]'), '')}';
+        final completeNumber =
+            '$dialCode${_phoneNumber!.number.replaceAll(RegExp(r'[^0-9]'), '')}';
         await FirebaseAuth.instance.verifyPhoneNumber(
           phoneNumber: completeNumber,
           verificationCompleted: (PhoneAuthCredential credential) async {
@@ -105,7 +105,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
   Future<void> _verifyOTP() async {
     if (_otpController.text.length == 6 && _verificationId != null) {
       setState(() => _isLoading = true);
-      
+
       try {
         PhoneAuthCredential credential = PhoneAuthProvider.credential(
           verificationId: _verificationId!,
@@ -125,12 +125,18 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
     try {
       await FirebaseAuth.instance.signInWithCredential(credential);
       setState(() => _isLoading = false);
-      AppSnackbar.showSuccess(context, 'Authentification par téléphone réussie');
+      AppSnackbar.showSuccess(
+        context,
+        'Authentification par téléphone réussie',
+      );
       // Navigate to home screen
       context.go('/');
     } catch (e) {
       setState(() => _isLoading = false);
-      AppSnackbar.showError(context, 'Erreur d\'authentification: ${e.toString()}');
+      AppSnackbar.showError(
+        context,
+        'Erreur d\'authentification: ${e.toString()}',
+      );
     }
   }
 
@@ -174,7 +180,9 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      _codeSent ? 'Vérification OTP' : 'Authentification par Téléphone',
+                      _codeSent
+                          ? 'Vérification OTP'
+                          : 'Authentification par Téléphone',
                       style: const TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
@@ -187,14 +195,11 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                       _codeSent
                           ? 'Entrez le code à 6 chiffres envoyé à votre téléphone'
                           : 'Entrez votre numéro de téléphone pour recevoir un code de vérification',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.grey600,
-                      ),
+                      style: TextStyle(fontSize: 14, color: AppColors.grey600),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 32),
-                    
+
                     if (!_codeSent) ...[
                       // Phone Number Input
                       IntlPhoneField(
@@ -211,7 +216,9 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: AppColors.primaryColor),
+                            borderSide: BorderSide(
+                              color: AppColors.primaryColor,
+                            ),
                           ),
                           filled: true,
                           fillColor: Colors.white,
@@ -231,7 +238,9 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                           // Format mobile: 10 chiffres après le code pays (ex: 0554047121)
                           if (value.countryISOCode == 'CI') {
                             // Nettoyage: retirer code pays, espaces, et tous caracteres non numeriques
-                            final cleaned = value.number.replaceAll('+225', '').replaceAll(RegExp(r'[^0-9]'), '');
+                            final cleaned = value.number
+                                .replaceAll('+225', '')
+                                .replaceAll(RegExp(r'[^0-9]'), '');
                             // Accepter exactement 10 chiffres pour format mobile ivoirien standard
                             if (cleaned.length != 10) {
                               return 'Numéro invalide (10 chiffres requis pour mobile CI)';
@@ -242,7 +251,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                         disableLengthCheck: true,
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Send OTP Button
                       ElevatedButton(
                         onPressed: _isLoading ? null : _verifyPhoneNumber,
@@ -260,7 +269,9 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                                 width: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
                                 ),
                               )
                             : const Text(
@@ -294,11 +305,15 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                                 counterText: '',
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(color: AppColors.grey300),
+                                  borderSide: BorderSide(
+                                    color: AppColors.grey300,
+                                  ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(color: AppColors.primaryColor),
+                                  borderSide: BorderSide(
+                                    color: AppColors.primaryColor,
+                                  ),
                                 ),
                                 filled: true,
                                 fillColor: Colors.white,
@@ -313,7 +328,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Verify OTP Button
                       ElevatedButton(
                         onPressed: _isLoading ? null : _verifyOTP,
@@ -331,7 +346,9 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                                 width: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
                                 ),
                               )
                             : const Text(
@@ -343,7 +360,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                               ),
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Resend Code
                       TextButton(
                         onPressed: _isLoading ? null : _resendCode,
@@ -356,9 +373,9 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen>
                         ),
                       ),
                     ],
-                    
+
                     const SizedBox(height: 24),
-                    
+
                     // Back Button
                     TextButton.icon(
                       onPressed: () {

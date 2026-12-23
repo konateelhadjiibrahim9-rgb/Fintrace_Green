@@ -23,9 +23,8 @@ class _PartnersScreenState extends ConsumerState<PartnersScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(partnerNotifierProvider.notifier).seedDemoPartners();
-    });
+    // Les partenaires sont des données gérées par le backend/admin. Le client
+    // ne seed plus la collection globale à l'ouverture de l'écran.
   }
 
   @override

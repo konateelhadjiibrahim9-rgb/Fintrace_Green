@@ -114,57 +114,9 @@ class PartnerRepository {
     String? transactionId,
     double? amountSaved,
   }) async {
-    try {
-      final redemption = PartnerRedemption(
-        id: '',
-        userId: userId,
-        partnerId: partnerId,
-        offerId: offerId,
-        redeemedAt: DateTime.now(),
-        transactionId: transactionId,
-        amountSaved: amountSaved,
-      );
-
-      await _firestore
-          .collection('partnerRedemptions')
-          .add(redemption.toFirestore());
-
-      final partnerDoc = await _firestore
-          .collection('partners')
-          .doc(partnerId)
-          .get();
-      if (partnerDoc.exists) {
-        final partner = PartnerModel.fromFirestore(partnerDoc);
-        final updatedOffers = partner.offers.map((offer) {
-          if (offer.id == offerId) {
-            return PartnerOffer(
-              id: offer.id,
-              title: offer.title,
-              description: offer.description,
-              type: offer.type,
-              value: offer.value,
-              promoCode: offer.promoCode,
-              startDate: offer.startDate,
-              endDate: offer.endDate,
-              maxRedemptions: offer.maxRedemptions,
-              currentRedemptions: offer.currentRedemptions + 1,
-              isActive: offer.isActive,
-            );
-          }
-          return offer;
-        }).toList();
-
-        await _firestore.collection('partners').doc(partnerId).update({
-          'offers': updatedOffers.map((e) => e.toMap()).toList(),
-          'updatedAt': Timestamp.fromDate(DateTime.now()),
-        });
-      }
-
-      AppLogger.info('Offre utilisée: $offerId par $userId');
-    } catch (e) {
-      AppLogger.error('Erreur lors de l\'utilisation de l\'offre', e);
-      rethrow;
-    }
+    throw UnsupportedError(
+      'Les remises partenaires sont traitées exclusivement par le backend.',
+    );
   }
 
   Future<List<PartnerRedemption>> getUserRedemptions(String userId) async {
@@ -334,7 +286,10 @@ class PartnerRepository {
       ];
 
       for (var partner in demoPartners) {
-        await _firestore.collection('partners').add(partner.toFirestore());
+        // Les seeds partenaires sont réservés aux outils backend/admin. Cette
+        // méthode historique est conservée pour compatibilité, mais n'écrit
+        // plus jamais dans la collection globale depuis Flutter.
+        AppLogger.info('Seed partenaire ignoré côté client: ${partner.name}');
       }
 
       AppLogger.info('${demoPartners.length} partenaires de démo créés');

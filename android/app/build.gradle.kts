@@ -1,6 +1,8 @@
 import java.util.Properties
 import java.io.FileInputStream
 
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -15,6 +17,30 @@ val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+val requiredReleaseSigningProperties = listOf(
+    "keyAlias",
+    "keyPassword",
+    "storeFile",
+    "storePassword",
+)
+val hasReleaseSigning = requiredReleaseSigningProperties.all { property ->
+    !keystoreProperties.getProperty(property).isNullOrBlank()
+}
+val requireReleaseSigning = System.getenv("FINTRACE_REQUIRE_RELEASE_SIGNING")
+    ?.equals("true", ignoreCase = true) == true
+// CI creates the production AAB unsigned and signs it in a separate, standard
+// jarsigner step. This avoids relying on AGP's bundle signing task while still
+// requiring the same release-signing material in CI.
+val buildUnsignedBundle = System.getenv("FINTRACE_UNSIGNED_AAB")
+    ?.equals("true", ignoreCase = true) == true
+
+if (requireReleaseSigning && !hasReleaseSigning) {
+    throw GradleException(
+        "Release signing is required, but android/key.properties is incomplete. " +
+            "Provide the CI signing secrets without committing them."
+    )
 }
 
 android {
@@ -38,23 +64,14 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    // Override tflite_flutter Kotlin JVM target
-    configurations.all {
-        resolutionStrategy {
-            force("org.jetbrains.kotlin:kotlin-stdlib:1.9.22")
-        }
-    }
-
     signingConfigs {
         create("release") {
-            storeFile = file("C:/Users/EL_HADJI_IBRAHIM/Desktop/FINTRACE_GREEN/upload-keystore.jks")
-            storePassword = "fintrace2026"
-            keyAlias = "upload"
-            keyPassword = "fintrace2026"
+            if (hasReleaseSigning) {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
         }
     }
 
@@ -72,14 +89,48 @@ android {
         multiDexEnabled = true
     }
 
+    flavorDimensions += "environment"
+    productFlavors {
+        create("production") {
+            dimension = "environment"
+        }
+        create("staging") {
+            dimension = "environment"
+        }
+    }
+
     buildTypes {
         release {
-            // Temporarily using debug signing to bypass NullPointerException
-            // TODO: Fix release signing configuration
-            signingConfig = signingConfigs.getByName("debug")
+            // Les clés de publication sont injectées par android/key.properties,
+            // ignoré par Git et fourni uniquement par la CI ou le poste de release.
+            // Sans ces propriétés, le build local est uniquement une validation
+            // technique et utilise la clé debug; il ne peut pas être publié.
+            signingConfig = if (buildUnsignedBundle) {
+                null
+            } else if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             isShrinkResources = false
         }
+    }
+}
+
+// Production uses the committed production google-services.json. Staging
+// receives FirebaseOptions from StagingFirebaseOptions at runtime, with its
+// public Web API key injected through --dart-define. Do not let the Google
+// Services plugin silently reuse the production JSON for a staging variant.
+tasks.configureEach {
+    if (name.startsWith("processStaging") && name.endsWith("GoogleServices")) {
+        enabled = false
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.fromTarget("17")
     }
 }
 

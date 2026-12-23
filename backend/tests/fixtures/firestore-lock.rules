@@ -1,0 +1,238 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if owner(uid);
+      allow create: if owner(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'displayName', 'phoneNumber',
+          'profileImage', 'profilePhoto', 'photoUrl', 'photoUpdatedAt',
+          'currency', 'language', 'notificationsEnabled', 'fcmToken',
+          'fcmTokenUpdatedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && (!request.resource.data.keys().hasAny(['uid'])
+            || request.resource.data.uid == uid);
+      allow update: if owner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'fullName', 'displayName', 'phoneNumber',
+          'profileImage', 'profilePhoto', 'photoUrl', 'photoUpdatedAt',
+          'currency', 'language', 'notificationsEnabled', 'fcmToken',
+          'fcmTokenUpdatedAt',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /accounts/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /mobileMoneyAccounts/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /mobileMoneyTransactions/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /transactions/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /budgets/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /savings_goals/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /recurring_transactions/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /transactionRules/{id} {
+        allow read: if owner(uid);
+        allow create: if owner(uid)
+          && request.resource.data.userId == uid
+          && request.resource.data.keys().hasOnly([
+            'id', 'userId', 'name', 'description', 'targetField',
+            'condition', 'conditionValue', 'transactionType',
+            'targetCategory', 'targetTags', 'action', 'priority',
+            'isActive', 'notes', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'name', 'description', 'targetField', 'condition',
+              'conditionValue', 'transactionType', 'targetCategory',
+              'targetTags', 'action', 'priority', 'isActive', 'notes',
+              'updatedAt'
+            ]);
+        allow delete: if owner(uid);
+      }
+
+      match /invoices/{id} {
+        allow read: if owner(uid);
+        allow create: if owner(uid)
+          && request.resource.data.userId == uid
+          && request.resource.data.id == id
+          && request.resource.data.status == 'PENDING'
+          && request.resource.data.keys().hasOnly([
+            'id', 'userId', 'accountId', 'title', 'description', 'amount',
+            'category', 'dueDate', 'status', 'createdAt'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'accountId', 'title', 'description', 'amount', 'category',
+            'dueDate'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.status == 'PAID'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'paidAt', 'paymentNote'
+          ]);
+        allow delete: if owner(uid);
+      }
+
+      match /settings/{id} {
+        allow read: if owner(uid);
+        allow create: if owner(uid)
+          && id == 'preferences'
+          && request.resource.data.userId == uid
+          && request.resource.data.keys().hasOnly([
+            'userId', 'themeMode', 'languageCode', 'currencyDisplay',
+            'dateFormat', 'enableBiometric', 'enableNotifications',
+            'enableDataBackup', 'autoBackup', 'autoBackupFrequencyDays',
+            'enableOfflineMode', 'shareAnonymousAnalytics'
+          ]);
+        allow create: if owner(uid)
+          && id.matches('backup_.*')
+          && request.resource.data.userId == uid
+          && request.resource.data.keys().hasOnly([
+            'userId', 'themeMode', 'languageCode', 'currencyDisplay',
+            'dateFormat', 'enableBiometric', 'enableNotifications',
+            'enableDataBackup', 'autoBackup', 'autoBackupFrequencyDays',
+            'enableOfflineMode', 'shareAnonymousAnalytics', 'backupDate'
+          ]);
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'themeMode', 'languageCode', 'currencyDisplay', 'dateFormat',
+            'enableBiometric', 'enableNotifications', 'enableDataBackup',
+            'autoBackup', 'autoBackupFrequencyDays', 'enableOfflineMode',
+            'shareAnonymousAnalytics'
+          ]);
+        allow delete: if owner(uid);
+      }
+
+      match /activityLogs/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /reports/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /exports/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /carbon_footprints/{id} {
+        allow read: if owner(uid);
+        allow write: if false;
+      }
+
+      match /userSessions/{id} {
+        allow read, write: if false;
+      }
+
+      match /notifications/{id} {
+        allow read: if owner(uid);
+        allow create, delete: if false;
+        allow update: if owner(uid)
+          && resource.data.userId == uid
+          && request.resource.data.userId == uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isRead']);
+      }
+    }
+
+    match /transactions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /paymentMethods/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /subscriptions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /payment_transactions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /cinetpay_transactions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /aiInsights/{id} {
+      allow read, write: if false;
+    }
+
+    match /financialPredictions/{id} {
+      allow read, write: if false;
+    }
+
+    match /partnerRedemptions/{id} {
+      allow read: if signedIn() && request.auth.uid == resource.data.userId;
+      allow write: if false;
+    }
+
+    match /partners/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /userSessions/{id} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

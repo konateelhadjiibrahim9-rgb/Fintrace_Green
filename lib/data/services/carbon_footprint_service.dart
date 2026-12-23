@@ -273,19 +273,9 @@ class CarbonFootprintService {
     String userId,
     CarbonFootprint footprint,
   ) async {
-    try {
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('carbon_footprints')
-          .doc(footprint.transactionId)
-          .set(footprint.toFirestore());
-    } catch (e) {
-      AppLogger.error(
-        'Erreur lors de la sauvegarde de l\'empreinte carbone',
-        e,
-      );
-    }
+    throw UnsupportedError(
+      'Les empreintes carbone dérivées sont persistées exclusivement par le backend.',
+    );
   }
 
   /// Obtenir les alternatives durables pour une catégorie

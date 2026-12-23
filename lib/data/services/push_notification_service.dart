@@ -6,7 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// Service de gestion des notifications push Firebase Cloud Messaging
 /// Gère l'enregistrement, la réception et le traitement des notifications
 class PushNotificationService {
-  static final PushNotificationService _instance = PushNotificationService._internal();
+  static final PushNotificationService _instance =
+      PushNotificationService._internal();
   factory PushNotificationService() => _instance;
   PushNotificationService._internal();
 
@@ -32,7 +33,9 @@ class PushNotificationService {
       FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 
       // Écouter les notifications lorsque l'app est en arrière-plan mais ouverte
-      FirebaseMessaging.onMessageOpenedApp.listen(_handleBackgroundMessageOpened);
+      FirebaseMessaging.onMessageOpenedApp.listen(
+        _handleBackgroundMessageOpened,
+      );
 
       AppLogger.info('✅ Service notifications push initialisé');
     } catch (e) {
@@ -53,11 +56,14 @@ class PushNotificationService {
         sound: true,
       );
 
-      AppLogger.info('📱 Permission notification: ${settings.authorizationStatus}');
+      AppLogger.info(
+        '📱 Permission notification: ${settings.authorizationStatus}',
+      );
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
         AppLogger.info('✅ Permission notification accordée');
-      } else if (settings.authorizationStatus == AuthorizationStatus.provisional) {
+      } else if (settings.authorizationStatus ==
+          AuthorizationStatus.provisional) {
         AppLogger.info('⚠️ Permission notification provisoire');
       } else {
         AppLogger.warning('❌ Permission notification refusée');
@@ -72,7 +78,7 @@ class PushNotificationService {
     try {
       // Récupérer le token FCM
       _fcmToken = await _messaging.getToken();
-      
+
       if (_fcmToken == null) {
         AppLogger.error('❌ Token FCM null');
         return;

@@ -174,12 +174,24 @@ static const FirebaseOptions android = FirebaseOptions(
 
 1. Va à **"Firestore Database"**
 2. Clique **"Créer une base de données"**
-3. Sélectionne **"Démarrer en mode test"**
-   (À changer plus tard en production)
+3. Sélectionne **"Démarrer en mode production"**
 4. Sélectionne une région proche (ex: Europe)
 5. Clique **"Créer"**
 
-### Étape 3: Lancer l'App
+### Étape 3: Déployer les règles et index versionnés
+
+Depuis la racine du dépôt, sélectionne le bon projet Firebase et déploie les
+règles Firestore, les index composites et les règles Storage versionnés:
+
+```bash
+firebase deploy --project <PROJECT_ID> --only firestore:rules,firestore:indexes,storage
+```
+
+Le fichier `firebase.json` pointe vers `firestore.rules`,
+`firestore.indexes.json` et `storage.rules`. N'utilise pas des règles ouvertes
+en mode test en production.
+
+### Étape 4: Lancer l'App
 
 ```bash
 cd c:\Users\KONATE\Documents\cool\fin_trace
@@ -202,6 +214,7 @@ Si tout est bon, tu devrais voir **"✅ Firebase initialized successfully"** dan
 - [ ] Clés copiées dans `firebase_options.dart`
 - [ ] Authentication activée (Email/Mot de passe)
 - [ ] Firestore Database créée
+- [ ] Règles Firestore/Storage et index déployés depuis le dépôt
 - [ ] `main.dart` initialise Firebase
 - [ ] App se lance sans erreur
 

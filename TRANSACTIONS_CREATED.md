@@ -221,7 +221,7 @@ Catégories variées: 8 catégories
 
 ### 🔐 **Identifiants**
 📧 **admin@fintrace.ci**  
-🔑 **FinTrace@Admin2026!**
+🔑 **<ADMIN_DEFAULT_PASSWORD>**
 
 ---
 
@@ -274,5 +274,5 @@ Vous avez maintenant :
 *Next Step: USE TRANSACTIONS PAGE*  
 *Transactions URL: http://localhost:8080/transactions*  
 *API URL: http://localhost:3000/api/transactions*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

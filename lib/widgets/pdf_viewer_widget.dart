@@ -34,7 +34,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
     try {
       // Simuler le chargement du PDF
       await Future.delayed(const Duration(milliseconds: 1500));
-      
+
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -73,8 +73,8 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
       body: _isLoading
           ? _buildLoadingWidget()
           : _error != null
-              ? _buildErrorWidget()
-              : _buildPdfViewer(),
+          ? _buildErrorWidget()
+          : _buildPdfViewer(),
     );
   }
 
@@ -89,10 +89,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
           const SizedBox(height: 16),
           Text(
             'Chargement du PDF...',
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey[600],
-            ),
+            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
           ),
         ],
       ),
@@ -104,11 +101,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.error_outline,
-            size: 64,
-            color: Colors.red[400],
-          ),
+          Icon(Icons.error_outline, size: 64, color: Colors.red[400]),
           const SizedBox(height: 16),
           Text(
             'Erreur lors du chargement du PDF',
@@ -121,10 +114,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
           const SizedBox(height: 8),
           Text(
             _error ?? 'Erreur inconnue',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
-            ),
+            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
@@ -151,11 +141,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.picture_as_pdf,
-              size: 100,
-              color: Colors.grey[400],
-            ),
+            Icon(Icons.picture_as_pdf, size: 100, color: Colors.grey[400]),
             const SizedBox(height: 16),
             Text(
               'Aperçu du PDF',
@@ -168,10 +154,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
             const SizedBox(height: 8),
             Text(
               widget.pdfUrl,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[500],
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
@@ -206,10 +189,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
         const SizedBox(width: 12),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 14,
-            color: Colors.black87,
-          ),
+          style: const TextStyle(fontSize: 14, color: Colors.black87),
         ),
         const Spacer(),
         const Icon(Icons.check_circle, color: Colors.green, size: 16),
@@ -222,10 +202,7 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
 class PdfReportSelector extends StatefulWidget {
   final Function(String) onReportSelected;
 
-  const PdfReportSelector({
-    required this.onReportSelected,
-    super.key,
-  });
+  const PdfReportSelector({required this.onReportSelected, super.key});
 
   @override
   State<PdfReportSelector> createState() => _PdfReportSelectorState();
@@ -259,10 +236,7 @@ class _PdfReportSelectorState extends State<PdfReportSelector> {
         children: [
           const Text(
             'Sélectionner le type de rapport',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
           for (final entry in _reportTypes.entries)
@@ -313,11 +287,7 @@ class _PdfReportSelectorState extends State<PdfReportSelector> {
               ),
             ),
             const Spacer(),
-            if (isSelected)
-              const Icon(
-                Icons.check_circle,
-                color: Colors.white,
-              ),
+            if (isSelected) const Icon(Icons.check_circle, color: Colors.white),
           ],
         ),
       ),

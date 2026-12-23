@@ -4,6 +4,7 @@ import 'package:fin_trace/data/models/transaction_model.dart';
 import 'package:fin_trace/data/models/notification_model.dart';
 import 'package:fin_trace/data/models/export_model.dart';
 import 'package:fin_trace/data/models/settings_model.dart';
+import 'package:fin_trace/data/models/account_model.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -13,6 +14,32 @@ void main() {
     intl.Intl.defaultLocale = 'fr_FR';
     await initializeDateFormatting('fr_FR', null);
   });
+  group('AccountModel Tests', () {
+    test('AccountModel preserves Mobile Money provider contract fields', () {
+      final account = AccountModel(
+        id: 'mobile-money-1',
+        userId: 'user123',
+        name: 'Compte Wave',
+        type: 'MOBILE_MONEY',
+        initialBalance: 0,
+        currentBalance: 0,
+        currency: 'XOF',
+        provider: 'wave',
+        phoneNumber: '+2250700000000',
+        isDefault: true,
+        color: '#1F77F2',
+        icon: '📱',
+        createdAt: DateTime(2026, 1, 1),
+        updatedAt: DateTime(2026, 1, 1),
+      );
+
+      final restored = AccountModel.fromJson(account.toJson());
+
+      expect(restored.provider, 'wave');
+      expect(restored.phoneNumber, '+2250700000000');
+    });
+  });
+
   group('TransactionModel Tests', () {
     test('TransactionModel creation', () {
       final transaction = TransactionModel(
@@ -51,6 +78,57 @@ void main() {
       final json = transaction.toJson();
       expect(json['description'], 'Test');
       expect(json['amount'], 25000);
+      expect(json['accountType'], 'bank');
+    });
+
+    test(
+      'preserves explicit Mobile Money account type across JSON and sync',
+      () {
+        final transaction = TransactionModel(
+          id: 'mobile-money-transaction-1',
+          userId: 'user123',
+          accountId: 'mobile-money-account-1',
+          accountType: TransactionAccountType.mobileMoney,
+          title: 'Dépôt Wave',
+          description: 'Dépôt de test',
+          amount: 10000,
+          category: 'Revenu',
+          type: TransactionType.income,
+          date: Timestamp.fromDate(DateTime.utc(2026, 1, 15)),
+          createdAt: Timestamp.fromDate(DateTime.utc(2026, 1, 15, 12)),
+        );
+
+        final restored = TransactionModel.fromJson(transaction.toJson());
+        final restoredFromSync = TransactionModel.fromSyncJson(
+          transaction.toSyncJson(),
+        );
+
+        expect(transaction.toJson()['accountType'], 'mobileMoney');
+        expect(restored.accountType, TransactionAccountType.mobileMoney);
+        expect(
+          restoredFromSync.accountType,
+          TransactionAccountType.mobileMoney,
+        );
+        expect(restored.accountId, 'mobile-money-account-1');
+      },
+    );
+
+    test('accepts the canonical uppercase Mobile Money contract', () {
+      final transaction = TransactionModel.fromJson({
+        'id': 'mobile-money-transaction-2',
+        'userId': 'user123',
+        'accountId': 'mobile-money-account-2',
+        'accountType': 'MOBILE_MONEY',
+        'title': 'Paiement',
+        'description': 'Paiement de test',
+        'amount': 500,
+        'category': 'Services',
+        'type': 'expense',
+        'date': DateTime.utc(2026, 1, 15).toIso8601String(),
+        'createdAt': DateTime.utc(2026, 1, 15, 12).toIso8601String(),
+      });
+
+      expect(transaction.accountType, TransactionAccountType.mobileMoney);
     });
 
     test('TransactionModel fromJson', () {

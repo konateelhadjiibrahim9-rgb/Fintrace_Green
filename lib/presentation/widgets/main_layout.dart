@@ -77,7 +77,13 @@ class MainLayout extends StatelessWidget {
       child: BottomNavigationBar(
         currentIndex: selectedIndex,
         onTap: (index) {
-          final routes = ['/home', '/home/transactions', '/home/budget', '/home/analytics', '/home/profile'];
+          final routes = [
+            '/home',
+            '/home/transactions',
+            '/home/budget',
+            '/home/analytics',
+            '/home/profile',
+          ];
           context.go(routes[index]);
         },
         type: BottomNavigationBarType.fixed,

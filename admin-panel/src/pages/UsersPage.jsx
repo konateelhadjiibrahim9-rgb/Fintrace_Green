@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Filter, MoreVertical, Eye, Ban, Trash2, Crown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { usersApi, subscriptionsApi } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function UsersPage() {
   const navigate = useNavigate();
+  const { admin } = useAuth();
+  const isSuperAdmin = ['superadmin', 'super_admin'].includes(String(admin?.role || '').toLowerCase());
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
@@ -194,7 +197,7 @@ export default function UsersPage() {
                     {actionMenu === user.uid && (
                       <div className="absolute right-5 top-full mt-1 w-48 bg-dark-800 border border-dark-600 rounded-lg shadow-xl z-50 py-1">
                         <button onClick={() => { navigate(`/users/${user.uid}`); setActionMenu(null); }} className="w-full flex items-center gap-2 px-4 py-2 text-sm text-dark-300 hover:bg-dark-700 hover:text-white"><Eye size={14} /> Voir le profil</button>
-                        <button onClick={() => handleGrantPremium(user.uid)} className="w-full flex items-center gap-2 px-4 py-2 text-sm text-primary-400 hover:bg-dark-700"><Crown size={14} /> Accorder Premium</button>
+                        {isSuperAdmin && <button onClick={() => handleGrantPremium(user.uid)} className="w-full flex items-center gap-2 px-4 py-2 text-sm text-primary-400 hover:bg-dark-700"><Crown size={14} /> Accorder Premium</button>}
                         {user.isActive !== false ? (
                           <button onClick={() => handleSuspend(user.uid)} className="w-full flex items-center gap-2 px-4 py-2 text-sm text-orange-400 hover:bg-dark-700"><Ban size={14} /> Suspendre</button>
                         ) : (

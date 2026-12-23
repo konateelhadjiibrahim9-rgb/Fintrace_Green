@@ -2,14 +2,15 @@ import '../../core/utils/app_logger.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
-import 'package:flutter/material.dart';
+
+double pdfScoreOrDefault(Object? value, double fallback) =>
+    value is num ? value.toDouble() : fallback;
 
 /// Service de génération de documents PDF
 /// Génère des rapports financiers et ESG avec mise en forme professionnelle
@@ -19,32 +20,38 @@ class PdfExportService {
   PdfExportService._internal();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
 
   /// Génère un relevé mensuel
   Future<String> generateMonthlyReport(String userId, DateTime month) async {
     try {
-      AppLogger.info('📄 Génération relevé mensuel pour $userId - ${DateFormat('yyyy-MM').format(month)}');
+      AppLogger.info(
+        '📄 Génération relevé mensuel pour $userId - ${DateFormat('yyyy-MM').format(month)}',
+      );
 
       // Récupérer les données
       final userDoc = await _firestore.collection('users').doc(userId).get();
-      final userData = userDoc.data() as Map<String, dynamic>? ?? {};
+      final userData = userDoc.data() ?? {};
 
       final transactionsQuery = await _firestore
           .collection('transactions')
           .where('userId', isEqualTo: userId)
-          .where('date', isGreaterThanOrEqualTo: DateTime(month.year, month.month, 1))
+          .where(
+            'date',
+            isGreaterThanOrEqualTo: DateTime(month.year, month.month, 1),
+          )
           .where('date', isLessThan: DateTime(month.year, month.month + 1, 1))
           .get();
-      final transactions = transactionsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final transactions = transactionsQuery.docs
+          .map((doc) => doc.data())
+          .toList();
 
       final budgetsQuery = await _firestore
           .collection('users')
           .doc(userId)
           .collection('budgets')
           .get();
-      final budgets = budgetsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final budgets = budgetsQuery.docs.map((doc) => doc.data()).toList();
 
       final pdf = pw.Document();
 
@@ -63,7 +70,10 @@ class PdfExportService {
             return pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                _buildHeader('Relevé Mensuel', DateFormat('MMMM yyyy', 'fr_FR').format(month)),
+                _buildHeader(
+                  'Relevé Mensuel',
+                  DateFormat('MMMM yyyy', 'fr_FR').format(month),
+                ),
                 pw.SizedBox(height: 24),
                 _buildUserInfo(userData),
                 pw.SizedBox(height: 24),
@@ -81,7 +91,8 @@ class PdfExportService {
       );
 
       // Sauvegarder le PDF
-      final filename = 'rele_mensuel_${DateFormat('yyyy-MM').format(month)}.pdf';
+      final filename =
+          'rele_mensuel_${DateFormat('yyyy-MM').format(month)}.pdf';
       final filePath = await _savePdf(pdf, filename);
 
       // Stocker dans Firebase Storage
@@ -96,15 +107,19 @@ class PdfExportService {
   }
 
   /// Génère un bilan carbone
-  Future<String> generateCarbonReport(String userId, DateTime startDate, DateTime endDate) async {
+  Future<String> generateCarbonReport(
+    String userId,
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
     try {
       AppLogger.info('📄 Génération bilan carbone pour $userId');
 
       // Récupérer les données
       final userDoc = await _firestore.collection('users').doc(userId).get();
-      final userData = userDoc.data() as Map<String, dynamic>? ?? {};
+      final userData = userDoc.data() ?? {};
       final esgScore = userData['esgScore'] as Map<String, dynamic>? ?? {};
-      final carbonScore = esgScore['carbon'] as double? ?? 50.0;
+      final carbonScore = pdfScoreOrDefault(esgScore['carbon'], 50.0);
 
       final transactionsQuery = await _firestore
           .collection('transactions')
@@ -112,7 +127,9 @@ class PdfExportService {
           .where('date', isGreaterThanOrEqualTo: startDate)
           .where('date', isLessThan: endDate)
           .get();
-      final transactions = transactionsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final transactions = transactionsQuery.docs
+          .map((doc) => doc.data())
+          .toList();
 
       final categoryImpact = <String, double>{};
       final monthlyData = <String, double>{};
@@ -161,7 +178,8 @@ class PdfExportService {
         ),
       );
 
-      final filename = 'bilan_carbone_${DateFormat('yyyy-MM-dd').format(startDate)}.pdf';
+      final filename =
+          'bilan_carbone_${DateFormat('yyyy-MM-dd').format(startDate)}.pdf';
       final filePath = await _savePdf(pdf, filename);
       final url = await _uploadToStorage(userId, filePath, 'carbon/$filename');
 
@@ -180,7 +198,7 @@ class PdfExportService {
 
       // Récupérer les données
       final userDoc = await _firestore.collection('users').doc(userId).get();
-      final userData = userDoc.data() as Map<String, dynamic>? ?? {};
+      final userData = userDoc.data() ?? {};
       final esgScore = userData['esgScore'] as Map<String, dynamic>? ?? {};
 
       final transactionsQuery = await _firestore
@@ -189,7 +207,9 @@ class PdfExportService {
           .orderBy('date', descending: true)
           .limit(30)
           .get();
-      final transactions = transactionsQuery.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+      final transactions = transactionsQuery.docs
+          .map((doc) => doc.data())
+          .toList();
 
       double totalRevenus = 0;
       double totalDepenses = 0;
@@ -205,9 +225,9 @@ class PdfExportService {
         }
       }
 
-      final carbonScore = esgScore['carbon'] as double? ?? 50.0;
-      final socialScore = esgScore['social'] as double? ?? 50.0;
-      final governanceScore = esgScore['governance'] as double? ?? 50.0;
+      final carbonScore = pdfScoreOrDefault(esgScore['carbon'], 50.0);
+      final socialScore = pdfScoreOrDefault(esgScore['social'], 50.0);
+      final governanceScore = pdfScoreOrDefault(esgScore['governance'], 50.0);
 
       final pdf = pw.Document();
 
@@ -245,7 +265,8 @@ class PdfExportService {
         ),
       );
 
-      final filename = 'rapport_esg_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.pdf';
+      final filename =
+          'rapport_esg_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.pdf';
       final filePath = await _savePdf(pdf, filename);
       final url = await _uploadToStorage(userId, filePath, 'esg/$filename');
 
@@ -262,7 +283,9 @@ class PdfExportService {
     return pw.Container(
       padding: const pw.EdgeInsets.only(bottom: 16),
       decoration: pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(width: 2, color: PdfColors.green)),
+        border: pw.Border(
+          bottom: pw.BorderSide(width: 2, color: PdfColors.green),
+        ),
       ),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -278,17 +301,11 @@ class PdfExportService {
           pw.SizedBox(height: 8),
           pw.Text(
             title,
-            style: pw.TextStyle(
-              fontSize: 20,
-              fontWeight: pw.FontWeight.bold,
-            ),
+            style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
           ),
           pw.Text(
             subtitle,
-            style: pw.TextStyle(
-              fontSize: 14,
-              color: PdfColors.grey,
-            ),
+            style: pw.TextStyle(fontSize: 14, color: PdfColors.grey),
           ),
         ],
       ),
@@ -334,10 +351,7 @@ class PdfExportService {
         children: [
           pw.Text(
             name.isNotEmpty ? name : email,
-            style: pw.TextStyle(
-              fontSize: 16,
-              fontWeight: pw.FontWeight.bold,
-            ),
+            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
           ),
           pw.Text(
             email,
@@ -379,10 +393,7 @@ class PdfExportService {
         children: [
           pw.Text(
             'Résumé du mois',
-            style: pw.TextStyle(
-              fontSize: 16,
-              fontWeight: pw.FontWeight.bold,
-            ),
+            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 12),
           pw.Row(
@@ -421,7 +432,9 @@ class PdfExportService {
                 '${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(totalRevenus - totalDepenses)}',
                 style: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
-                  color: (totalRevenus - totalDepenses) >= 0 ? PdfColors.green : PdfColors.red,
+                  color: (totalRevenus - totalDepenses) >= 0
+                      ? PdfColors.green
+                      : PdfColors.red,
                 ),
               ),
             ],
@@ -442,37 +455,29 @@ class PdfExportService {
       children: [
         pw.Text(
           'Transactions',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         pw.Table.fromTextArray(
-          data: List<List<String>>.generate(
-            transactions.length,
-            (index) {
-              final data = transactions[index];
-              final date = (data['date'] as Timestamp?)?.toDate() ?? DateTime.now();
-              final description = data['description'] as String? ?? '';
-              final category = data['category'] as String? ?? '';
-              final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+          data: List<List<String>>.generate(transactions.length, (index) {
+            final data = transactions[index];
+            final date =
+                (data['date'] as Timestamp?)?.toDate() ?? DateTime.now();
+            final description = data['description'] as String? ?? '';
+            final category = data['category'] as String? ?? '';
+            final amount = (data['amount'] as num?)?.toDouble() ?? 0;
 
-              return [
-                DateFormat('dd/MM/yyyy').format(date),
-                description,
-                category,
-                '${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(amount)}',
-              ];
-            },
-          ),
+            return [
+              DateFormat('dd/MM/yyyy').format(date),
+              description,
+              category,
+              '${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(amount)}',
+            ];
+          }),
           headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
           headerDecoration: pw.BoxDecoration(color: PdfColors.green100),
           cellAlignment: pw.Alignment.centerLeft,
-          cellAlignments: {
-            0: pw.Alignment.center,
-            3: pw.Alignment.centerRight,
-          },
+          cellAlignments: {0: pw.Alignment.center, 3: pw.Alignment.centerRight},
         ),
       ],
     );
@@ -489,10 +494,7 @@ class PdfExportService {
       children: [
         pw.Text(
           'Analyse Budgétaire',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         ...budgets.map((data) {
@@ -524,7 +526,9 @@ class PdfExportService {
                   child: pw.Flexible(
                     child: pw.Container(
                       decoration: pw.BoxDecoration(
-                        color: percentage > 90 ? PdfColors.red : PdfColors.green,
+                        color: percentage > 90
+                            ? PdfColors.red
+                            : PdfColors.green,
                         borderRadius: pw.BorderRadius.circular(4),
                       ),
                     ),
@@ -577,17 +581,16 @@ class PdfExportService {
       return pw.Text('Aucune donnée d\'impact');
     }
 
-    final maxImpact = categoryImpact.values.isEmpty ? 1 : categoryImpact.values.reduce((a, b) => a > b ? a : b);
+    final maxImpact = categoryImpact.values.isEmpty
+        ? 1
+        : categoryImpact.values.reduce((a, b) => a > b ? a : b);
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(
           'Impact par Catégorie',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         pw.Container(
@@ -600,7 +603,9 @@ class PdfExportService {
             padding: const pw.EdgeInsets.all(16),
             child: pw.Column(
               children: categoryImpact.entries.map((entry) {
-                final percentage = maxImpact > 0 ? (entry.value / maxImpact) : 0;
+                final percentage = maxImpact > 0
+                    ? (entry.value / maxImpact)
+                    : 0;
                 return pw.Container(
                   margin: const pw.EdgeInsets.only(bottom: 8),
                   child: pw.Column(
@@ -610,7 +615,9 @@ class PdfExportService {
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
                           pw.Text(entry.key),
-                          pw.Text('${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(entry.value)}'),
+                          pw.Text(
+                            '${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(entry.value)}',
+                          ),
                         ],
                       ),
                       pw.SizedBox(height: 4),
@@ -661,17 +668,16 @@ class PdfExportService {
       return pw.Text('Aucune donnée de tendance');
     }
 
-    final maxValue = monthlyData.values.isEmpty ? 1 : monthlyData.values.reduce((a, b) => a > b ? a : b);
+    final maxValue = monthlyData.values.isEmpty
+        ? 1
+        : monthlyData.values.reduce((a, b) => a > b ? a : b);
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(
           'Tendances',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         pw.Container(
@@ -694,7 +700,9 @@ class PdfExportService {
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
                           pw.Text(entry.key),
-                          pw.Text('${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(entry.value)}'),
+                          pw.Text(
+                            '${NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA').format(entry.value)}',
+                          ),
                         ],
                       ),
                       pw.SizedBox(height: 4),
@@ -752,21 +760,22 @@ class PdfExportService {
       children: [
         pw.Text(
           'Recommandations',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
-        ...recommendations.map((rec) => pw.Container(
-          margin: const pw.EdgeInsets.only(bottom: 8),
-          padding: const pw.EdgeInsets.all(12),
-          decoration: pw.BoxDecoration(
-            color: PdfColors.green50,
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: pw.Text(rec),
-        )).toList(),
+        ...recommendations
+            .map(
+              (rec) => pw.Container(
+                margin: const pw.EdgeInsets.only(bottom: 8),
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.green50,
+                  borderRadius: pw.BorderRadius.circular(8),
+                ),
+                child: pw.Text(rec),
+              ),
+            )
+            .toList(),
       ],
     );
   }
@@ -788,7 +797,7 @@ class PdfExportService {
           ),
           pw.SizedBox(height: 8),
           pw.Text(
-            (esgScore['total'] as double? ?? 50.0).toStringAsFixed(0),
+            pdfScoreOrDefault(esgScore['total'], 50.0).toStringAsFixed(0),
             style: pw.TextStyle(
               fontSize: 48,
               fontWeight: pw.FontWeight.bold,
@@ -803,7 +812,7 @@ class PdfExportService {
                 children: [
                   pw.Text('Carbone'),
                   pw.Text(
-                    (esgScore['carbon'] as double? ?? 0).toStringAsFixed(0),
+                    pdfScoreOrDefault(esgScore['carbon'], 0).toStringAsFixed(0),
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ],
@@ -812,7 +821,7 @@ class PdfExportService {
                 children: [
                   pw.Text('Social'),
                   pw.Text(
-                    (esgScore['social'] as double? ?? 0).toStringAsFixed(0),
+                    pdfScoreOrDefault(esgScore['social'], 0).toStringAsFixed(0),
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ],
@@ -821,7 +830,10 @@ class PdfExportService {
                 children: [
                   pw.Text('Gouvernance'),
                   pw.Text(
-                    (esgScore['governance'] as double? ?? 0).toStringAsFixed(0),
+                    pdfScoreOrDefault(
+                      esgScore['governance'],
+                      0,
+                    ).toStringAsFixed(0),
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ],
@@ -844,10 +856,7 @@ class PdfExportService {
       children: [
         pw.Text(
           'Résumé Financier',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         pw.Container(
@@ -965,10 +974,7 @@ class PdfExportService {
       children: [
         pw.Text(
           'Impact Environnemental',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         pw.Container(
@@ -1001,7 +1007,11 @@ class PdfExportService {
                         flex: carbonScore.toInt(),
                         child: pw.Container(
                           decoration: pw.BoxDecoration(
-                            color: carbonScore > 70 ? PdfColors.green : (carbonScore > 40 ? PdfColors.orange : PdfColors.red),
+                            color: carbonScore > 70
+                                ? PdfColors.green
+                                : (carbonScore > 40
+                                      ? PdfColors.orange
+                                      : PdfColors.red),
                             borderRadius: pw.BorderRadius.circular(10),
                           ),
                         ),
@@ -1038,10 +1048,7 @@ class PdfExportService {
       children: [
         pw.Text(
           'Impact Social',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         pw.Container(
@@ -1074,7 +1081,11 @@ class PdfExportService {
                         flex: socialScore.toInt(),
                         child: pw.Container(
                           decoration: pw.BoxDecoration(
-                            color: socialScore > 70 ? PdfColors.green : (socialScore > 40 ? PdfColors.orange : PdfColors.red),
+                            color: socialScore > 70
+                                ? PdfColors.green
+                                : (socialScore > 40
+                                      ? PdfColors.orange
+                                      : PdfColors.red),
                             borderRadius: pw.BorderRadius.circular(10),
                           ),
                         ),
@@ -1111,10 +1122,7 @@ class PdfExportService {
       children: [
         pw.Text(
           'Impact Gouvernance',
-          style: pw.TextStyle(
-            fontSize: 16,
-            fontWeight: pw.FontWeight.bold,
-          ),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 12),
         pw.Container(
@@ -1147,7 +1155,11 @@ class PdfExportService {
                         flex: governanceScore.toInt(),
                         child: pw.Container(
                           decoration: pw.BoxDecoration(
-                            color: governanceScore > 70 ? PdfColors.green : (governanceScore > 40 ? PdfColors.orange : PdfColors.red),
+                            color: governanceScore > 70
+                                ? PdfColors.green
+                                : (governanceScore > 40
+                                      ? PdfColors.orange
+                                      : PdfColors.red),
                             borderRadius: pw.BorderRadius.circular(10),
                           ),
                         ),
@@ -1192,7 +1204,11 @@ class PdfExportService {
   }
 
   /// Upload le PDF vers Firebase Storage
-  Future<String> _uploadToStorage(String userId, String filePath, String storagePath) async {
+  Future<String> _uploadToStorage(
+    String userId,
+    String filePath,
+    String storagePath,
+  ) async {
     try {
       final file = File(filePath);
       final ref = _storage.ref().child('reports/$userId/$storagePath');
@@ -1209,20 +1225,20 @@ class PdfExportService {
   Future<String> downloadPdf(String url) async {
     try {
       AppLogger.info('📥 Téléchargement PDF: $url');
-      
+
       // Télécharger le PDF depuis l'URL
       final response = await http.get(Uri.parse(url));
       if (response.statusCode != 200) {
         throw Exception('Erreur téléchargement PDF: ${response.statusCode}');
       }
-      
+
       // Sauvegarder dans le répertoire de téléchargement
       final directory = await getDownloadsDirectory();
       final filename = url.split('/').last;
       final filePath = '${directory?.path}/$filename';
       final file = File(filePath);
       await file.writeAsBytes(response.bodyBytes);
-      
+
       AppLogger.info('✅ PDF téléchargé: $filePath');
       return filePath;
     } catch (e) {
@@ -1235,13 +1251,15 @@ class PdfExportService {
   Future<void> sharePdf(String url) async {
     try {
       AppLogger.info('📤 Partage PDF: $url');
-      
+
       // Télécharger le PDF
       final filePath = await downloadPdf(url);
-      
+
       // Partager le fichier
-      await Share.shareXFiles([XFile(filePath)], subject: 'Rapport FinTrace Green');
-      
+      await Share.shareXFiles([
+        XFile(filePath),
+      ], subject: 'Rapport FinTrace Green');
+
       AppLogger.info('✅ PDF partagé');
     } catch (e) {
       AppLogger.error('❌ Erreur partage PDF: $e');

@@ -64,8 +64,10 @@ class DefaultFirebaseOptions {
     messagingSenderId: '342190240660',
     projectId: 'fintrace-green-pro',
     storageBucket: 'fintrace-green-pro.firebasestorage.app',
-    androidClientId: '342190240660-01ji75sa7vjgoaqq34bsu72s044gcpka.apps.googleusercontent.com',
-    iosClientId: '342190240660-tr7385t4hvbtrfdf8b2vc44of2pv5gmd.apps.googleusercontent.com',
+    androidClientId:
+        '342190240660-01ji75sa7vjgoaqq34bsu72s044gcpka.apps.googleusercontent.com',
+    iosClientId:
+        '342190240660-tr7385t4hvbtrfdf8b2vc44of2pv5gmd.apps.googleusercontent.com',
     iosBundleId: 'com.example.finTrace',
   );
 
@@ -75,8 +77,10 @@ class DefaultFirebaseOptions {
     messagingSenderId: '342190240660',
     projectId: 'fintrace-green-pro',
     storageBucket: 'fintrace-green-pro.firebasestorage.app',
-    androidClientId: '342190240660-01ji75sa7vjgoaqq34bsu72s044gcpka.apps.googleusercontent.com',
-    iosClientId: '342190240660-tr7385t4hvbtrfdf8b2vc44of2pv5gmd.apps.googleusercontent.com',
+    androidClientId:
+        '342190240660-01ji75sa7vjgoaqq34bsu72s044gcpka.apps.googleusercontent.com',
+    iosClientId:
+        '342190240660-tr7385t4hvbtrfdf8b2vc44of2pv5gmd.apps.googleusercontent.com',
     iosBundleId: 'com.example.finTrace',
   );
 

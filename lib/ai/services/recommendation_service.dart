@@ -1,5 +1,12 @@
 import '../../core/utils/app_logger.dart';
 
+double _readFiniteDouble(Object? value, String field) {
+  if (value is! num || !value.toDouble().isFinite) {
+    throw FormatException('$field doit être un nombre fini');
+  }
+  return value.toDouble();
+}
+
 /// Modèle de recommandation financière
 class FinancialRecommendation {
   final String id;
@@ -101,7 +108,9 @@ class RecommendationService {
 
     // Calculer les statistiques de base
     if (transactions.isNotEmpty) {
-      final amounts = transactions.map((t) => t['amount'] as double).toList();
+      final amounts = transactions
+          .map((t) => _readFiniteDouble(t['amount'], 'amount'))
+          .toList();
       analysis['totalSpent'] = amounts.reduce((a, b) => a + b);
       analysis['avgTransaction'] = analysis['totalSpent'] / amounts.length;
       analysis['transactionCount'] = amounts.length;
@@ -110,7 +119,7 @@ class RecommendationService {
       final categoryTotals = <String, double>{};
       for (final transaction in transactions) {
         final category = transaction['category'] as String? ?? 'other';
-        final amount = transaction['amount'] as double;
+        final amount = _readFiniteDouble(transaction['amount'], 'amount');
         categoryTotals[category] = (categoryTotals[category] ?? 0) + amount;
       }
       analysis['categoryBreakdown'] = categoryTotals;
@@ -128,8 +137,14 @@ class RecommendationService {
     }
 
     // Ajouter les informations du profil
-    analysis['monthlyIncome'] = userProfile['monthlyIncome'] ?? 0.0;
-    analysis['savingsGoal'] = userProfile['savingsGoal'] ?? 0.0;
+    analysis['monthlyIncome'] = _readFiniteDouble(
+      userProfile['monthlyIncome'] ?? 0.0,
+      'monthlyIncome',
+    );
+    analysis['savingsGoal'] = _readFiniteDouble(
+      userProfile['savingsGoal'] ?? 0.0,
+      'savingsGoal',
+    );
     analysis['age'] = userProfile['age'] ?? 30;
     analysis['familySize'] = userProfile['familySize'] ?? 1;
 

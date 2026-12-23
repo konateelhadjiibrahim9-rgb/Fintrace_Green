@@ -357,56 +357,9 @@ class ESGAnalyticsService {
 
   /// Mettre à jour les benchmarks globaux (appelé périodiquement)
   Future<void> updateGlobalBenchmarks() async {
-    try {
-      // Récupérer tous les scores ESG des utilisateurs (anonymisés)
-      final allScoresSnapshot = await _firestore
-          .collection('esg_scores')
-          .where(
-            'lastCalculated',
-            isGreaterThan: DateTime.now().subtract(const Duration(days: 30)),
-          )
-          .get();
-
-      if (allScoresSnapshot.docs.isEmpty) return;
-
-      final scores = allScoresSnapshot.docs
-          .map((doc) => ESGScore.fromFirestore(doc.data()))
-          .toList();
-
-      // Calculer les moyennes
-      final overallAverage =
-          scores.map((s) => s.overallScore).reduce((a, b) => a + b) /
-          scores.length;
-      final environmentalAverage =
-          scores.map((s) => s.environmentalScore).reduce((a, b) => a + b) /
-          scores.length;
-      final socialAverage =
-          scores.map((s) => s.socialScore).reduce((a, b) => a + b) /
-          scores.length;
-      final governanceAverage =
-          scores.map((s) => s.governanceScore).reduce((a, b) => a + b) /
-          scores.length;
-
-      // Mettre à jour le document de benchmark
-      await _firestore.collection('esg_benchmarks').doc('global').set({
-        'overall': overallAverage,
-        'environmental': environmentalAverage,
-        'social': socialAverage,
-        'governance': governanceAverage,
-        'userCount': scores.length,
-        'lastUpdated': Timestamp.now(),
-        'calculationDate': DateTime.now().toIso8601String(),
-      });
-
-      AppLogger.info(
-        'Benchmarks ESG globaux mis à jour avec ${scores.length} utilisateurs',
-      );
-    } catch (e) {
-      AppLogger.error(
-        'Erreur lors de la mise à jour des benchmarks globaux',
-        e,
-      );
-    }
+    throw UnsupportedError(
+      'Les benchmarks ESG globaux sont calculés par le backend/admin.',
+    );
   }
 
   // Méthodes privées

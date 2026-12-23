@@ -42,7 +42,7 @@ Résolution complète des problèmes identifiés lors du parcours utilisateur av
    - Méthodes implémentées avec logs de debug
 
 3. **Test avec curl**
-   - Premier test avec mot de passe incorrect: `FinTrace@Admin2026!` → Échec
+   - Premier test avec mot de passe incorrect: `<ADMIN_DEFAULT_PASSWORD>` → Échec
    - Deuxième test avec mot de passe correct: `FinTrace@SuperAdmin2026!` → Succès
 
 ### Résolution

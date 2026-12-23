@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../core/config/app_config.dart';
+import '../../data/services/payment_integration_status.dart';
 
 /// État de la vérification d'ajout de compte Mobile Money
 class MMVerificationState {
@@ -76,6 +77,13 @@ class MMVerificationResult {
 class MMVerificationNotifier extends StateNotifier<MMVerificationState> {
   MMVerificationNotifier() : super(const MMVerificationState());
 
+  MMVerificationResult _pendingIntegration() {
+    const message =
+        'La vérification Mobile Money est en attente de l’intégration réelle du fournisseur.';
+    state = const MMVerificationState(error: message);
+    return const MMVerificationResult(success: false, message: message);
+  }
+
   /// Envoie un code OTP pour vérifier l'ajout d'un compte
   Future<MMVerificationResult> sendVerificationCode({
     required String userId,
@@ -84,6 +92,9 @@ class MMVerificationNotifier extends StateNotifier<MMVerificationState> {
     required Map<String, dynamic> accountData,
     String? idToken,
   }) async {
+    if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      return _pendingIntegration();
+    }
     state = state.copyWith(isLoading: true, error: null);
 
     try {
@@ -140,6 +151,9 @@ class MMVerificationNotifier extends StateNotifier<MMVerificationState> {
     required String code,
     String? idToken,
   }) async {
+    if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      return _pendingIntegration();
+    }
     if (state.sessionId == null) {
       return const MMVerificationResult(
         success: false,
@@ -200,6 +214,9 @@ class MMVerificationNotifier extends StateNotifier<MMVerificationState> {
 
   /// Renvoie un nouveau code OTP
   Future<MMVerificationResult> resendCode({String? idToken}) async {
+    if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      return _pendingIntegration();
+    }
     if (state.sessionId == null) {
       return const MMVerificationResult(
         success: false,
@@ -252,6 +269,9 @@ class MMVerificationNotifier extends StateNotifier<MMVerificationState> {
 
   /// Récupère le statut de la session
   Future<MMVerificationResult> getStatus({String? idToken}) async {
+    if (!PaymentIntegrations.isOperational(PaymentIntegrations.mobileMoney)) {
+      return _pendingIntegration();
+    }
     if (state.sessionId == null) {
       return const MMVerificationResult(
         success: false,

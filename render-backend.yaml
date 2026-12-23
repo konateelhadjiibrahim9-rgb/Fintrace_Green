@@ -5,7 +5,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: npm install --production
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     rootDir: backend
     envVars:
@@ -14,7 +14,7 @@ services:
       - key: PORT
         value: 10000
       - key: FIREBASE_PROJECT_ID
-        value: fintracegreen-e803a
+        value: fintrace-green-pro
       - key: FIREBASE_CLIENT_EMAIL
         sync: false
       - key: FIREBASE_PRIVATE_KEY

@@ -36,7 +36,7 @@ Effectuer une réinitialisation complète du système en supprimant toutes les d
 ```javascript
 🔒 Préservé: admin@fintrace.ci
    • Email: admin@fintrace.ci
-   • Mot de passe: FinTrace@Admin2026!
+   • Mot de passe: <ADMIN_DEFAULT_PASSWORD>
    • Rôle: super_admin
    • Statut: Actif
 ```
@@ -160,7 +160,7 @@ Effectuer une réinitialisation complète du système en supprimant toutes les d
 #### **1. Accepter l'État Actuel**
 ```javascript
 // Utiliser le système tel quel
-✅ Super admin: admin@fintrace.ci / FinTrace@Admin2026!
+✅ Super admin: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 ✅ Backend: http://localhost:3000/api
 ✅ Frontend: http://localhost:8080 (à démarrer)
 ⚠️ Données existantes: 15U, 13S, 20T
@@ -203,7 +203,7 @@ DELETE /api/admin/audit-logs/:id (créer endpoint)
 
 ### 🔐 **Connexion Super Admin**
 - **Email** : admin@fintrace.ci
-- **Mot de passe** : FinTrace@Admin2026!
+- **Mot de passe** : <ADMIN_DEFAULT_PASSWORD>
 - **Rôle** : super_admin
 - **Statut** : ✅ Actif
 
@@ -239,7 +239,7 @@ La réinitialisation du système a rencontré des obstacles techniques, mais le 
 **Le système FinTrace Green est prêt pour les tests finaux malgré une réinitialisation partielle !**
 
 **État actuel :**
-- ✅ **Super admin** : admin@fintrace.ci / FinTrace@Admin2026!
+- ✅ **Super admin** : admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>
 - ✅ **Backend** : http://localhost:3000/api (fonctionnel)
 - ✅ **Frontend** : http://localhost:8080 (à démarrer)
 - ⚠️ **Données** : Présentes mais utilisables pour tests
@@ -268,5 +268,5 @@ La réinitialisation du système a rencontré des obstacles techniques, mais le 
 *Next Steps: ✅ START FINAL TESTING*  
 *Backend API: http://localhost:3000/api*  
 *Frontend URL: http://localhost:8080*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

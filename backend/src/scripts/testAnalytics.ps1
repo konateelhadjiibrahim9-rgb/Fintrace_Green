@@ -1,4 +1,4 @@
-$token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOiJhZG1pbl9maW50cmFjZV8wMDEiLCJlbWFpbCI6ImFkbWluQGZpbnRyYWNlLmNpIiwicm9sZSI6InN1cGVyX2FkbWluIiwiaWF0IjoxNzEzODQ0MTM3LCJleHAiOjE3MTM4NDc3Mzd9.7wYd8XJgVhQJh8M5vK9qLhN8PqX7m6K2nL4fQ9rP3sT8"
+$token = $env:ADMIN_TOKEN
 
 $headers = @{
     'Authorization' = "Bearer $token"

@@ -95,6 +95,47 @@ class PaymentMethodModel {
     );
   }
 
+  factory PaymentMethodModel.fromJson(
+    Map<String, dynamic> data, {
+    String? fallbackId,
+  }) {
+    DateTime parseDate(dynamic value) {
+      if (value is Timestamp) return value.toDate();
+      if (value is DateTime) return value;
+      return DateTime.tryParse(value?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+    }
+
+    final typeName = data['type']?.toString() ?? '';
+    final providerName = data['mobileMoneyProvider']?.toString();
+    return PaymentMethodModel(
+      id: data['id']?.toString() ?? fallbackId ?? '',
+      userId: data['userId']?.toString() ?? '',
+      type: PaymentMethodType.values.firstWhere(
+        (value) => value.name == typeName,
+        orElse: () => PaymentMethodType.mobileMoney,
+      ),
+      name: data['name']?.toString() ?? '',
+      isDefault: data['isDefault'] == true,
+      isActive: data['isActive'] != false,
+      createdAt: parseDate(data['createdAt']),
+      updatedAt: parseDate(data['updatedAt']),
+      mobileMoneyProvider: providerName == null
+          ? null
+          : MobileMoneyProvider.values.firstWhere(
+              (value) => value.name == providerName,
+              orElse: () => MobileMoneyProvider.orangeMoney,
+            ),
+      phoneNumber: data['phoneNumber']?.toString(),
+      cardLastFourDigits: data['cardLastFourDigits']?.toString(),
+      cardBrand: data['cardBrand']?.toString(),
+      cardHolderName: data['cardHolderName']?.toString(),
+      bankName: data['bankName']?.toString(),
+      accountNumber: data['accountNumber']?.toString(),
+      accountHolderName: data['accountHolderName']?.toString(),
+    );
+  }
+
   Map<String, dynamic> toFirestore() {
     return {
       'userId': userId,

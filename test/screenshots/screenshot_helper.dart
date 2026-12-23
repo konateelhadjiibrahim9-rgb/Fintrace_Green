@@ -30,9 +30,9 @@ class ScreenshotHelper {
       final file = File(filepath);
       await file.writeAsBytes(screenshot);
 
-      print('✅ Capture d'écran sauvegardée: $filepath');
+      print("✅ Capture d'écran sauvegardée: $filepath");
     } catch (e) {
-      print('❌ Erreur capture d'écran: $e');
+      print("❌ Erreur capture d'écran: $e");
     }
   }
 
@@ -43,21 +43,30 @@ class ScreenshotHelper {
 
   /// Prend une capture d'écran du thème Premium
   Future<void> capturePremiumTheme() async {
-    await takeScreenshot('premium_theme_${DateTime.now().millisecondsSinceEpoch}');
+    await takeScreenshot(
+      'premium_theme_${DateTime.now().millisecondsSinceEpoch}',
+    );
   }
 
   /// Prend une capture d'écran du Dashboard ESG
   Future<void> captureEsgDashboard() async {
-    await takeScreenshot('esg_dashboard_${DateTime.now().millisecondsSinceEpoch}');
+    await takeScreenshot(
+      'esg_dashboard_${DateTime.now().millisecondsSinceEpoch}',
+    );
   }
 
   /// Prend une capture d'écran des widgets Premium
   Future<void> capturePremiumWidgets() async {
-    await takeScreenshot('premium_widgets_${DateTime.now().millisecondsSinceEpoch}');
+    await takeScreenshot(
+      'premium_widgets_${DateTime.now().millisecondsSinceEpoch}',
+    );
   }
 
   /// Compare deux captures d'écran (placeholder pour implémentation future)
-  Future<bool> compareScreenshots(String screenshot1, String screenshot2) async {
+  Future<bool> compareScreenshots(
+    String screenshot1,
+    String screenshot2,
+  ) async {
     // Placeholder pour implémentation future de comparaison d'images
     // Pourrait utiliser une bibliothèque comme image_comparison
     print('Comparaison entre $screenshot1 et $screenshot2');

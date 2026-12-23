@@ -1,7 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const accountService = require('../services/account.service');
+const accountsController = require('../controllers/accounts.controller');
 const { authMiddleware, requireAdmin } = require('../middleware/auth');
+
+// Self-service mutations are backend-only. Admin routes below remain scoped
+// to administrators and are intentionally separate from the user contract.
+router.post('/me', authMiddleware, accountsController.createCurrentUserAccount);
+router.post('/me/reset', authMiddleware, accountsController.resetCurrentUserFinancialData);
+router.put('/me/:accountId', authMiddleware, accountsController.updateCurrentUserAccount);
+router.delete('/me/:accountId', authMiddleware, accountsController.deleteCurrentUserAccount);
 
 /**
  * Routes pour la gestion des comptes bancaires et Mobile Money
@@ -11,6 +19,9 @@ const { authMiddleware, requireAdmin } = require('../middleware/auth');
  * @route   GET /api/accounts
  * @desc    Récupère tous les comptes (avec pagination)
  * @access  Admin
+ * @query   sortBy: accountType, createdAt, currency, isDefault, type ou updatedAt (défaut createdAt)
+ * @query   order: asc|desc (défaut desc); page >= 1 (défaut 1); limit >= 1 (défaut 20, plafond 100)
+ * @query   Paramètre invalide: HTTP 400
  */
 router.get('/', authMiddleware, requireAdmin, async (req, res, next) => {
   try {
@@ -26,6 +37,7 @@ router.get('/', authMiddleware, requireAdmin, async (req, res, next) => {
  * @route   GET /api/accounts/user/:userId
  * @desc    Récupère les comptes d'un utilisateur spécifique
  * @access  Admin
+ * @query   Mêmes paramètres de tri et pagination que GET /api/accounts.
  */
 router.get('/user/:userId', authMiddleware, requireAdmin, async (req, res, next) => {
   try {

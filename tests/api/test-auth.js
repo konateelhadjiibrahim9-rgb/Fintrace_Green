@@ -25,7 +25,7 @@ async function testAuth() {
   console.log('\n2️⃣ Test login admin...');
   const credentials = {
     email: 'admin@fintrace.ci',
-    password: 'FinTrace@Admin2026!'
+    password: process.env.ADMIN_DEFAULT_PASSWORD
   };
   
   try {

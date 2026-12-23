@@ -31,24 +31,7 @@ class MobileMoneyManagementScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mobile Money'),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.sync),
-            onPressed: () async {
-              final notifier = ref.read(mobileMoneyNotifierProvider.notifier);
-              await notifier.syncAllAccounts(userId);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Synchronisation terminée')),
-                );
-              }
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Mobile Money'), elevation: 0),
       body: accountsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text('Erreur: $error')),
@@ -57,66 +40,53 @@ class MobileMoneyManagementScreen extends ConsumerWidget {
             return _buildEmptyState(context);
           }
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              final notifier = ref.read(mobileMoneyNotifierProvider.notifier);
-              await notifier.syncAllAccounts(userId);
-            },
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                unimportedCountAsync.when(
-                  loading: () => const SizedBox.shrink(),
-                  error: (error, stackTrace) => const SizedBox.shrink(),
-                  data: (count) {
-                    if (count == 0) return const SizedBox.shrink();
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.orange[50],
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.orange[200]!),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.notifications_active,
-                            color: Colors.orange[700],
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              '$count transaction(s) en attente d\'import',
-                              style: TextStyle(
-                                color: Colors.orange[900],
-                                fontWeight: FontWeight.bold,
-                              ),
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildProviderStatusNotice(),
+              const SizedBox(height: 16),
+              unimportedCountAsync.when(
+                loading: () => const SizedBox.shrink(),
+                error: (error, stackTrace) => const SizedBox.shrink(),
+                data: (count) {
+                  if (count == 0) return const SizedBox.shrink();
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.orange[50],
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.orange[200]!),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.notifications_active,
+                          color: Colors.orange[700],
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            '$count transaction(s) en attente d\'import',
+                            style: TextStyle(
+                              color: Colors.orange[900],
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      MobileMoneyTransactionsScreen(
-                                        userId: userId,
-                                      ),
-                                ),
-                              );
-                            },
-                            child: const Text('Voir'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                ...accounts.map(
-                  (account) => _buildAccountCard(context, ref, account, userId),
-                ),
-              ],
-            ),
+                        ),
+                        TextButton(
+                          onPressed: () => _openTransactions(context, userId),
+                          child: const Text('Voir'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              ...accounts.map(
+                (account) => _buildAccountCard(context, ref, account, userId),
+              ),
+            ],
           );
         },
       ),
@@ -130,8 +100,28 @@ class MobileMoneyManagementScreen extends ConsumerWidget {
           );
         },
         icon: const Icon(Icons.add),
-        label: const Text('Connecter un compte'),
+        label: const Text('Ajouter un compte'),
         backgroundColor: AppColors.primaryColor,
+      ),
+    );
+  }
+
+  Widget _buildProviderStatusNotice() {
+    return Card(
+      color: Colors.orange.shade50,
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text(
+          'Les comptes et les transactions personnelles sont consultés via FinTrace. La connexion opérateur, la synchronisation automatique et les transactions réelles restent désactivées jusqu’à l’intégration sécurisée des fournisseurs.',
+        ),
+      ),
+    );
+  }
+
+  void _openTransactions(BuildContext context, String userId) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => MobileMoneyTransactionsScreen(userId: userId),
       ),
     );
   }
@@ -157,7 +147,7 @@ class MobileMoneyManagementScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Connectez vos comptes Orange Money, Moov Money, MTN, Wave ou Airtel Money pour synchroniser automatiquement vos transactions.',
+              'Ajoutez vos comptes Orange Money, Moov Money, MTN, Wave ou Airtel Money pour consulter leurs données dans FinTrace.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey[600]),
             ),
@@ -171,7 +161,7 @@ class MobileMoneyManagementScreen extends ConsumerWidget {
                 );
               },
               icon: const Icon(Icons.add),
-              label: const Text('Connecter un compte'),
+              label: const Text('Ajouter un compte'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryColor,
                 padding: const EdgeInsets.symmetric(
@@ -312,28 +302,9 @@ class MobileMoneyManagementScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final notifier = ref.read(
-                            mobileMoneyNotifierProvider.notifier,
-                          );
-                          final success = await notifier.syncAccount(account);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  success
-                                      ? 'Synchronisation réussie'
-                                      : 'Échec de la synchronisation',
-                                ),
-                                backgroundColor: success
-                                    ? Colors.green
-                                    : Colors.red,
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.sync, size: 18),
-                        label: const Text('Synchroniser'),
+                        onPressed: () => _openTransactions(context, userId),
+                        icon: const Icon(Icons.receipt_long, size: 18),
+                        label: const Text('Transactions'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: brandColor,
                           side: BorderSide(color: brandColor),

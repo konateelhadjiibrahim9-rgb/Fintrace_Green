@@ -21,6 +21,15 @@ function toDate(val) {
   return null;
 }
 
+function effectiveStatus(data, now = new Date()) {
+  const status = String(data.status || 'expired').toLowerCase();
+  const endDate = toDate(data.endDate);
+  if (['active', 'trial'].includes(status) && endDate && endDate <= now) {
+    return 'expired';
+  }
+  return status;
+}
+
 class SubscriptionService {
   async getAllSubscriptions({ page = 1, limit = 20, status, tier, sortBy = 'createdAt', order = 'desc' }) {
     const db = getDb();
@@ -29,20 +38,16 @@ class SubscriptionService {
 
     let query = db.collection('subscriptions');
     
-    // Support pour les filtres multiples
-    if (status) {
-      if (status === 'active_trial') {
-        // Filtre spécial pour "actif" OU "en essai"
-        query = query.where('status', 'in', ['active', 'trial']);
-      } else {
-        query = query.where('status', '==', status);
-      }
-    }
-    
+    // Apply status after deriving expiration so stale active/trial documents
+    // cannot leak into an administrative active filter.
     if (tier) query = query.where('tier', '==', tier);
 
     const snapshot = await query.get();
-    let subscriptions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const now = new Date();
+    let subscriptions = snapshot.docs.map(doc => {
+      const data = doc.data();
+      return { id: doc.id, ...data, status: effectiveStatus(data, now) };
+    });
 
     const dir = String(order).toLowerCase() === 'asc' ? 1 : -1;
     subscriptions.sort((a, b) => {
@@ -61,6 +66,15 @@ class SubscriptionService {
       if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
       return String(av).localeCompare(String(bv)) * dir;
     });
+
+    if (status) {
+      subscriptions = subscriptions.filter((subscription) => {
+        if (status === 'active_trial') {
+          return ['active', 'trial'].includes(subscription.status);
+        }
+        return subscription.status === status;
+      });
+    }
 
     const total = subscriptions.length;
     const offset = (page - 1) * limit;
@@ -86,7 +100,8 @@ class SubscriptionService {
     const db = getDb();
     const doc = await db.collection('subscriptions').doc(id).get();
     if (!doc.exists) throw new AppError('Abonnement introuvable', 404, 'SUBSCRIPTION_NOT_FOUND');
-    return { id: doc.id, ...doc.data() };
+    const data = doc.data();
+    return { id: doc.id, ...data, status: effectiveStatus(data) };
   }
 
   async updateSubscription(id, updates) {
@@ -116,8 +131,18 @@ class SubscriptionService {
     return { id, ...updated.data() };
   }
 
-  async grantPremium(userId, { tier = 'premium', durationDays = 30 }) {
+  async grantPremium(userId, {
+    tier = 'premium',
+    durationDays = 30,
+    grantedBy,
+  }) {
     const db = getDb();
+    if (!grantedBy) {
+      throw new AppError('L’identité du super administrateur est requise.', 403, 'SUPERADMIN_REQUIRED');
+    }
+    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
+      throw new AppError('Durée de l’octroi Premium invalide.', 400, 'INVALID_DURATION');
+    }
     const now = admin.firestore.Timestamp.now();
     const endDate = new Date();
     endDate.setDate(endDate.getDate() + durationDays);
@@ -148,16 +173,32 @@ class SubscriptionService {
       updatedAt: now,
     };
 
-    const docRef = await db.collection('subscriptions').add(subscription);
-
-    // Update user subscription field
-    await db.collection('users').doc(userId).update({
-      subscription: tier,
-      updatedAt: now,
+    const subscriptionRef = db.collection('subscriptions').doc();
+    const userRef = db.collection('users').doc(userId);
+    const auditRef = db.collection('admin_audit_logs').doc();
+    await db.runTransaction(async (transaction) => {
+      const userSnapshot = await transaction.get(userRef);
+      if (!userSnapshot.exists) {
+        throw new AppError('Utilisateur introuvable', 404, 'USER_NOT_FOUND');
+      }
+      transaction.create(subscriptionRef, subscription);
+      transaction.update(userRef, { subscription: tier, updatedAt: now });
+      transaction.create(auditRef, {
+        action: 'PREMIUM_ADMIN_GRANT',
+        targetUserId: userId,
+        performedBy: grantedBy,
+        details: { tier, durationDays },
+        timestamp: now,
+      });
     });
 
-    logger.info(`Premium granted to user ${userId} for ${durationDays} days`);
-    return { id: docRef.id, ...subscription };
+    logger.info(`Premium administrative grant recorded for user ${userId}`, {
+      performedBy: grantedBy,
+      tier,
+      durationDays,
+      auditId: auditRef.id,
+    });
+    return { id: subscriptionRef.id, ...subscription };
   }
 
   async revokeSubscription(userId) {
@@ -191,6 +232,50 @@ class SubscriptionService {
     return { message: 'Abonnement révoqué' };
   }
 
+  async getCurrentSubscriptionForUser(userId) {
+    const snapshot = await getDb().collection('subscriptions')
+      .where('userId', '==', userId)
+      .get();
+    const subscriptions = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    subscriptions.sort((left, right) => {
+      const leftDate = toDate(left.createdAt)?.getTime() || 0;
+      const rightDate = toDate(right.createdAt)?.getTime() || 0;
+      return rightDate - leftDate;
+    });
+
+    const now = new Date();
+    const current = subscriptions
+      .map((subscription) => ({
+        ...subscription,
+        status: effectiveStatus(subscription, now),
+      }))
+      .find((subscription) => ['active', 'trial'].includes(subscription.status));
+    if (!current) return null;
+    return current;
+  }
+
+  async cancelCurrentSubscriptionForUser(userId) {
+    const snapshot = await getDb().collection('subscriptions')
+      .where('userId', '==', userId)
+      .get();
+    const currentDocs = snapshot.docs.filter((doc) => {
+      const data = doc.data();
+      return ['active', 'trial'].includes(effectiveStatus(data));
+    });
+    if (currentDocs.length === 0) return { cancelled: 0 };
+
+    const now = admin.firestore.Timestamp.now();
+    const batch = getDb().batch();
+    currentDocs.forEach((doc) => batch.update(doc.ref, {
+      status: 'cancelled',
+      autoRenew: false,
+      endDate: now,
+      updatedAt: now,
+    }));
+    await batch.commit();
+    return { cancelled: currentDocs.length };
+  }
+
   async getSubscriptionStats() {
     const db = getDb();
     const snapshot = await db.collection('subscriptions').get();
@@ -208,14 +293,16 @@ class SubscriptionService {
     const tierCounts = {};
     const PREMIUM_PRICE = 3000; // Prix fixe de l'abonnement Premium en FCFA
 
+    const now = new Date();
     snapshot.docs.forEach(doc => {
       const data = doc.data();
+      const status = effectiveStatus(data, now);
       stats.total++;
-      stats[data.status] = (stats[data.status] || 0) + 1;
+      stats[status] = (stats[status] || 0) + 1;
       tierCounts[data.tier] = (tierCounts[data.tier] || 0) + 1;
       
       // Compter séparément les Premium et Basic actifs
-      if (data.status === 'active') {
+      if (status === 'active') {
         if (data.tier === 'Premium' || data.tier === 'premium') {
           stats.premiumActive++;
         } else if (data.tier === 'Basic' || data.tier === 'basic') {

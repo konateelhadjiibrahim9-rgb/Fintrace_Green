@@ -5,6 +5,7 @@
 
 const { getDb } = require('../config/firebase');
 const logger = require('../utils/logger');
+const { AppError } = require('../middleware/errorHandler');
 
 class UniquenessService {
   constructor() {
@@ -192,6 +193,18 @@ class UniquenessService {
   }
 
   /**
+   * Vérifie qu'une entrée du registre d'unicité appartient bien à `userId`.
+   * Une entrée absente est refusée aussi : on ne libère pas une valeur
+   * qu'on ne peut pas rattacher à l'utilisateur.
+   */
+  async _assertRegistrationOwner(collection, key, userId) {
+    const doc = await this.db.collection(collection).doc(key).get();
+    if (!doc.exists || doc.data().userId !== userId) {
+      throw new AppError('Cette valeur n\'est pas associée à votre compte', 403, 'REGISTRATION_NOT_OWNED');
+    }
+  }
+
+  /**
    * Met à jour un email (changement d'email)
    */
   async updateEmail(oldEmail, newEmail, userId) {
@@ -205,6 +218,9 @@ class UniquenessService {
       if (isTaken) {
         throw new Error('Le nouvel email est déjà utilisé');
       }
+
+      // SÉCURITÉ: n'autoriser que le propriétaire de l'ancien email à le libérer
+      await this._assertRegistrationOwner(this.emailsCollection, normalizedOldEmail, userId);
 
       // Supprimer l'ancien email
       await this.unregisterEmail(oldEmail);
@@ -234,6 +250,9 @@ class UniquenessService {
       if (isTaken) {
         throw new Error('Le nouveau numéro de téléphone est déjà utilisé');
       }
+
+      // SÉCURITÉ: n'autoriser que le propriétaire de l'ancien numéro à le libérer
+      await this._assertRegistrationOwner(this.phonesCollection, normalizedOldPhone, userId);
 
       // Supprimer l'ancien numéro
       await this.unregisterPhone(oldPhone);

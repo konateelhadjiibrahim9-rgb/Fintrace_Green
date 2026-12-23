@@ -209,7 +209,8 @@ npm test
 ### 🎯 **Restauration des Anciens Fichiers**
 ```bash
 # Si besoin de revenir à l'ancien projet
-cp firebase.json.backup firebase.json
+# Ne restaure pas l'ancien firebase.json.backup.
+# Le firebase.json actif versionné référence les règles et index du dépôt.
 cp android/app/google-services.json.backup android/app/google-services.json
 cp lib/firebase_options.dart.backup lib/firebase_options.dart
 ```

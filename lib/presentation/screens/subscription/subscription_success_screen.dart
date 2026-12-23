@@ -116,7 +116,9 @@ class _SubscriptionSuccessScreenState
                           child: Icon(
                             widget.isTrial ? Icons.star : Icons.check_circle,
                             size: 80,
-                            color: widget.isTrial ? Colors.amber[600] : Colors.green,
+                            color: widget.isTrial
+                                ? Colors.amber[600]
+                                : Colors.green,
                           ),
                         ),
 
@@ -124,7 +126,9 @@ class _SubscriptionSuccessScreenState
 
                         // Titre
                         Text(
-                          widget.isTrial ? 'Essai Gratuit Activé !' : 'Paiement Réussi !',
+                          widget.isTrial
+                              ? 'Essai Gratuit Activé !'
+                              : 'Paiement Réussi !',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 28,
@@ -175,7 +179,9 @@ class _SubscriptionSuccessScreenState
                                     Container(
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.2),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.2,
+                                        ),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Icon(
@@ -207,11 +213,15 @@ class _SubscriptionSuccessScreenState
                                         : Colors.green.withValues(alpha: 0.3),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.3),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.3,
+                                      ),
                                     ),
                                   ),
                                   child: Text(
-                                    widget.isTrial ? 'Essai 14 jours' : 'Abonnement actif',
+                                    widget.isTrial
+                                        ? 'Essai 14 jours'
+                                        : 'Abonnement actif',
                                     style: TextStyle(
                                       fontSize: 14,
                                       color: Colors.white,
@@ -275,7 +285,9 @@ class _SubscriptionSuccessScreenState
               Icon(Icons.check_circle_outline, color: Colors.white70, size: 20),
               const SizedBox(width: 8),
               Text(
-                widget.isTrial ? 'Fonctionnalités disponibles' : 'Ce que vous obtenez',
+                widget.isTrial
+                    ? 'Fonctionnalités disponibles'
+                    : 'Ce que vous obtenez',
                 style: TextStyle(
                   fontSize: 16,
                   color: Colors.white,

@@ -302,5 +302,5 @@ L'analyse de performance a identifié les goulots d'étranglement et proposé de
 *Next Steps: ✅ DEPLOY OPTIMIZATIONS*  
 *Backend API: http://localhost:3000/api*  
 *Frontend URL: http://localhost:8080*  
-*Credentials: admin@fintrace.ci / FinTrace@Admin2026!*  
+*Credentials: admin@fintrace.ci / <ADMIN_DEFAULT_PASSWORD>*  
 *GitHub: https://github.com/fintracegreen-application/Fintrace_Green.git*

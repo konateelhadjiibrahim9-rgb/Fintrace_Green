@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../widgets/common/loading_widget.dart';
+
 // import '../widgets/error_widget.dart' as custom; // Widget non existant
 
 /// Écran de gestion des partenaires B2B pour l'administrateur

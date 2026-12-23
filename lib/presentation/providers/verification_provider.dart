@@ -1,7 +1,20 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../core/config/app_config.dart';
+
+/// En-têtes d'une requête authentifiée vers le backend.
+///
+/// Les routes de vérification exigent le jeton Firebase de l'utilisateur
+/// connecté : le serveur déduit l'identité du jeton, pas du corps de la requête.
+Future<Map<String, String>> _authHeaders() async {
+  final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+  return {
+    'Content-Type': 'application/json',
+    if (token != null) 'Authorization': 'Bearer $token',
+  };
+}
 
 /// État de la vérification
 class VerificationState {
@@ -94,7 +107,7 @@ class VerificationNotifier extends StateNotifier<VerificationState> {
     try {
       final response = await http.post(
         Uri.parse('${AppConfig.apiBaseUrl}/verification/send-otp'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
         body: jsonEncode({
           'userId': userId,
           'method': method,
@@ -153,7 +166,7 @@ class VerificationNotifier extends StateNotifier<VerificationState> {
     try {
       final response = await http.post(
         Uri.parse('${AppConfig.apiBaseUrl}/verification/verify-otp'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
         body: jsonEncode({'sessionId': sessionId, 'code': code}),
       );
 
@@ -195,7 +208,7 @@ class VerificationNotifier extends StateNotifier<VerificationState> {
     try {
       final response = await http.post(
         Uri.parse('${AppConfig.apiBaseUrl}/verification/resend-otp'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
         body: jsonEncode({'sessionId': sessionId, 'fullName': fullName}),
       );
 
@@ -232,7 +245,7 @@ class VerificationNotifier extends StateNotifier<VerificationState> {
     try {
       final response = await http.get(
         Uri.parse('${AppConfig.apiBaseUrl}/verification/user/$userId/status'),
-        headers: {'Content-Type': 'application/json'},
+        headers: await _authHeaders(),
       );
 
       final data = jsonDecode(response.body);

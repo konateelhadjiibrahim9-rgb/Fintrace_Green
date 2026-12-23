@@ -1,6 +1,20 @@
 const subscriptionService = require('../services/subscription.service');
 
 class SubscriptionsController {
+  async getCurrentForUser(req, res, next) {
+    try {
+      const subscription = await subscriptionService.getCurrentSubscriptionForUser(req.user.uid);
+      res.json({ success: true, data: subscription });
+    } catch (error) { next(error); }
+  }
+
+  async cancelCurrentForUser(req, res, next) {
+    try {
+      const result = await subscriptionService.cancelCurrentSubscriptionForUser(req.user.uid);
+      res.json({ success: true, data: result });
+    } catch (error) { next(error); }
+  }
+
   async getAll(req, res, next) {
     try {
       const result = await subscriptionService.getAllSubscriptions(req.query);
@@ -26,7 +40,11 @@ class SubscriptionsController {
     try {
       const { userId } = req.params;
       const { tier, durationDays } = req.body;
-      const sub = await subscriptionService.grantPremium(userId, { tier, durationDays });
+      const sub = await subscriptionService.grantPremium(userId, {
+        tier,
+        durationDays,
+        grantedBy: req.user.uid,
+      });
       res.status(201).json({ success: true, data: sub });
     } catch (error) { next(error); }
   }

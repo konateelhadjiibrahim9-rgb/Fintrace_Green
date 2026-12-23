@@ -2,10 +2,13 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail, Phone, Calendar, Crown, Ban, Trash2, RefreshCw, DollarSign, ArrowLeftRight } from 'lucide-react';
 import { usersApi, subscriptionsApi } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function UserDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { admin } = useAuth();
+  const isSuperAdmin = ['superadmin', 'super_admin'].includes(String(admin?.role || '').toLowerCase());
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -77,9 +80,9 @@ export default function UserDetailPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button onClick={handleGrantPremium} className="flex items-center gap-1.5 px-3 py-2 bg-primary-500/10 text-primary-400 border border-primary-500/20 rounded-lg text-sm hover:bg-primary-500/20 transition">
+            {isSuperAdmin && <button onClick={handleGrantPremium} className="flex items-center gap-1.5 px-3 py-2 bg-primary-500/10 text-primary-400 border border-primary-500/20 rounded-lg text-sm hover:bg-primary-500/20 transition">
               <Crown size={14} /> Accorder Premium
-            </button>
+            </button>}
             {user.subscription === 'premium' && (
               <button onClick={handleRevokeSub} className="flex items-center gap-1.5 px-3 py-2 bg-orange-500/10 text-orange-400 border border-orange-500/20 rounded-lg text-sm hover:bg-orange-500/20 transition">
                 <Ban size={14} /> Révoquer Premium

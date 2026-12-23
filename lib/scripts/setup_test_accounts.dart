@@ -2,6 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fin_trace/data/models/transaction_model.dart';
+import 'package:fin_trace/data/models/account_model.dart';
+import 'package:fin_trace/data/repositories/account_repository.dart';
+import 'package:fin_trace/data/repositories/firebase_transaction_repository.dart';
 
 /// Script pour initialiser les comptes de test dans Firebase
 /// Exécuter depuis: flutter run lib/scripts/setup_test_accounts.dart
@@ -9,6 +12,9 @@ import 'package:fin_trace/data/models/transaction_model.dart';
 class TestAccountSetup {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  static final AccountRepository _accountRepository = AccountRepository();
+  static final FirebaseTransactionRepository _transactionRepository =
+      FirebaseTransactionRepository();
 
   // Comptes de test
   static const String testEmail1 = 'test@fintrace.ci';
@@ -167,29 +173,63 @@ class TestAccountSetup {
     ];
 
     try {
+      final now = DateTime.now();
+      final mainAccount = await _accountRepository.createAccount(
+        AccountModel(
+          id: 'setup-main-$userId',
+          userId: userId,
+          name: 'Compte de test',
+          type: 'CHECKING',
+          initialBalance: 0,
+          currentBalance: 0,
+          currency: 'XOF',
+          isDefault: true,
+          color: '#1F77F2',
+          icon: '💰',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      final savingsAccount = await _accountRepository.createAccount(
+        AccountModel(
+          id: 'setup-savings-$userId',
+          userId: userId,
+          name: 'Épargne de test',
+          type: 'SAVINGS',
+          initialBalance: 0,
+          currentBalance: 0,
+          currency: 'XOF',
+          isDefault: false,
+          color: '#2CA02C',
+          icon: '🏦',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
       for (var i = 0; i < transactions.length; i++) {
         final trans = transactions[i];
-
-        await _firestore
-            .collection('transactions')
-            .add({
-              'userId': userId,
-              'id': _firestore.collection('transactions').doc().id,
-              'title': trans['title'],
-              'description': trans['description'],
-              'amount': trans['amount'],
-              'type': trans['type'],
-              'category': trans['category'],
-              'source': trans['source'] ?? '',
-              'date': trans['date'],
-              'createdAt': DateTime.now(),
-              'updatedAt': DateTime.now(),
-            });
+        final type = trans['type'] as TransactionType;
+        await _transactionRepository.createTransaction(
+          userId: userId,
+          accountId: mainAccount.id,
+          toAccountId: type == TransactionType.transfer
+              ? savingsAccount.id
+              : null,
+          title: trans['title'] as String,
+          description: trans['description'] as String,
+          amount: (trans['amount'] as num).toDouble(),
+          type: type,
+          category: trans['category'] as String,
+          source: trans['source'] as String?,
+          date: trans['date'] as DateTime,
+          idempotencyKey: 'setup-$userId-$i',
+        );
 
         debugPrint('  ✅ Transaction ${i + 1}/10: ${trans['title']}');
       }
 
-      debugPrint('  ✅ 10 transactions créées - Solde: 531,500 FCFA');
+      debugPrint('  ✅ 10 transactions créées via le backend');
     } catch (e) {
       debugPrint('  ❌ Erreur ajout transactions: $e');
       rethrow;

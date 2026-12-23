@@ -15,6 +15,20 @@ function getSessionService() {
   return sessionService;
 }
 
+function requireUserAccess(req, requestedUserId, { allowAdmin = true } = {}) {
+  const authenticatedUserId = req.user?.uid;
+  if (!authenticatedUserId) {
+    throw new AppError('Utilisateur authentifié requis', 401, 'AUTH_REQUIRED');
+  }
+
+  const isAdmin = allowAdmin && req.user?.isAdmin === true;
+  if (requestedUserId && requestedUserId !== authenticatedUserId && !isAdmin) {
+    throw new AppError('Accès interdit à cet utilisateur', 403, 'FORBIDDEN');
+  }
+
+  return requestedUserId && isAdmin ? requestedUserId : authenticatedUserId;
+}
+
 class SessionController {
   /**
    * POST /api/sessions/create
@@ -22,13 +36,9 @@ class SessionController {
    */
   async createSession(req, res, next) {
     try {
-      const { userId, deviceInfo, token } = req.body;
-
-      if (!userId) {
-        throw new AppError('userId est requis', 400, 'MISSING_USER_ID');
-      }
-
-      const sessionId = await getSessionService().createSession(userId, deviceInfo, token);
+      const { deviceInfo } = req.body || {};
+      const userId = requireUserAccess(req, req.user.uid, { allowAdmin: false });
+      const sessionId = await getSessionService().createSession(userId, deviceInfo || {});
 
       res.status(201).json({
         success: true,
@@ -49,12 +59,7 @@ class SessionController {
    */
   async getUserSessions(req, res, next) {
     try {
-      const { userId } = req.params;
-
-      if (!userId) {
-        throw new AppError('userId est requis', 400, 'MISSING_USER_ID');
-      }
-
+      const userId = requireUserAccess(req, req.params.userId);
       const sessions = await getSessionService().getUserSessions(userId);
 
       res.status(200).json({
@@ -82,7 +87,7 @@ class SessionController {
         throw new AppError('sessionId est requis', 400, 'MISSING_SESSION_ID');
       }
 
-      await getSessionService().updateSessionActivity(sessionId);
+      await getSessionService().updateSessionActivity(sessionId, req.user.uid);
 
       res.status(200).json({
         success: true,
@@ -106,7 +111,7 @@ class SessionController {
         throw new AppError('sessionId est requis', 400, 'MISSING_SESSION_ID');
       }
 
-      await getSessionService().invalidateSession(sessionId);
+      await getSessionService().invalidateSession(sessionId, req.user.uid);
 
       res.status(200).json({
         success: true,
@@ -124,13 +129,8 @@ class SessionController {
    */
   async invalidateAllUserSessions(req, res, next) {
     try {
-      const { userId } = req.params;
+      const userId = requireUserAccess(req, req.params.userId);
       const { reason } = req.body;
-
-      if (!userId) {
-        throw new AppError('userId est requis', 400, 'MISSING_USER_ID');
-      }
-
       const count = await getSessionService().invalidateAllUserSessions(userId, reason);
 
       res.status(200).json({
@@ -152,12 +152,8 @@ class SessionController {
    */
   async invalidateOtherSessions(req, res, next) {
     try {
-      const { userId } = req.params;
+      const userId = requireUserAccess(req, req.params.userId, { allowAdmin: false });
       const { currentSessionId } = req.body;
-
-      if (!userId) {
-        throw new AppError('userId est requis', 400, 'MISSING_USER_ID');
-      }
 
       if (!currentSessionId) {
         throw new AppError('currentSessionId est requis', 400, 'MISSING_CURRENT_SESSION_ID');
@@ -190,7 +186,7 @@ class SessionController {
         throw new AppError('sessionId est requis', 400, 'MISSING_SESSION_ID');
       }
 
-      const isValid = await getSessionService().isSessionValid(sessionId);
+      const isValid = await getSessionService().isSessionValid(sessionId, req.user.uid);
 
       res.status(200).json({
         success: true,
@@ -232,12 +228,7 @@ class SessionController {
    */
   async getSessionStats(req, res, next) {
     try {
-      const { userId } = req.params;
-
-      if (!userId) {
-        throw new AppError('userId est requis', 400, 'MISSING_USER_ID');
-      }
-
+      const userId = requireUserAccess(req, req.params.userId);
       const stats = await getSessionService().getSessionStats(userId);
 
       res.status(200).json({

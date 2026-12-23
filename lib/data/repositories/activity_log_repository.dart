@@ -13,13 +13,9 @@ class ActivityLogRepository {
 
   /// Log activity
   Future<void> logActivity(ActivityLogModel log) async {
-    try {
-      await _firestore
-          .collection(_activityLogsPath(log.userId))
-          .add(log.toJson());
-    } catch (e) {
-      // Don't rethrow for logging failures to avoid disrupting main app flow
-    }
+    throw UnsupportedError(
+      'Les journaux d’activité sont écrits exclusivement par le backend.',
+    );
   }
 
   /// Get activity logs for user

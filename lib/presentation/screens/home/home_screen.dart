@@ -22,6 +22,8 @@ import 'package:fin_trace/data/models/transaction_model.dart';
 import 'package:fin_trace/data/services/transaction_account_migration_service.dart';
 import 'package:fin_trace/data/models/mobile_money_provider.dart';
 import 'package:fin_trace/presentation/providers/mobile_money_provider.dart';
+import 'package:fin_trace/presentation/providers/savings_goal_provider.dart';
+import 'package:fin_trace/presentation/widgets/savings_allocation_summary.dart';
 import 'package:fin_trace/presentation/screens/analytics/ai_analytics_screen.dart';
 import 'package:intl/intl.dart';
 
@@ -77,7 +79,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _updateSelectedIndexFromRoute() {
     final currentPath = GoRouterState.of(context).uri.path;
-    final routes = ['/home', '/home/transactions', '/home/budget', '/home/analytics', '/home/profile'];
+    final routes = [
+      '/home',
+      '/home/transactions',
+      '/home/budget',
+      '/home/analytics',
+      '/home/profile',
+    ];
     final index = routes.indexOf(currentPath);
     if (index != -1 && index != _selectedIndex) {
       setState(() {
@@ -188,9 +196,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               case 'settings':
                 context.push('/settings/advanced');
                 break;
+              case 'businesses':
+                context.push('/businesses');
+                break;
             }
           },
           itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: 'businesses',
+              child: Row(
+                children: [
+                  Icon(Icons.storefront_outlined),
+                  SizedBox(width: 8),
+                  Text('Mes entreprises'),
+                ],
+              ),
+            ),
             const PopupMenuItem(
               value: 'settings',
               child: Row(
@@ -235,100 +256,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       default:
         return _buildModernDashboardTab();
     }
-  }
-
-  PreferredSizeWidget _buildModernAppBar() {
-    return AppBar(
-      elevation: 0,
-      backgroundColor: AppColors.white,
-      surfaceTintColor: Colors.transparent,
-      automaticallyImplyLeading: false,
-      title: Row(
-        children: [
-          Image.asset(
-            'assets/images/logo.png',
-            height: 40,
-            fit: BoxFit.contain,
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'FinTrace',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryColor,
-                ),
-              ),
-              Text(
-                'Finance durable',
-                style: TextStyle(fontSize: 12, color: AppColors.grey500),
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        Consumer(
-          builder: (context, ref, child) {
-            final isPremium = ref.watch(sub.isPremiumUserProvider);
-            return IconButton(
-              onPressed: () {
-                if (!isPremium) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const PremiumScreen(),
-                    ),
-                  );
-                }
-              },
-              icon: Icon(
-                isPremium ? Icons.diamond : Icons.diamond_outlined,
-                color: isPremium ? AppColors.accentColor : AppColors.grey400,
-              ),
-              tooltip: isPremium ? 'Premium' : 'Devenir Premium',
-            );
-          },
-        ),
-        PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, color: AppColors.grey500),
-          onSelected: (value) {
-            switch (value) {
-              case 'logout':
-                _showLogoutDialog();
-                break;
-              case 'settings':
-                context.push('/settings/advanced');
-                break;
-            }
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'settings',
-              child: Row(
-                children: [
-                  Icon(Icons.settings),
-                  SizedBox(width: 8),
-                  Text('Paramètres'),
-                ],
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'logout',
-              child: Row(
-                children: [
-                  Icon(Icons.logout, color: Colors.red),
-                  SizedBox(width: 8),
-                  Text('Déconnexion', style: TextStyle(color: Colors.red)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
   }
 
   Widget _buildModernDashboardTab() {
@@ -385,6 +312,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             },
           ),
         ),
+
+        if (userId != null)
+          SliverToBoxAdapter(
+            child: ref
+                .watch(savingsGoalsProvider(userId))
+                .when(
+                  data: (goals) => SavingsAllocationSummary(
+                    amount: calculateAllocatedSavings(goals),
+                  ),
+                  loading: () => const SizedBox.shrink(),
+                  error: (error, stackTrace) => const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text('Épargne allouée indisponible pour le moment.'),
+                  ),
+                ),
+          ),
 
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
@@ -524,7 +467,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Solde Total',
+                  'Solde disponible',
                   style: TextStyle(
                     fontSize: 16,
                     color: Colors.white.withValues(alpha: 0.8),
@@ -576,7 +519,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   Widget _buildBalanceError() {
     return Text(
-      '0 FCFA',
+      'Solde indisponible',
       style: const TextStyle(
         fontSize: 36,
         fontWeight: FontWeight.bold,
@@ -746,7 +689,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             data: (bankAccounts) {
               return mmAccountsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stackTrace) => const Text('Erreur de chargement'),
+                error: (error, stackTrace) =>
+                    const Text('Erreur de chargement'),
                 data: (mmAccounts) {
                   final allAccounts = <Map<String, dynamic>>[];
 

@@ -38,10 +38,7 @@ class _EsgGaugeWidgetState extends State<EsgGaugeWidget>
     );
 
     _animation = Tween<double>(begin: 0, end: widget.score).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeInOutCubic,
-      ),
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic),
     );
 
     _controller.forward();
@@ -51,12 +48,10 @@ class _EsgGaugeWidgetState extends State<EsgGaugeWidget>
   void didUpdateWidget(EsgGaugeWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.score != widget.score) {
-      _animation = Tween<double>(begin: oldWidget.score, end: widget.score).animate(
-        CurvedAnimation(
-          parent: _controller,
-          curve: Curves.easeInOutCubic,
-        ),
-      );
+      _animation = Tween<double>(begin: oldWidget.score, end: widget.score)
+          .animate(
+            CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic),
+          );
       _controller.forward(from: 0);
     }
   }
@@ -69,7 +64,7 @@ class _EsgGaugeWidgetState extends State<EsgGaugeWidget>
 
   Color _getScoreColor(double score) {
     if (widget.color != null) return widget.color!;
-    
+
     if (score >= 70) return ThemeConfig.emeraldGreen;
     if (score >= 50) return ThemeConfig.emeraldLight;
     if (score >= 30) return ThemeConfig.warning;
@@ -90,7 +85,7 @@ class _EsgGaugeWidgetState extends State<EsgGaugeWidget>
       builder: (context, child) {
         final currentScore = _animation.value;
         final scoreColor = _getScoreColor(currentScore);
-        
+
         return SizedBox(
           width: widget.size,
           height: widget.size,
@@ -201,8 +196,7 @@ class _EsgGaugePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_EsgGaugePainter oldDelegate) {
-    return oldDelegate.score != score ||
-        oldDelegate.color != color;
+    return oldDelegate.score != score || oldDelegate.color != color;
   }
 }
 
@@ -265,7 +259,9 @@ class _EsgGaugeWithFiltersState extends State<EsgGaugeWithFilters> {
                     child: Text(
                       filter,
                       style: TextStyle(
-                        color: isSelected ? Colors.white : ThemeConfig.textSecondary,
+                        color: isSelected
+                            ? Colors.white
+                            : ThemeConfig.textSecondary,
                         fontWeight: isSelected
                             ? FontWeight.bold
                             : FontWeight.normal,

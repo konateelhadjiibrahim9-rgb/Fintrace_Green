@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard, Users, CreditCard, ArrowLeftRight,
   ShieldCheck, ScrollText, Settings, LogOut, Menu, X, ChevronDown,
-  Activity, BarChart3
+  Activity, BarChart3, Building2
 } from 'lucide-react';
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Tableau de bord' },
   { to: '/users', icon: Users, label: 'Utilisateurs' },
+  { to: '/businesses', icon: Building2, label: 'Entreprises' },
   { to: '/subscriptions', icon: CreditCard, label: 'Abonnements' },
   { to: '/transactions', icon: ArrowLeftRight, label: 'Transactions' },
   { to: '/admins', icon: ShieldCheck, label: 'Administrateurs' },

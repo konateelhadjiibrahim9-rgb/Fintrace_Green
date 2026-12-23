@@ -5,7 +5,9 @@ import 'package:fin_trace/data/models/ai_insight_model.dart';
 import 'package:fin_trace/presentation/providers/ai_provider.dart';
 import 'package:fin_trace/presentation/providers/transaction_provider.dart';
 import 'package:fin_trace/presentation/widgets/ai_error_state.dart';
+import 'package:fin_trace/presentation/providers/subscription_provider.dart';
 import 'package:fin_trace/presentation/widgets/main_layout.dart';
+import 'package:fin_trace/presentation/widgets/premium_aware_widget.dart';
 import 'package:intl/intl.dart';
 
 class AIAnalyticsScreen extends ConsumerStatefulWidget {
@@ -33,6 +35,12 @@ class _AIAnalyticsScreenState extends ConsumerState<AIAnalyticsScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(isPremiumUserProvider)) {
+      return const PremiumOnlyFeature(
+        featureName: 'Analyses IA',
+        child: SizedBox.shrink(),
+      );
+    }
     return MainLayout(
       title: 'Analyses IA',
       selectedIndex: 3,

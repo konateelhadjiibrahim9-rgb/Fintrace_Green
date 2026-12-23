@@ -48,12 +48,40 @@ class BudgetWithProgress {
   });
 }
 
+/// Calendar month used to calculate a budget. Month bounds are local calendar
+/// values and are intentionally explicit so a refresh cannot silently change
+/// the period while loading.
+class BudgetPeriod {
+  final int year;
+  final int month;
+
+  const BudgetPeriod(this.year, this.month) : assert(month >= 1 && month <= 12);
+
+  factory BudgetPeriod.current([DateTime? now]) {
+    final date = now ?? DateTime.now();
+    return BudgetPeriod(date.year, date.month);
+  }
+
+  bool contains(DateTime date) {
+    final local = date.toLocal();
+    return local.year == year && local.month == month;
+  }
+}
+
+class BudgetProgressQuery {
+  final String userId;
+  final BudgetPeriod period;
+
+  const BudgetProgressQuery({required this.userId, required this.period});
+}
+
 // Budgets with progress provider
 final budgetsWithProgressProvider =
-    FutureProvider.family<List<BudgetWithProgress>, String>((
+    FutureProvider.family<List<BudgetWithProgress>, BudgetProgressQuery>((
       ref,
-      userId,
+      query,
     ) async {
+      final userId = query.userId;
       ref.watch(budgetRefreshProvider);
       // Rafraîchir aussi quand les transactions changent
       ref.watch(transactionRefreshProvider);

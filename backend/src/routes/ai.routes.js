@@ -3,6 +3,7 @@ const router = express.Router();
 const aiController = require('../controllers/ai.controller');
 const { authenticateUser } = require('../middleware/auth');
 const { AppError } = require('../middleware/errorHandler');
+const { requirePremium } = require('../middleware/premiumAuthorization');
 const multer = require('multer');
 const { body, validationResult } = require('express-validator');
 
@@ -31,6 +32,23 @@ function hasMatchingIdentity(value, uid) {
   if (!isPlainObject(value)) return true;
   return MAX_IDENTITY_FIELDS.every((field) => value[field] === undefined || value[field] === uid);
 }
+// Analyse ESG
+router.post(
+  '/esg',
+  authenticateUser,
+  requirePremium,
+  aiController.validateESGAnalysis(),
+  aiController.analyzeESG
+);
+
+// Analyse budgétaire
+router.post(
+  '/budget',
+  authenticateUser,
+  requirePremium,
+  aiController.validateBudgetAnalysis(),
+  aiController.analyzeBudget
+);
 
 function validateAiPayload(kind) {
   const secondField = kind === 'esg' ? 'userProfile' : 'budget';

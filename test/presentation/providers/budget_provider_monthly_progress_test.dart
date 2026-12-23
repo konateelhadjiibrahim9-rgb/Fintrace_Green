@@ -35,7 +35,7 @@ void main() {
     addTearDown(container.dispose);
 
     await expectLater(
-      container.read(budgetsWithProgressProvider('user-1').future),
+      container.read(budgetsWithProgressProvider(BudgetProgressQuery(userId: 'user-1', period: BudgetPeriod.currentMonth(now))).future),
       throwsA(
         isA<StateError>().having(
           (error) => error.message,

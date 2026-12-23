@@ -161,14 +161,16 @@ describe('BusinessLedgerService', () => {
     const { db, service } = createService();
     db.records.set('businesses/shop-1/cashboxes/cash-a', {
       name: 'Espèces', type: 'cash', openingBalance: 100, currentBalance: 110,
-      status: 'active', createdAt: new Date('2026-10-15T08:00:00.000Z'),
+      currency: 'XOF', status: 'active', createdAt: new Date('2026-10-15T08:00:00.000Z'),
     });
     db.records.set('businesses/shop-1/journalEntries/nov-income', {
-      entryType: 'income', cashboxId: 'cash-a', amount: 20,
+      entryType: 'income', cashboxId: 'cash-a', amount: 20, currency: 'XOF',
+      createdAt: new Date('2026-11-10T12:00:00.000Z'),
       date: new Date('2026-11-10T12:00:00.000Z'),
     });
     db.records.set('businesses/shop-1/journalEntries/dec-expense', {
-      entryType: 'expense', cashboxId: 'cash-a', amount: 10,
+      entryType: 'expense', cashboxId: 'cash-a', amount: 10, currency: 'XOF',
+      createdAt: new Date('2026-12-10T12:00:00.000Z'),
       date: new Date('2026-12-10T12:00:00.000Z'),
     });
     service.clock = () => new Date('2027-01-05T00:00:00.000Z');

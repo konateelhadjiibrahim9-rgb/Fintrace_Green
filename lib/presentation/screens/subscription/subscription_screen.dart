@@ -6,6 +6,7 @@ import 'package:fin_trace/presentation/widgets/common/loading_widget.dart';
 import '../payment/payment_method_selection_screen.dart';
 
 import 'package:fin_trace/core/constants/app_colors.dart';
+import 'package:fin_trace/presentation/widgets/subscription/demo_offer_comparison_card.dart';
 
 class SubscriptionScreen extends ConsumerStatefulWidget {
   const SubscriptionScreen({super.key});
@@ -135,6 +136,10 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
 
           // Toggle période
           _buildPeriodToggle(),
+
+          const SizedBox(height: 28),
+
+          const DemoOfferComparisonCard(),
 
           const SizedBox(height: 28),
 

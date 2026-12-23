@@ -104,6 +104,8 @@ jobs:
     name: Build Release AAB (Signed)
     runs-on: ubuntu-24.04
     needs: analyze
+    # This environment must restrict deployments to main and hold the signing secrets.
+    environment: release
     # Only trusted code already on main may receive signing secrets.
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -182,6 +184,8 @@ jobs:
     name: Deploy to Google Play (Internal Track)
     runs-on: ubuntu-24.04
     needs: build_release
+    # Keep the Play service account in a separately protected environment.
+    environment: play-internal
     # Publishing is intentionally opt-in: no push or pull request can upload
     # an AAB to Play Store by itself.
     if: >-

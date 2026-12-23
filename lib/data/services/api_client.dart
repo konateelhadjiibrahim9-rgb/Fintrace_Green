@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../core/config/app_config.dart';
 import '../../core/utils/app_logger.dart';
@@ -34,7 +35,9 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           AppLogger.debug('📤 REQUEST: ${options.method} ${options.path}');
-          AppLogger.debug('📦 Data: ${options.data}');
+          AppLogger.debug(
+            '📦 Data: ${shouldRedactRequestBody(options.path) ? '[redacted]' : options.data}',
+          );
           return handler.next(options);
         },
         onResponse: (response, handler) {
@@ -44,7 +47,13 @@ class ApiClient {
           return handler.next(response);
         },
         onError: (error, handler) {
-          AppLogger.error('❌ ERROR: ${error.message}', error);
+          if (shouldRedactRequestBody(error.requestOptions.path)) {
+            AppLogger.error(
+              '❌ AI request failed (${error.response?.statusCode ?? 'network error'}).',
+            );
+          } else {
+            AppLogger.error('❌ ERROR: ${error.message}', error);
+          }
           return handler.next(error);
         },
       ),
@@ -62,6 +71,9 @@ class ApiClient {
     }
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
+
+  @visibleForTesting
+  static bool shouldRedactRequestBody(String path) => path.startsWith('/ai/');
 
   // GET
   Future<Response> get(
@@ -162,6 +174,13 @@ class ApiClient {
   }
 
   void _handleError(DioException error) {
+    if (shouldRedactRequestBody(error.requestOptions.path)) {
+      AppLogger.error(
+        'Échec de la requête IA (${error.response?.statusCode ?? 'réseau'}).',
+      );
+      return;
+    }
+
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
         AppLogger.error('Timeout de connexion');

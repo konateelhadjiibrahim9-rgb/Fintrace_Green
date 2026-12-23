@@ -45,6 +45,16 @@ class BusinessLedgerController {
     } catch (error) { next(error); }
   }
 
+  async cashComparison(req, res, next) {
+    try {
+      const { kind, currentPeriod, previousPeriod } = req.query;
+      const result = await ledgerService.getCashComparison(
+        req.user.uid, req.params.businessId, kind, currentPeriod, previousPeriod,
+      );
+      res.json({ success: true, data: result });
+    } catch (error) { next(error); }
+  }
+
   async createJournalEntry(req, res, next) {
     try {
       const entry = await ledgerService.createJournalEntry(

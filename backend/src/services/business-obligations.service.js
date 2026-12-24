@@ -6,6 +6,8 @@ const { businessAging } = require('../domain/businessAging');
 
 const COLLECTION_BY_KIND = Object.freeze({ payable: 'payables', receivable: 'receivables' });
 const MAX_AMOUNT = Number.MAX_SAFE_INTEGER;
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 100;
 
 function fail(message, code, statusCode = 400) {
   throw new AppError(message, statusCode, code);
@@ -70,7 +72,37 @@ function validateIdempotencyKey(key) {
   return key;
 }
 
+function parseListOptions(options = {}) {
+  const parse = (value, fallback, field) => {
+    if (value === undefined || value === null || value === '') return fallback;
+    if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 1) return value;
+    if (typeof value === 'string' && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))) return Number(value);
+    fail(`${field} doit être un entier sûr supérieur ou égal à 1.`, 'INVALID_PAGINATION');
+  };
+  const page = parse(options.page, 1, 'page');
+  const requestedLimit = parse(options.limit, DEFAULT_PAGE_SIZE, 'limit');
+  return { page, limit: Math.min(requestedLimit, MAX_PAGE_SIZE) };
+}
+
+function serializeDate(value) {
+  if (value == null) return null;
+  let date;
+  if (value instanceof Date) date = value;
+  else if (typeof value.toDate === 'function') date = value.toDate();
+  else if (typeof value === 'string') date = new Date(value);
+  if (date instanceof Date && Number.isFinite(date.getTime())) return date.toISOString();
+  throw new AppError('Date persistée invalide.', 422, 'INVALID_PERSISTED_DATE');
+}
+
 function serializeDocument(data, id, kind) {
+  if (!Number.isSafeInteger(data.initialAmount) || data.initialAmount < 1 ||
+      !Number.isSafeInteger(data.openAmount) || data.openAmount < 0 || data.openAmount > data.initialAmount ||
+      data.currency !== 'XOF') {
+    throw new AppError('Montants persistés du document invalides.', 422, 'INVALID_PERSISTED_OBLIGATION');
+  }
+  let dueDate;
+  try { dueDate = dateValue(data.dueDate, { optional: true }); }
+  catch { throw new AppError('Échéance persistée invalide.', 422, 'INVALID_PERSISTED_OBLIGATION'); }
   return {
     id,
     kind,
@@ -78,21 +110,27 @@ function serializeDocument(data, id, kind) {
     reference: data.reference ?? null,
     initialAmount: data.initialAmount,
     openAmount: data.openAmount,
-    dueDate: data.dueDate ?? null,
+    dueDate,
     currency: 'XOF',
     status: data.openAmount === 0 ? 'settled' : 'open',
-    createdAt: data.createdAt instanceof Date ? data.createdAt.toISOString() : data.createdAt,
-    updatedAt: data.updatedAt instanceof Date ? data.updatedAt.toISOString() : data.updatedAt,
+    createdAt: serializeDate(data.createdAt),
+    updatedAt: serializeDate(data.updatedAt),
   };
 }
 
 function serializeSettlement(data, id) {
+  if (!Number.isSafeInteger(data.amount) || data.amount < 1 || data.currency !== 'XOF') {
+    throw new AppError('Règlement persisté invalide.', 422, 'INVALID_PERSISTED_SETTLEMENT');
+  }
+  let date;
+  try { date = dateValue(data.date); }
+  catch { throw new AppError('Date de règlement persistée invalide.', 422, 'INVALID_PERSISTED_SETTLEMENT'); }
   return {
     id,
     amount: data.amount,
-    date: data.date,
+    date,
     currency: 'XOF',
-    createdAt: data.createdAt instanceof Date ? data.createdAt.toISOString() : data.createdAt,
+    createdAt: serializeDate(data.createdAt),
   };
 }
 
@@ -147,33 +185,57 @@ class BusinessObligationsService {
     return result;
   }
 
-  async list(uid, businessId, kind, asOf) {
+  async list(uid, businessId, kind, options = {}) {
     kindValue(kind);
     await this.authorize(uid, businessId, 'read');
-    const snapshot = await this._collection(businessId, kind).get();
-    const documents = snapshot.docs.map((doc) => serializeDocument(doc.data(), doc.id, kind));
+    const { page, limit } = parseListOptions(options);
+    let query = this._collection(businessId, kind).orderBy('createdAt', 'asc').limit(limit + 1);
+    if (page > 1) query = query.offset((page - 1) * limit);
+    const snapshot = await query.get();
+    const hasMore = snapshot.docs.length > limit;
+    const pageDocs = hasMore ? snapshot.docs.slice(0, limit) : snapshot.docs;
+    const documents = pageDocs.map((doc) => serializeDocument(doc.data(), doc.id, kind));
     const openDocuments = documents.filter((doc) => doc.openAmount > 0);
-    const date = dateValue(asOf ?? this.clock().toISOString().slice(0, 10));
+    const date = dateValue(options.asOf ?? this.clock().toISOString().slice(0, 10));
     const agingInput = openDocuments.map((doc) => ({
       id: `${kind}:${doc.id}`,
       kind,
       open: doc.openAmount,
       dueDate: doc.dueDate,
     }));
-    return { asOf: date, currency: 'XOF', documents, aging: businessAging(agingInput, date)[kind] };
+    let aging;
+    try {
+      aging = businessAging(agingInput, date)[kind];
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      fail('Les données persistées ne permettent pas de calculer cet échéancier.', 'INVALID_PERSISTED_OBLIGATION', 422);
+    }
+    return {
+      asOf: date,
+      currency: 'XOF',
+      documents,
+      pagination: { page, limit, hasMore, agingScope: 'page' },
+      aging,
+    };
   }
 
-  async get(uid, businessId, kind, documentId) {
+  async get(uid, businessId, kind, documentId, options = {}) {
     kindValue(kind);
     documentIdValue(documentId);
     await this.authorize(uid, businessId, 'read');
+    const { page, limit } = parseListOptions(options);
     const ref = this._collection(businessId, kind).doc(documentId);
     const snapshot = await ref.get();
     if (!snapshot.exists) fail('Document d’échéance introuvable.', 'OBLIGATION_NOT_FOUND', 404);
-    const settlementsSnapshot = await ref.collection('settlements').orderBy('date', 'asc').get();
+    let query = ref.collection('settlements').orderBy('date', 'asc').limit(limit + 1);
+    if (page > 1) query = query.offset((page - 1) * limit);
+    const settlementsSnapshot = await query.get();
+    const hasMore = settlementsSnapshot.docs.length > limit;
+    const pageSettlements = hasMore ? settlementsSnapshot.docs.slice(0, limit) : settlementsSnapshot.docs;
     return {
       document: serializeDocument(snapshot.data(), documentId, kind),
-      settlements: settlementsSnapshot.docs.map((doc) => serializeSettlement(doc.data(), doc.id)),
+      settlements: pageSettlements.map((doc) => serializeSettlement(doc.data(), doc.id)),
+      pagination: { page, limit, hasMore },
     };
   }
 
@@ -231,3 +293,4 @@ module.exports = new BusinessObligationsService();
 module.exports.BusinessObligationsService = BusinessObligationsService;
 module.exports.validateCreate = validateCreate;
 module.exports.validateIdempotencyKey = validateIdempotencyKey;
+module.exports.parseListOptions = parseListOptions;

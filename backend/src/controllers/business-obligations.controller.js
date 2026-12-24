@@ -3,7 +3,7 @@ const obligationsService = require('../services/business-obligations.service');
 class BusinessObligationsController {
   async list(req, res, next) {
     try {
-      const result = await obligationsService.list(req.user.uid, req.params.businessId, req.params.kind, req.query.asOf);
+      const result = await obligationsService.list(req.user.uid, req.params.businessId, req.params.kind, req.query);
       res.json({ success: true, data: result });
     } catch (error) { next(error); }
   }
@@ -19,7 +19,9 @@ class BusinessObligationsController {
 
   async get(req, res, next) {
     try {
-      const result = await obligationsService.get(req.user.uid, req.params.businessId, req.params.kind, req.params.documentId);
+      const result = await obligationsService.get(
+        req.user.uid, req.params.businessId, req.params.kind, req.params.documentId, req.query,
+      );
       res.json({ success: true, data: result });
     } catch (error) { next(error); }
   }

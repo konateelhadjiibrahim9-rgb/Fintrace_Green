@@ -34,8 +34,10 @@ class Ref {
   }
 }
 class Query {
-  constructor(db, path, order = null) { this.db = db; this.path = path; this.order = order; }
-  orderBy(field, direction = 'asc') { return new Query(this.db, this.path, { field, direction }); }
+  constructor(db, path, order = null, max = Infinity, skip = 0) { Object.assign(this, { db, path, order, max, skip }); }
+  orderBy(field, direction = 'asc') { return new Query(this.db, this.path, { field, direction }, this.max, this.skip); }
+  limit(max) { return new Query(this.db, this.path, this.order, max, this.skip); }
+  offset(skip) { return new Query(this.db, this.path, this.order, this.max, skip); }
   async get() {
     const prefix = `${this.path}/`;
     let docs = [...this.db.records.entries()]
@@ -46,7 +48,7 @@ class Query {
       const right = b.data()[this.order.field];
       return (left < right ? -1 : left > right ? 1 : 0) * (this.order.direction === 'desc' ? -1 : 1);
     });
-    return { docs };
+    return { docs: docs.slice(this.skip, this.skip + this.max) };
   }
 }
 class Collection extends Query {
@@ -85,9 +87,18 @@ test('document PME, règlements partiels et rejeu idempotent', async () => {
   }, 'create-payable-001');
   assert.equal(createReplay.id, payable.id);
   assert.equal(createReplay.replayed, true);
+  await assert.rejects(
+    service.create('owner', 'shop', 'payable', {
+      counterpartyName: 'Fournisseur fictif', reference: 'OTHER', initialAmount: 10000, dueDate: '2027-01-31',
+    }, 'create-payable-001'),
+    { code: 'IDEMPOTENCY_KEY_REUSED', statusCode: 409 },
+  );
   const receivable = await service.create('owner', 'shop', 'receivable', {
     counterpartyName: 'Client fictif', initialAmount: 9000, dueDate: null,
   }, 'create-receivable-01');
+  await service.create('owner', 'shop', 'payable', {
+    counterpartyName: 'Second fournisseur', initialAmount: 3000, dueDate: null,
+  }, 'create-payable-002');
   assert.equal(payable.openAmount, 10000);
   assert.equal(receivable.openAmount, 9000);
 
@@ -95,9 +106,21 @@ test('document PME, règlements partiels et rejeu idempotent', async () => {
   assert.equal(first.document.openAmount, 7500);
   const replay = await service.settle('owner', 'shop', 'payable', payable.id, { amount: 2500, date: '2026-12-20' }, 'payable-key-01');
   assert.equal(replay.replayed, true);
-  assert.equal((await service.get('owner', 'shop', 'payable', payable.id)).settlements.length, 1);
   await assert.rejects(
-    service.settle('owner', 'shop', 'payable', payable.id, { amount: 7501, date: '2026-12-21' }, 'payable-key-02'),
+    service.settle('owner', 'shop', 'payable', payable.id, { amount: 2000, date: '2026-12-20' }, 'payable-key-01'),
+    { code: 'IDEMPOTENCY_KEY_REUSED', statusCode: 409 },
+  );
+  const second = await service.settle('owner', 'shop', 'payable', payable.id, { amount: 7500, date: '2026-12-21' }, 'payable-key-02');
+  assert.equal(second.document.openAmount, 0);
+  const stored = db.records.get(`businesses/shop/payables/${payable.id}`);
+  stored.createdAt = { toDate: () => new Date('2026-12-31T12:00:00.000Z') };
+  const settlementPage = await service.get('owner', 'shop', 'payable', payable.id, { page: '1', limit: '1' });
+  assert.equal(settlementPage.document.createdAt, '2026-12-31T12:00:00.000Z');
+  assert.equal(settlementPage.settlements.length, 1);
+  assert.equal(settlementPage.pagination.hasMore, true);
+  assert.equal((await service.get('owner', 'shop', 'payable', payable.id, { page: '2', limit: '1' })).settlements.length, 1);
+  await assert.rejects(
+    service.settle('owner', 'shop', 'payable', payable.id, { amount: 7501, date: '2026-12-21' }, 'payable-key-03'),
     { code: 'SETTLEMENT_EXCEEDS_BALANCE', statusCode: 409 },
   );
   await assert.rejects(
@@ -108,8 +131,22 @@ test('document PME, règlements partiels et rejeu idempotent', async () => {
     service.create('member', 'shop', 'payable', { counterpartyName: 'Client', initialAmount: 100 }, 'member-key-001'),
     { code: 'BUSINESS_PERMISSION_DENIED', statusCode: 403 },
   );
-  const listed = await service.list('owner', 'shop', 'payable', '2026-12-31');
-  assert.equal(listed.aging.total, 7500);
+  const listed = await service.list('owner', 'shop', 'payable', { asOf: '2026-12-31', page: '1', limit: '1' });
+  assert.equal(listed.aging.total, 0);
+  assert.equal(listed.pagination.agingScope, 'page');
+  assert.equal(listed.pagination.hasMore, true);
+  stored.openAmount = 10001;
+  await assert.rejects(service.get('owner', 'shop', 'payable', payable.id), {
+    code: 'INVALID_PERSISTED_OBLIGATION', statusCode: 422,
+  });
+  stored.openAmount = 10000;
+  stored.updatedAt = { toDate: () => new Date(Number.NaN) };
+  await assert.rejects(service.get('owner', 'shop', 'payable', payable.id), {
+    code: 'INVALID_PERSISTED_DATE', statusCode: 422,
+  });
+  await assert.rejects(service.list('owner', 'shop', 'payable', { page: '1.5' }), {
+    code: 'INVALID_PAGINATION', statusCode: 400,
+  });
 });
 
 test('refuse montants non entiers et dates civiles impossibles', () => {

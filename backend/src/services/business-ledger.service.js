@@ -10,6 +10,8 @@ const MOBILE_MONEY_PROVIDERS = Object.freeze(['orangeMoney', 'mtnMobileMoney', '
 const MAX_AMOUNT = Number.MAX_SAFE_INTEGER;
 const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000;
 const MAX_RANGE_ENTRIES = 2000;
+const REPORT_READ_PAGE_SIZE = 500;
+const REPORT_READ_MAX_DOCUMENTS = 10000;
 
 function fail(message, code, statusCode = 400) {
   throw new AppError(message, statusCode, code);
@@ -316,12 +318,27 @@ class BusinessLedgerService {
     }
     const db = this.dbProvider();
     const businessRef = db.collection('businesses').doc(businessId);
-    const [cashboxSnapshot, journalSnapshot] = await Promise.all([
-      businessRef.collection('cashboxes').orderBy('createdAt', 'asc').get(),
-      businessRef.collection('journalEntries').get(),
-    ]);
-    const boxes = cashboxSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    const entries = journalSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const readAll = async (transaction, collection) => {
+      const documents = [];
+      let query = collection.orderBy('createdAt', 'asc').limit(REPORT_READ_PAGE_SIZE);
+      while (true) {
+        const snapshot = await transaction.get(query);
+        documents.push(...snapshot.docs);
+        if (documents.length > REPORT_READ_MAX_DOCUMENTS) {
+          fail('La source de trésorerie dépasse la limite de lecture complète.', 'CASHFLOW_SOURCE_TOO_LARGE', 422);
+        }
+        if (snapshot.docs.length < REPORT_READ_PAGE_SIZE) break;
+        query = collection.orderBy('createdAt', 'asc').startAfter(snapshot.docs.at(-1)).limit(REPORT_READ_PAGE_SIZE);
+      }
+      return documents;
+    };
+    const [cashboxDocs, entryDocs] = await db.runTransaction(async (transaction) => {
+      const cashboxRows = await readAll(transaction, businessRef.collection('cashboxes'));
+      const journalRows = await readAll(transaction, businessRef.collection('journalEntries'));
+      return [cashboxRows, journalRows];
+    });
+    const boxes = cashboxDocs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const entries = entryDocs.map((doc) => ({ id: doc.id, ...doc.data() }));
     const today = this.clock();
     const coverageEndDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1));
     let invalidCashboxDate = false;
@@ -340,10 +357,23 @@ class BusinessLedgerService {
       latestBoxDate.getUTCFullYear(), latestBoxDate.getUTCMonth(), latestBoxDate.getUTCDate() + 1,
     ));
     const day = (date) => date.toISOString().slice(0, 10);
-    const openingByCashbox = new Map(boxes.map((box) => [box.id, box.openingBalance]));
+    const openingByCashbox = new Map(boxes.map((box) => {
+      if (!Number.isSafeInteger(box.openingBalance) || box.openingBalance < 0 || box.currency !== 'XOF') {
+        fail('Solde initial de caisse invalide.', 'INVALID_CASHBOX_DATA', 422);
+      }
+      return [box.id, box.openingBalance];
+    }));
     const normalizedEntries = entries.map((entry) => {
       const dateValue = entry.date && typeof entry.date.toDate === 'function' ? entry.date.toDate() : new Date(entry.date);
-      if (Number.isNaN(dateValue.getTime())) throw new AppError('Date d’écriture invalide dans le journal.', 422, 'INVALID_JOURNAL_DATA');
+      if (Number.isNaN(dateValue.getTime()) || !Number.isSafeInteger(entry.amount) || entry.amount <= 0 ||
+          entry.currency !== 'XOF' || !['income', 'expense', 'transfer'].includes(entry.entryType)) {
+        fail('Écriture de journal persistée invalide.', 'INVALID_JOURNAL_DATA', 422);
+      }
+      if (!openingByCashbox.has(entry.cashboxId)) fail('Caisse source absente du journal.', 'INVALID_JOURNAL_DATA', 422);
+      if (entry.entryType === 'transfer' &&
+          (!openingByCashbox.has(entry.targetCashboxId) || entry.targetCashboxId === entry.cashboxId)) {
+        fail('Caisse destinataire invalide dans le journal.', 'INVALID_JOURNAL_DATA', 422);
+      }
       const date = day(dateValue);
       if (date < day(coverageStartDate)) {
         const direction = entry.entryType === 'income' ? 1 : -1;
@@ -352,6 +382,10 @@ class BusinessLedgerService {
         } else if (entry.entryType === 'transfer') {
           if (openingByCashbox.has(entry.cashboxId)) openingByCashbox.set(entry.cashboxId, openingByCashbox.get(entry.cashboxId) - entry.amount);
           if (openingByCashbox.has(entry.targetCashboxId)) openingByCashbox.set(entry.targetCashboxId, openingByCashbox.get(entry.targetCashboxId) + entry.amount);
+        }
+        if (![entry.cashboxId, entry.targetCashboxId].filter(Boolean).every((id) =>
+          !openingByCashbox.has(id) || (Number.isSafeInteger(openingByCashbox.get(id)) && openingByCashbox.get(id) >= 0))) {
+          fail('Solde reconstruit hors limites.', 'INVALID_JOURNAL_DATA', 422);
         }
       }
       return {
@@ -373,7 +407,21 @@ class BusinessLedgerService {
       boxes: boxes.map((box) => ({ id: box.id, opening: openingByCashbox.get(box.id) })),
       entries: normalizedEntries.filter((entry) => entry.date >= day(coverageStartDate) && entry.date < day(coverageEndDate)),
     };
-    return cashComparison(dataset, kind, currentPeriod, previousPeriod);
+    const { periodBounds: getBounds } = require('../prototypes/wo07');
+    const currentBounds = getBounds(kind, currentPeriod);
+    if (currentBounds.end === day(coverageEndDate)) {
+      dataset.closingByDate = {
+        [currentBounds.end]: Object.fromEntries(boxes
+          .filter((box) => Number.isSafeInteger(box.currentBalance) && box.currentBalance >= 0 && box.currency === 'XOF')
+          .map((box) => [box.id, box.currentBalance])),
+      };
+    }
+    try {
+      return cashComparison(dataset, kind, currentPeriod, previousPeriod);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      fail('Les données persistées ne permettent pas de calculer le rapport.', 'INVALID_JOURNAL_DATA', 422);
+    }
   }
 
   async getCashboxSummary(uid, businessId, cashboxId, filters = {}) {

@@ -102,3 +102,43 @@ jobs:
     - name: Build Web
       # Build the Wasm target at O2; suppress the separate compatibility dry run.
       run: flutter build web --release --wasm --no-wasm-dry-run --optimization-level=2
+
+  admin-build:
+    name: Admin panel build
+    runs-on: ubuntu-24.04
+
+    defaults:
+      run:
+        working-directory: admin-panel
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - name: Install admin dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build admin panel
+        run: npm run build
+
+  backend-tests:
+    name: Backend unit tests
+    runs-on: ubuntu-24.04
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run backend unit tests
+        run: npm test -- --runInBand --coverage=false --forceExit

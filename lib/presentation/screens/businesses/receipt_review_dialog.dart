@@ -67,11 +67,18 @@ class _ReceiptReviewDialogState extends State<ReceiptReviewDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.memory(
-              widget.image,
-              height: 160,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Text('Aperçu indisponible'),
+            Semantics(
+              image: true,
+              label: 'Aperçu du reçu sélectionné',
+              child: ExcludeSemantics(
+                child: Image.memory(
+                  widget.image,
+                  height: 160,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) =>
+                      const Text('Aperçu indisponible'),
+                ),
+              ),
             ),
             const Text('Saisissez les informations du reçu.'),
             TextFormField(
@@ -96,6 +103,7 @@ class _ReceiptReviewDialogState extends State<ReceiptReviewDialog> {
             ),
             TextButton(
               onPressed: _pickDate,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               child: Text(
                 MaterialLocalizations.of(context).formatMediumDate(_date),
               ),

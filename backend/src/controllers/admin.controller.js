@@ -3,12 +3,21 @@ const { getDb } = require('../config/firebase');
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 
+const ACCEPTED_ADMIN_ROLES = new Set(['admin', 'superadmin', 'super_admin']);
+
 class AdminController {
   async createAdmin(req, res, next) {
     try {
       const { email, password, fullName, role = 'admin', permissions = [] } = req.body;
       if (!email || !password || !fullName) {
         throw new AppError('Email, mot de passe et nom requis', 400, 'MISSING_FIELDS');
+      }
+
+      if (typeof role !== 'string' || !ACCEPTED_ADMIN_ROLES.has(role.trim().toLowerCase())) {
+        throw new AppError('Rôle administrateur invalide', 400, 'INVALID_ADMIN_ROLE');
+      }
+      if (!Array.isArray(permissions)) {
+        throw new AppError('Les permissions doivent être une liste', 400, 'INVALID_ADMIN_PERMISSIONS');
       }
 
       const db = getDb();

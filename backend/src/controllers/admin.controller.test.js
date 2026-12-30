@@ -3,7 +3,7 @@ jest.mock('../config/firebase', () => ({ getDb: jest.fn() }));
 jest.mock('../utils/logger', () => ({ info: jest.fn(), error: jest.fn() }));
 
 const { getDb } = require('../config/firebase');
-const AdminController = require('./admin.controller');
+const adminController = require('./admin.controller');
 
 function response() {
   return { status: jest.fn().mockReturnThis(), json: jest.fn() };
@@ -17,7 +17,7 @@ describe('admin role validation', () => {
   let add;
 
   beforeEach(() => {
-    controller = new AdminController();
+    controller = adminController;
     req = { body: { email: 'a@example.test', password: 'synthetic', fullName: 'Admin', role: 'admin', permissions: [] }, user: { uid: 'super-1', email: 's@example.test' } };
     res = response();
     next = jest.fn();

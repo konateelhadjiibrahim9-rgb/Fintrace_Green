@@ -1,3 +1,9 @@
+jest.mock('../config/firebase', () => ({
+  getAuth: jest.fn(),
+  getDb: jest.fn(),
+}));
+
+const { getAuth } = require('../config/firebase');
 const { resolveAuthorization, normalizeRole } = require('./adminAuthorization');
 const {
   authenticateUser,

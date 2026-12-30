@@ -24,7 +24,16 @@ let alice;
 let bob;
 let charlie;
 const rulesEmulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
-const rulesDescribe = rulesEmulatorHost ? describe : describe.skip;
+function parseLoopbackHost(value) {
+  if (!value) return null;
+  const match = /^(localhost|127\.0\.0\.1):(\d{1,5})$/.exec(value);
+  if (!match || Number(match[2]) < 1 || Number(match[2]) > 65535) {
+    throw new Error('FIRESTORE_EMULATOR_HOST must be localhost or 127.0.0.1 with a valid port');
+  }
+  return { host: match[1], port: Number(match[2]) };
+}
+const emulatorTarget = parseLoopbackHost(rulesEmulatorHost);
+const rulesDescribe = emulatorTarget ? describe : describe.skip;
 
 const aliceRule = () => doc(alice.firestore(), 'users/alice/transactionRules/r1');
 const bobRule = () => doc(bob.firestore(), 'users/alice/transactionRules/r1');

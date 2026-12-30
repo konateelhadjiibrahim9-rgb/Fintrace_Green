@@ -7,15 +7,24 @@ service firebase.storage {
     }
 
     match /profiles/{userId}/{allPaths=**} {
-      allow read, write: if owner(userId);
+      allow read: if owner(userId);
+      allow write: if owner(userId)
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
     match /exports/{userId}/{allPaths=**} {
-      allow read, write: if owner(userId);
+      allow read: if owner(userId);
+      allow write: if owner(userId)
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('(application/json|text/csv|application/pdf)');
     }
 
     match /reports/{userId}/{allPaths=**} {
-      allow read, write: if owner(userId);
+      allow read: if owner(userId);
+      allow write: if owner(userId)
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('(application/pdf|application/json|text/csv)');
     }
 
     match /{allPaths=**} {

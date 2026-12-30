@@ -22,9 +22,10 @@ describe('admin role validation', () => {
     res = response();
     next = jest.fn();
     add = jest.fn().mockResolvedValue({ id: 'admin-1' });
+    const auditAdd = jest.fn().mockResolvedValue({ id: 'audit-1' });
     getDb.mockReturnValue({ collection: jest.fn((name) => name === 'admins'
       ? { where: () => ({ get: async () => ({ empty: true }) }), add }
-      : { add }) });
+      : { add: auditAdd }) });
   });
 
   test.each(['admin', 'superadmin', 'super_admin'])('accepts role %s', async (role) => {

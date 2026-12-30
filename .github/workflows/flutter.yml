@@ -56,17 +56,17 @@ jobs:
         cache-provider: basic
     
     - name: Install dependencies
-      run: flutter pub get
+      run: flutter pub get --enforce-lockfile
     
     - name: Verify Flutter installation
       run: flutter doctor -v
     
     - name: Analyze code
       # Keep errors and warnings blocking; the existing info-level backlog is advisory.
-      run: flutter analyze --no-fatal-infos
+      run: flutter analyze --no-pub --no-fatal-infos
     
     - name: Run tests
-      run: flutter test --coverage
+      run: flutter test --no-pub --coverage
     
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v7
@@ -83,7 +83,11 @@ jobs:
         build_log="${RUNNER_TEMP}/flutter-build-apk.log"
 
         while [ "$attempt" -le 3 ]; do
-          flutter build apk --flavor production --debug --target-platform android-arm64 2>&1 | tee "$build_log"
+          flutter build apk --no-pub --flavor staging --debug --target-platform android-arm64 \
+            --dart-define=FINTRACE_ENV=test \
+            --dart-define=FINTRACE_FIREBASE_PROJECT_ID=fintrace-green-emulator \
+            --dart-define=FINTRACE_USE_EMULATORS=true \
+            --dart-define=FINTRACE_API_BASE_URL=http://10.0.2.2:3000/api 2>&1 | tee "$build_log"
           build_status=${PIPESTATUS[0]}
           if [ "$build_status" -eq 0 ]; then
             exit 0
@@ -101,4 +105,49 @@ jobs:
     
     - name: Build Web
       # Build the Wasm target at O2; suppress the separate compatibility dry run.
-      run: flutter build web --release --wasm --no-wasm-dry-run --optimization-level=2
+      run: >-
+        flutter build web --no-pub --release --wasm --no-wasm-dry-run --optimization-level=2
+        --dart-define=FINTRACE_ENV=test
+        --dart-define=FINTRACE_FIREBASE_PROJECT_ID=fintrace-green-emulator
+        --dart-define=FINTRACE_USE_EMULATORS=true
+        --dart-define=FINTRACE_API_BASE_URL=http://127.0.0.1:3000/api
+
+  admin-build:
+    name: Admin panel build
+    runs-on: ubuntu-24.04
+
+    defaults:
+      run:
+        working-directory: admin-panel
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - name: Install admin dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build admin panel
+        run: npm run build
+
+  backend-tests:
+    name: Backend unit tests
+    runs-on: ubuntu-24.04
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run backend unit tests
+        run: npm test -- --runInBand --coverage=false --forceExit

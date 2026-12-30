@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:fin_trace/data/models/business_model.dart';
 import 'package:fin_trace/data/models/business_journal_outbox_item.dart';
+import 'package:fin_trace/data/models/business_obligation_model.dart';
 import 'package:fin_trace/data/services/api_client.dart';
 import 'package:uuid/uuid.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -56,6 +57,28 @@ class BusinessLedgerRepository {
       _uuid = uuid ?? const Uuid();
 
   String newIdempotencyKey() => _uuid.v4();
+
+  Future<BusinessObligationPage> getObligations(
+    String businessId,
+    BusinessObligationKind kind, {
+    int page = 1,
+    int limit = 50,
+  }) async {
+    if (page < 1 || limit < 1 || limit > 100) {
+      throw ArgumentError('Page ou limite d’obligations invalide.');
+    }
+    final response = await _api.get(
+      '/businesses/$businessId/obligations/${kind.apiValue}',
+      queryParameters: {'page': page, 'limit': limit},
+      options: await _api.authenticatedOptions(),
+    );
+    final data = Map<String, dynamic>.from(response.data['data'] as Map);
+    final result = BusinessObligationPage.fromJson(data, kind);
+    if (result.page != page || result.limit != limit) {
+      throw const FormatException('Pagination d’obligations incohérente.');
+    }
+    return result;
+  }
 
   Future<BusinessJournalEntryModel> sendOutboxItem(
     BusinessJournalOutboxItem item, {

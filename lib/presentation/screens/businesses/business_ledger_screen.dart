@@ -1,4 +1,5 @@
 import 'package:image_picker/image_picker.dart';
+
 import '../../../domain/receipts/receipt_draft.dart';
 import 'receipt_review_dialog.dart';
 
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fin_trace/data/models/business_model.dart';
 import 'package:fin_trace/data/models/business_journal_outbox_item.dart';
+import 'package:fin_trace/data/models/business_obligation_model.dart';
 import 'package:fin_trace/data/repositories/business_ledger_repository.dart';
 import 'package:fin_trace/presentation/providers/business_ledger_provider.dart';
 
@@ -48,7 +50,7 @@ class _BusinessLedgerScreenState extends ConsumerState<BusinessLedgerScreen> {
         role == null ||
         const ['owner', 'admin', 'manager', 'member'].contains(role);
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.businessName, overflow: TextOverflow.ellipsis),
@@ -64,6 +66,10 @@ class _BusinessLedgerScreenState extends ConsumerState<BusinessLedgerScreen> {
               Tab(icon: Icon(Icons.account_balance_wallet), text: 'Caisses'),
               Tab(icon: Icon(Icons.receipt_long), text: 'Journal'),
               Tab(icon: Icon(Icons.fact_check_outlined), text: 'Synthèse'),
+              Tab(
+                icon: Icon(Icons.request_quote_outlined),
+                text: 'Obligations',
+              ),
             ],
           ),
         ),
@@ -76,6 +82,7 @@ class _BusinessLedgerScreenState extends ConsumerState<BusinessLedgerScreen> {
               canPost: canPost,
             ),
             _ReconciliationTab(businessId: widget.businessId, range: _range),
+            _ObligationsTab(businessId: widget.businessId),
           ],
         ),
       ),
@@ -109,6 +116,153 @@ class _BusinessLedgerScreenState extends ConsumerState<BusinessLedgerScreen> {
         ),
       );
     });
+  }
+}
+
+class _ObligationsTab extends ConsumerStatefulWidget {
+  const _ObligationsTab({required this.businessId});
+  final String businessId;
+
+  @override
+  ConsumerState<_ObligationsTab> createState() => _ObligationsTabState();
+}
+
+class _ObligationsTabState extends ConsumerState<_ObligationsTab> {
+  var _kind = BusinessObligationKind.payable;
+  var _page = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final query = (widget.businessId, _kind, _page);
+    final result = ref.watch(businessObligationsProvider(query));
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<BusinessObligationKind>(
+                  segments: BusinessObligationKind.values
+                      .map(
+                        (kind) => ButtonSegment(
+                          value: kind,
+                          label: Text(
+                            kind == BusinessObligationKind.payable
+                                ? 'Dettes'
+                                : 'Créances',
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  selected: {_kind},
+                  onSelectionChanged: (selection) => setState(() {
+                    _kind = selection.first;
+                    _page = 1;
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: result.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => _LedgerError(
+              error: error,
+              retry: () => ref.invalidate(businessObligationsProvider(query)),
+            ),
+            data: (page) => RefreshIndicator(
+              onRefresh: () async {
+                final refreshed = ref.refresh(businessObligationsProvider(query).future);
+                await refreshed;
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(12),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Échéancier de cette page',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'À jour ${_money(page.aging.current)} ${page.currency} · 1–30 j ${_money(page.aging.days1to30)} ${page.currency}',
+                          ),
+                          Text(
+                            '31–60 j ${_money(page.aging.days31to60)} ${page.currency} · >60 j ${_money(page.aging.over60)} ${page.currency}',
+                          ),
+                          Text(
+                            'Sans échéance ${_money(page.aging.undated)} ${page.currency} · Total ${_money(page.aging.total)} ${page.currency}',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (page.documents.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: Text('Aucune obligation sur cette page.'),
+                      ),
+                    )
+                  else
+                    ...page.documents.map(
+                      (item) => Card(
+                        child: ListTile(
+                          title: Text(item.counterpartyName),
+                          subtitle: Text(
+                            [
+                              if (item.reference != null &&
+                                  item.reference!.isNotEmpty)
+                                item.reference!,
+                              if (item.dueDate != null)
+                                'Échéance ${_shortDate(item.dueDate!)}',
+                            ].join(' · '),
+                          ),
+                          trailing: Text(
+                            '${_money(item.openAmount)} ${item.currency}',
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: page.page > 1
+                            ? () => setState(() => _page = page.page - 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                        label: const Text('Précédente'),
+                      ),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text('Page ${page.page}'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: page.hasMore
+                            ? () => setState(() => _page = page.page + 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                        label: const Text('Suivante'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

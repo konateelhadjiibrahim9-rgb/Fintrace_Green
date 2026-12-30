@@ -1,6 +1,7 @@
 import 'package:fin_trace/data/models/business_model.dart';
 import 'package:fin_trace/data/repositories/business_ledger_repository.dart';
 import 'package:fin_trace/data/models/business_journal_outbox_item.dart';
+import 'package:fin_trace/data/models/business_obligation_model.dart';
 import 'package:fin_trace/data/services/business_journal_outbox_service.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -244,6 +245,25 @@ final businessJournalProvider =
           .watch(businessLedgerRepositoryProvider)
           .getJournalEntries(query.$1, query.$2),
     );
+
+// Increment after a successful obligation mutation for this business.
+final businessObligationsRevisionProvider = StateProvider.family<int, String>(
+  (ref, businessId) => 0,
+);
+
+void invalidateBusinessObligations(WidgetRef ref, String businessId) {
+  ref.read(businessObligationsRevisionProvider(businessId).notifier).state++;
+}
+
+final businessObligationsProvider =
+    FutureProvider.autoDispose.family<
+      BusinessObligationPage,
+      (String, BusinessObligationKind, int)
+    >((ref, query) {
+      ref.watch(businessObligationsRevisionProvider(query.$1));
+      return ref.watch(businessLedgerRepositoryProvider)
+          .getObligations(query.$1, query.$2, page: query.$3);
+    });
 
 final businessCashboxSummaryProvider =
     FutureProvider.family<

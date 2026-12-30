@@ -12,7 +12,17 @@ const rulesPath = process.env.FIRESTORE_RULES_PATH
   ? path.resolve(process.env.FIRESTORE_RULES_PATH)
   : path.join(__dirname, '..', '..', 'firestore.rules');
 const rules = fs.readFileSync(rulesPath, 'utf8');
-const rulesDescribe = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
+const firestoreEmulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
+function parseLoopbackHost(value) {
+  if (!value) return null;
+  const match = /^(localhost|127\.0\.0\.1):(\d{1,5})$/.exec(value);
+  if (!match || Number(match[2]) < 1 || Number(match[2]) > 65535) {
+    throw new Error('FIRESTORE_EMULATOR_HOST must be localhost or 127.0.0.1 with a valid port');
+  }
+  return { host: match[1], port: Number(match[2]) };
+}
+const emulatorTarget = parseLoopbackHost(firestoreEmulatorHost);
+const rulesDescribe = emulatorTarget ? describe : describe.skip;
 
 let env;
 let alice;
@@ -26,7 +36,7 @@ async function seed(pathName, data) {
 }
 
 beforeAll(async () => {
-  if (!process.env.FIRESTORE_EMULATOR_HOST) return;
+  if (!emulatorTarget) return;
   env = await initializeTestEnvironment({ projectId, firestore: { rules } });
   alice = env.authenticatedContext('alice');
   bob = env.authenticatedContext('bob');

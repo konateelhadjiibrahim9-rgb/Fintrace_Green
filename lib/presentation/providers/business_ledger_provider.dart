@@ -255,13 +255,14 @@ void invalidateBusinessObligations(WidgetRef ref, String businessId) {
   ref.read(businessObligationsRevisionProvider(businessId).notifier).state++;
 }
 
-final businessObligationsProvider =
-    FutureProvider.autoDispose.family<
-      BusinessObligationPage,
-      (String, BusinessObligationKind, int)
-    >((ref, query) {
+final businessObligationsProvider = FutureProvider.autoDispose
+    .family<BusinessObligationPage, (String, BusinessObligationKind, int)>((
+      ref,
+      query,
+    ) {
       ref.watch(businessObligationsRevisionProvider(query.$1));
-      return ref.watch(businessLedgerRepositoryProvider)
+      return ref
+          .watch(businessLedgerRepositoryProvider)
           .getObligations(query.$1, query.$2, page: query.$3);
     });
 

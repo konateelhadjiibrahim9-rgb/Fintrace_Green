@@ -174,7 +174,9 @@ class _ObligationsTabState extends ConsumerState<_ObligationsTab> {
             ),
             data: (page) => RefreshIndicator(
               onRefresh: () async {
-                final refreshed = ref.refresh(businessObligationsProvider(query).future);
+                final refreshed = ref.refresh(
+                  businessObligationsProvider(query).future,
+                );
                 await refreshed;
               },
               child: ListView(
